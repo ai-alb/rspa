@@ -45,16 +45,20 @@ object Art {
     }
 
     private fun embedded(path: String, px: Int): Bitmap? {
+        val bytes = platformPicture(path) ?: OggArt.picture(path) ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= px) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }
+
+    private fun platformPicture(path: String): ByteArray? {
         val r = MediaMetadataRetriever()
         return try {
             r.setDataSource(path)
-            val bytes = r.embeddedPicture ?: return null
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            var sample = 1
-            while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= px) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            r.embeddedPicture
         } catch (_: RuntimeException) {
             null
         } finally {

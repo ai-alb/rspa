@@ -4,7 +4,10 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +55,7 @@ import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 
 private val Line = Color(0xFF2A2A2A)
+private val HeldHandle = Color(0xFF1DB954)
 
 @Composable
 fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit) {
@@ -170,6 +174,7 @@ private fun SongRow(song: Song, onClick: () -> Unit) {
 @Composable
 private fun Scrollbar(listState: LazyListState, count: Int, modifier: Modifier) {
     var height by remember { mutableIntStateOf(0) }
+    var held by remember { mutableStateOf(false) }
     val thumb = with(LocalDensity.current) { 40.dp.toPx() }
     Box(
         modifier
@@ -177,10 +182,26 @@ private fun Scrollbar(listState: LazyListState, count: Int, modifier: Modifier) 
             .width(16.dp)
             .onSizeChanged { height = it.height }
             .pointerInput(count) {
-                detectVerticalDragGestures { event, _ ->
+                fun move(y: Float) {
                     val track = (size.height - thumb).coerceAtLeast(1f)
-                    val fraction = ((event.position.y - thumb / 2) / track).coerceIn(0f, 1f)
+                    val fraction = ((y - thumb / 2) / track).coerceIn(0f, 1f)
                     listState.requestScrollToItem((fraction * (count - 1)).toInt())
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    held = true
+                    try {
+                        val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                        if (start != null) {
+                            move(start.position.y)
+                            verticalDrag(start.id) {
+                                move(it.position.y)
+                                it.consume()
+                            }
+                        }
+                    } finally {
+                        held = false
+                    }
                 }
             },
         contentAlignment = Alignment.TopCenter,
@@ -194,7 +215,7 @@ private fun Scrollbar(listState: LazyListState, count: Int, modifier: Modifier) 
                 }
                 .width(7.dp)
                 .height(40.dp)
-                .background(Color(0xFF555555), RoundedCornerShape(4.dp)),
+                .background(if (held) HeldHandle else Color(0xFF555555), RoundedCornerShape(4.dp)),
         )
     }
 }
