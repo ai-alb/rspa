@@ -16,12 +16,17 @@ object FolderArt {
     /** Picture path per folder, "" for none, so each folder is listed once. */
     private val found = ConcurrentHashMap<String, String>()
 
-    fun picture(songPath: String): ByteArray? {
+    /** The picture file next to the song, if there is one. */
+    fun file(songPath: String): File? {
         val folder = File(songPath).parent ?: return null
         val path = found.getOrPut(folder) { find(folder) }
-        if (path.isEmpty()) return null
+        return if (path.isEmpty()) null else File(path)
+    }
+
+    fun picture(songPath: String): ByteArray? {
+        val image = file(songPath) ?: return null
         return try {
-            File(path).takeIf { it.length() <= MAX_BYTES }?.readBytes()
+            image.takeIf { it.length() <= MAX_BYTES }?.readBytes()
         } catch (_: IOException) {
             null
         }

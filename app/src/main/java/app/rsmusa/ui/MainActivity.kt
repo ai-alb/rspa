@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -94,24 +95,51 @@ private fun Permission(onAsk: () -> Unit) {
 private fun Pages() {
     var page by rememberSaveable { mutableStateOf(PLAYER) }
     val state by Playback.state.collectAsStateWithLifecycle()
-    // The folder being looked into, and the song to point out in it.
+    // The folder being looked into ("" for the list of folders), and the song to point out in it.
     var folder by rememberSaveable { mutableStateOf("") }
     var target by rememberSaveable { mutableStateOf(0L) }
+    var fromPlayer by rememberSaveable { mutableStateOf(false) }
+    // Kept here, so that the folder list is where it was on coming back.
+    val folderList = rememberLazyListState()
     val bar: @Composable () -> Unit = {
-        BottomBar(page) { page = it }
+        BottomBar(page) {
+            if (it == FOLDERS) folder = ""
+            page = it
+        }
     }
     if (page == ALL_SONGS) {
         BackHandler { page = PLAYER }
         SongsPage(state, onBack = { page = PLAYER }, bar = bar)
-    } else if (page == FOLDERS) {
+    } else if (page == FOLDERS && folder.isEmpty()) {
         BackHandler { page = PLAYER }
-        FolderPage(state, folder, target, onBack = { page = PLAYER }, bar = bar)
+        FoldersPage(
+            state,
+            folderList,
+            onOpen = { path ->
+                folder = path
+                target = 0L
+                fromPlayer = false
+            },
+            bar = bar,
+        )
+    } else if (page == FOLDERS) {
+        // Back goes to where the folder was opened from.
+        val back: () -> Unit = {
+            if (fromPlayer) {
+                page = PLAYER
+            } else {
+                folder = ""
+            }
+        }
+        BackHandler(onBack = back)
+        FolderPage(state, folder, target, onBack = back, bar = bar)
     } else {
         PlayerPage(
             state,
             onFolder = { path, id ->
                 folder = path
                 target = id
+                fromPlayer = true
                 page = FOLDERS
             },
             bar = bar,
@@ -145,7 +173,7 @@ private fun BottomBar(page: Int, onPage: (Int) -> Unit) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     val tint = if (i == page) Color.White else Color(0xFF808080)
                     IconButton(icon, name, size = shot(if (icon == Icons.MoreVert) 68f else 64f), tint = tint) {
-                        if (i == PLAYER || i == ALL_SONGS) onPage(i) else later(context)
+                        if (i == PLAYER || i == FOLDERS || i == ALL_SONGS) onPage(i) else later(context)
                     }
                 }
             }

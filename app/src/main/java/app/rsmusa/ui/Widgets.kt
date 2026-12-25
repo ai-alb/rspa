@@ -78,6 +78,7 @@ fun Label(
     bold: Boolean = false,
     lines: Int = 1,
     lineHeight: TextUnit = TextUnit.Unspecified,
+    overflow: TextOverflow = TextOverflow.Ellipsis,
 ) {
     BasicText(
         text,
@@ -89,7 +90,7 @@ fun Label(
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
         ),
         maxLines = lines,
-        overflow = TextOverflow.Ellipsis,
+        overflow = overflow,
     )
 }
 

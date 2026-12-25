@@ -51,6 +51,21 @@ object Art {
         }
     }
 
+    /** A folder's row cover: the picture lying in the folder if there is one, else that of [song] in it. */
+    suspend fun folderCover(context: Context, song: Song, px: Int): Bitmap? {
+        val own: Bitmap? = withContext(Dispatchers.IO) {
+            val image = FolderArt.file(song.path) ?: return@withContext null
+            // Path and date of the picture are in the key, so a changed picture is read again.
+            val key = "dir_${image.path.hashCode()}_${image.lastModified()}"
+            thumbs.get(key) ?: gate.withPermit {
+                val file = File(context.cacheDir, "thumbs/${key}_$px.jpg")
+                val bitmap = saved(file) ?: folder(song.path, px)?.also { save(it, file) }
+                bitmap?.also { thumbs.put(key, it) }
+            }
+        }
+        return own ?: thumbnail(context, song, px)
+    }
+
     /** The large player cover: the embedded picture if there is one. */
     suspend fun full(context: Context, song: Song, px: Int): Bitmap? =
         cachedFull(song, px) ?: withContext(Dispatchers.IO) {
