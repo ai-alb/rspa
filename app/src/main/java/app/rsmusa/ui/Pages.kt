@@ -1,0 +1,161 @@
+package app.rsmusa.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.play.Playback
+import kotlinx.coroutines.launch
+
+/** Places of the pages in the bottom bar. */
+private const val PLAYER = 1
+private const val FOLDERS = 2
+private const val ALL_SONGS = 6
+private const val SEARCH = 7
+
+/** The pages built so far, side by side in bar order. */
+private val BUILT = intArrayOf(PLAYER, FOLDERS, ALL_SONGS, SEARCH)
+
+@Composable
+fun Pages() {
+    val pager = rememberPagerState { BUILT.size }
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val state by Playback.state.collectAsStateWithLifecycle()
+    // The folder being looked into ("" for the list of folders), and the song to point out in it.
+    var folder by rememberSaveable { mutableStateOf("") }
+    var target by rememberSaveable { mutableStateOf(0L) }
+    var fromPlayer by rememberSaveable { mutableStateOf(false) }
+    // Kept here, so that the folder list is where it was on coming back.
+    val folderList = rememberLazyListState()
+
+    fun go(place: Int) {
+        scope.launch { pager.scrollToPage(BUILT.indexOf(place)) }
+    }
+    val toPlayer = { go(PLAYER) }
+    val openFolder: (String, Long) -> Unit = { path, id ->
+        folder = path
+        target = id
+        fromPlayer = true
+        go(FOLDERS)
+    }
+
+    // Leaving a page puts the keyboard away.
+    LaunchedEffect(pager.settledPage) { focus.clearFocus() }
+    // A page's own back handlers are added later, so they come first.
+    BackHandler(enabled = pager.currentPage != BUILT.indexOf(PLAYER), onBack = toPlayer)
+
+    HorizontalPager(pager, Modifier.fillMaxSize().background(Color.Black), key = { BUILT[it] }) { index ->
+        val shown = pager.settledPage == index
+        val bar: @Composable () -> Unit = {
+            StillBar(pager, index) {
+                if (it == FOLDERS) folder = ""
+                go(it)
+            }
+        }
+        Box(Modifier.fillMaxSize()) {
+            when (BUILT[index]) {
+                PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
+                ALL_SONGS -> SongsPage(state, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
+                SEARCH -> SearchPage(state, shown, onBack = toPlayer, onFolder = openFolder, bar = bar)
+                else -> if (folder.isEmpty()) {
+                    FoldersPage(
+                        state,
+                        folderList,
+                        onOpen = { path ->
+                            folder = path
+                            target = 0L
+                            fromPlayer = false
+                        },
+                        bar = bar,
+                    )
+                } else {
+                    // Back goes to where the folder was opened from.
+                    val back: () -> Unit = {
+                        if (fromPlayer) {
+                            folder = ""
+                            go(PLAYER)
+                        } else {
+                            folder = ""
+                        }
+                    }
+                    BackHandler(enabled = shown, onBack = back)
+                    key(folder) {
+                        FolderPage(state, folder, target, back, toPlayer, openFolder, bar)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The bottom bar of one page, moved against the swipe so that it seems to stay where it is. */
+@Composable
+private fun StillBar(pager: PagerState, index: Int, onPage: (Int) -> Unit) {
+    Box(
+        Modifier.graphicsLayer {
+            translationX = (pager.currentPage + pager.currentPageOffsetFraction - index) * size.width
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        BottomBar(BUILT[pager.currentPage], onPage)
+    }
+}
+
+@Composable
+private fun BottomBar(page: Int, onPage: (Int) -> Unit) {
+    val context = LocalContext.current
+    val items = listOf(
+        Icons.Queue to "Queue",
+        Icons.Player to "Player",
+        Icons.Folder to "Folders",
+        Icons.Album to "Albums",
+        Icons.Person to "Artists",
+        Icons.Genre to "Genres",
+        Icons.Playlists to "Playlists",
+        Icons.Search to "Search",
+        Icons.MoreVert to "Menu",
+    )
+    val mark = if (page == PLAYER) Color.White else Green
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().height(2.dp).background(Color(0x33FFFFFF))) {
+            for (i in items.indices) {
+                Box(Modifier.weight(1f).height(2.dp).background(if (i == page) mark else Color.Transparent))
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(shot(142f)), verticalAlignment = Alignment.CenterVertically) {
+            items.forEachIndexed { i, (icon, name) ->
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    val tint = if (i == page) Color.White else Color(0xFF808080)
+                    IconButton(icon, name, size = shot(if (icon == Icons.MoreVert) 68f else 64f), tint = tint) {
+                        if (i in BUILT) onPage(i) else later(context)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -161,6 +161,11 @@ fun Bar(
     }
 }
 
+/** Keeps a sideways drag on a panel or its backdrop from turning the page underneath. */
+fun Modifier.noSwipe(): Modifier = pointerInput(Unit) {
+    detectHorizontalDragGestures { change, _ -> change.consume() }
+}
+
 /** Stands in the cover's place when a song has none. */
 @Composable
 fun NoArt() {
