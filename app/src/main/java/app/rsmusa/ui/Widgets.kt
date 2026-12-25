@@ -49,6 +49,13 @@ fun shot(pixels: Float): Dp {
     return with(LocalDensity.current) { (pixels * width / 1080f).toDp() }
 }
 
+/** A text size of [pixels] in the reference screenshots; the phone's font size setting does not change it. */
+@Composable
+fun shotText(pixels: Float): TextUnit {
+    val length = shot(pixels)
+    return with(LocalDensity.current) { length.toSp() }
+}
+
 fun later(context: Context) {
     Toast.makeText(context, "Later", Toast.LENGTH_SHORT).show()
 }
@@ -69,6 +76,7 @@ fun Label(
     color: Color = Color.White,
     bold: Boolean = false,
     lines: Int = 1,
+    lineHeight: TextUnit = TextUnit.Unspecified,
 ) {
     BasicText(
         text,
@@ -76,6 +84,7 @@ fun Label(
         style = TextStyle(
             color = color,
             fontSize = size,
+            lineHeight = lineHeight,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
         ),
         maxLines = lines,
