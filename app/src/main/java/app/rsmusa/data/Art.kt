@@ -86,7 +86,7 @@ object Art {
     }
 
     private fun embedded(path: String, px: Int): Bitmap? {
-        val bytes = platformPicture(path) ?: OggArt.picture(path) ?: return null
+        val bytes = platformPicture(path) ?: OggArt.picture(path) ?: Id3Art.picture(path) ?: return null
         return decode(bytes, px)
     }
 

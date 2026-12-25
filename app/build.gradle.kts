@@ -14,8 +14,8 @@ android {
         applicationId = "app.rsmusa"
         minSdk = 36
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.9"
+        versionCode = 10
+        versionName = "0.10"
     }
     signingConfigs {
         if (keystorePath != null) {
@@ -55,5 +55,6 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.extractor)
     implementation(libs.media3.session)
 }
