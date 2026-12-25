@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /** All songs, sorted by title, with lookup by id. */
 class Songs(val list: List<Song>) {
@@ -51,12 +50,16 @@ object Library {
     fun init(app: Context) {
         context = app
         db = Db(app)
+        // Taken here, not inside the coroutine, so that a scan cannot start before the load.
+        scanLock.tryLock()
         scope.launch {
-            scanLock.withLock {
+            try {
                 val start = SystemClock.elapsedRealtime()
                 val saved = db.all()
                 if (saved.isNotEmpty()) _songs.value = sorted(saved)
                 _timings.value = _timings.value.copy(loadMs = SystemClock.elapsedRealtime() - start)
+            } finally {
+                scanLock.unlock()
             }
         }
     }
@@ -64,10 +67,7 @@ object Library {
     /** Looks for added, changed and removed files. Call once file access is granted. */
     fun rescan() {
         scope.launch {
-            if (!scanLock.tryLock()) {
-                // The start-up load holds the lock for a moment; wait for it.
-                scanLock.lock()
-            }
+            scanLock.lock()
             try {
                 scan()
             } catch (e: Exception) {
