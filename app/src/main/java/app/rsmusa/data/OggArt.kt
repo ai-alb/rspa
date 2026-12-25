@@ -10,11 +10,13 @@ import java.nio.ByteOrder
 
 /**
  * Reads the cover stored in the comments of an Ogg Opus or Ogg Vorbis file
- * (`METADATA_BLOCK_PICTURE`), for files where the platform reader finds none.
+ * (`METADATA_BLOCK_PICTURE`, or the older `COVERART`), for files where the platform
+ * reader finds none.
  */
 object OggArt {
     private const val MAX_PACKET = 16 * 1024 * 1024
     private const val KEY = "METADATA_BLOCK_PICTURE="
+    private const val OLD_KEY = "COVERART="
     private const val FRONT_COVER = 3
 
     /** The encoded picture, or null if the file is not Ogg or has none. */
@@ -69,10 +71,17 @@ object OggArt {
         }
         skip(data, data.int) // vendor name
         var first: ByteArray? = null
+        var old: ByteArray? = null
         repeat(data.int) {
             val length = data.int
             val at = data.position()
             skip(data, length)
+            // The older field holds the picture file itself, with no block around it.
+            if (length > OLD_KEY.length &&
+                String(packet, at, OLD_KEY.length, Charsets.US_ASCII).equals(OLD_KEY, ignoreCase = true)
+            ) {
+                old = Base64.decode(packet, at + OLD_KEY.length, length - OLD_KEY.length, Base64.DEFAULT)
+            }
             if (length > KEY.length &&
                 String(packet, at, KEY.length, Charsets.US_ASCII).equals(KEY, ignoreCase = true)
             ) {
@@ -91,7 +100,7 @@ object OggArt {
                 if (first == null) first = picture
             }
         }
-        return first
+        return first ?: old
     }
 
     /** Moves past [count] bytes; a count outside the data throws. */

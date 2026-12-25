@@ -25,7 +25,7 @@ object Art {
         thumbs.get(key)?.let { return it }
         synchronized(none) { if (key in none) return null }
         return withContext(Dispatchers.IO) {
-            val bitmap = load(context, song, px) ?: embedded(song.path, px)
+            val bitmap = load(context, song, px) ?: embedded(song.path, px) ?: folder(song.path, px)
             if (bitmap == null) synchronized(none) { none.add(key) } else thumbs.put(key, bitmap)
             bitmap
         }
@@ -33,7 +33,7 @@ object Art {
 
     /** The large player cover: the embedded picture if there is one. */
     suspend fun full(context: Context, song: Song, px: Int): Bitmap? = withContext(Dispatchers.IO) {
-        embedded(song.path, px) ?: load(context, song, px)
+        embedded(song.path, px) ?: load(context, song, px) ?: folder(song.path, px)
     }
 
     private fun load(context: Context, song: Song, px: Int): Bitmap? = try {
@@ -46,6 +46,12 @@ object Art {
 
     private fun embedded(path: String, px: Int): Bitmap? {
         val bytes = platformPicture(path) ?: OggArt.picture(path) ?: return null
+        return decode(bytes, px)
+    }
+
+    private fun folder(path: String, px: Int): Bitmap? = FolderArt.picture(path)?.let { decode(it, px) }
+
+    private fun decode(bytes: ByteArray, px: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var sample = 1
