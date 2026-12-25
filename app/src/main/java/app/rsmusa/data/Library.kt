@@ -89,7 +89,7 @@ object Library {
             val before = old[found.id]
             val same = before != null && before.path == found.path &&
                 before.modified == found.modified && before.size == found.size
-            val song = if (same && before != null) before else found
+            val song = if (same) before else found
             merged[song.id] = song
             if (!song.tagged) pending.add(song)
         }

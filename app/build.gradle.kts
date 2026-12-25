@@ -39,6 +39,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    packaging {
+        // Prebuilt library that cannot be stripped without the NDK: package it as is.
+        jniLibs.keepDebugSymbols += "**/libandroidx.graphics.path.so"
+    }
     buildFeatures {
         compose = true
     }
