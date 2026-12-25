@@ -182,7 +182,6 @@ private fun openFolder(context: Context, folder: String) {
     val uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", document)
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
