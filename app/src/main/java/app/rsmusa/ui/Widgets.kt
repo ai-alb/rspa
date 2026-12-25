@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -157,4 +158,10 @@ fun Bar(
         drawLine(color, Offset(0f, y), Offset(x, y), thickness.toPx(), StrokeCap.Round)
         drawCircle(color, radius.toPx(), Offset(x, y))
     }
+}
+
+/** Stands in the cover's place when a song has none. */
+@Composable
+fun NoArt() {
+    Image(Icons.Note, "No album art", Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(Grey))
 }

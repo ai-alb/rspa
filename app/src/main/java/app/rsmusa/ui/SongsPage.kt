@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,7 +56,10 @@ import app.rsmusa.data.Song
 import app.rsmusa.data.Songs
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
+private const val SHORTEST = 10
 private val Line = Color(0xFF2E2E2E)
 private val HeldHandle = Color(0xFF00FF66)
 
@@ -120,7 +125,7 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit)
         }
         bar()
     }
-    if (settings) SettingsDialog(state) { settings = false }
+    if (settings) SettingsDialog(state, songs?.list.orEmpty()) { settings = false }
 }
 
 /** A tappable icon in a cell as wide as the screenshot's icon spacing. */
@@ -153,9 +158,11 @@ private fun SongRow(song: Song, onClick: () -> Unit) {
     val context = LocalContext.current
     val coverSize = shot(131f)
     val px = with(LocalDensity.current) { coverSize.roundToPx() }
-    val cover by produceState<Bitmap?>(Art.cached(song), song.id, song.albumId) {
-        value = Art.thumbnail(context, song, px)
+    val art by produceState(Art.cached(song) to Art.missing(song), song.id, song.modified) {
+        val found = Art.thumbnail(context, song, px)
+        value = found to (found == null)
     }
+    val (cover, missing) = art
     val small = shotText(33f)
     val smallLine = shotText(42f)
     Row(
@@ -167,8 +174,10 @@ private fun SongRow(song: Song, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(coverSize).background(Panel)) {
-            cover?.let {
-                Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (cover != null) {
+                Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else if (missing) {
+                NoArt()
             }
         }
         Column(Modifier.weight(1f).padding(start = shot(27f))) {
@@ -246,11 +255,18 @@ private fun Scrollbar(listState: LazyListState, count: Int, modifier: Modifier) 
 }
 
 @Composable
-private fun SettingsDialog(state: PlayState, onClose: () -> Unit) {
+private fun SettingsDialog(state: PlayState, songs: List<Song>, onClose: () -> Unit) {
     val timings by Library.timings.collectAsStateWithLifecycle()
+    val shortest by produceState(emptyList<Song>(), songs) {
+        value = withContext(Dispatchers.Default) { songs.sortedBy { it.durationMs }.take(SHORTEST) }
+    }
     Dialog(onDismissRequest = onClose) {
         Column(
-            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).padding(20.dp),
+            Modifier
+                .fillMaxWidth()
+                .background(Panel, RoundedCornerShape(12.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
         ) {
             Label("Audio offload", size = 16.sp, bold = true)
             Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -262,6 +278,15 @@ private fun SettingsDialog(state: PlayState, onClose: () -> Unit) {
             Label("File list: ${timings.listMs} ms", color = Grey)
             Label("Tags read: ${timings.tagged} of ${timings.toTag} in ${timings.tagMs} ms", color = Grey)
             timings.error?.let { Label("Scan failed: $it", color = Color(0xFFFF8080), lines = 4) }
+            Label("Shortest files", Modifier.padding(top = 20.dp), size = 16.sp, bold = true)
+            for (song in shortest) {
+                Label(
+                    "${time(song.durationMs)}  ${song.path.removePrefix("/storage/emulated/0/")}",
+                    Modifier.padding(top = 6.dp),
+                    color = Grey,
+                    lines = 4,
+                )
+            }
         }
     }
 }

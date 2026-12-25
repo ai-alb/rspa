@@ -7,33 +7,74 @@ import android.media.MediaMetadataRetriever
 import android.util.LruCache
 import android.util.Size
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 
-/** Cover pictures, shrunk while decoding and kept in memory. */
+/** Cover pictures, shrunk while decoding. Row covers are also kept on disk between starts. */
 object Art {
-    private val thumbs = object : LruCache<Long, Bitmap>(24 * 1024 * 1024) {
-        override fun sizeOf(key: Long, value: Bitmap) = value.allocationByteCount
+    private val thumbs = cache(24)
+    private val covers = cache(64)
+    private val none = HashSet<String>()
+    private val gate = Semaphore(ROW_DECODES)
+
+    private fun cache(megabytes: Int) = object : LruCache<String, Bitmap>(megabytes * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
-    private val none = HashSet<Long>()
 
     // Kept per song: songs of one Android album can carry different pictures, or none.
-    fun cached(song: Song): Bitmap? = thumbs.get(song.id)
+    // The file date is part of the key, so a changed file is read again.
+    private fun key(song: Song) = "${song.id}_${song.modified}"
+
+    fun cached(song: Song): Bitmap? = thumbs.get(key(song))
+
+    /** True once a row cover was looked for and not found. Forgotten when the app closes. */
+    fun missing(song: Song): Boolean = synchronized(none) { key(song) in none }
+
+    fun cachedFull(song: Song, px: Int): Bitmap? = covers.get("${key(song)}_$px")
 
     suspend fun thumbnail(context: Context, song: Song, px: Int): Bitmap? {
-        val key = song.id
+        val key = key(song)
         thumbs.get(key)?.let { return it }
-        synchronized(none) { if (key in none) return null }
+        if (missing(song)) return null
         return withContext(Dispatchers.IO) {
-            val bitmap = load(context, song, px) ?: embedded(song.path, px) ?: folder(song.path, px)
-            if (bitmap == null) synchronized(none) { none.add(key) } else thumbs.put(key, bitmap)
-            bitmap
+            gate.withPermit {
+                val file = File(context.cacheDir, "thumbs/${key}_$px.jpg")
+                val bitmap = saved(file)
+                    ?: (load(context, song, px) ?: embedded(song.path, px) ?: folder(song.path, px))
+                        ?.also { save(it, file) }
+                if (bitmap == null) synchronized(none) { none.add(key) } else thumbs.put(key, bitmap)
+                bitmap
+            }
         }
     }
 
     /** The large player cover: the embedded picture if there is one. */
-    suspend fun full(context: Context, song: Song, px: Int): Bitmap? = withContext(Dispatchers.IO) {
-        embedded(song.path, px) ?: load(context, song, px) ?: folder(song.path, px)
+    suspend fun full(context: Context, song: Song, px: Int): Bitmap? =
+        cachedFull(song, px) ?: withContext(Dispatchers.IO) {
+            (embedded(song.path, px) ?: load(context, song, px) ?: folder(song.path, px))
+                ?.also { covers.put("${key(song)}_$px", it) }
+        }
+
+    private fun saved(file: File): Bitmap? = if (file.isFile) BitmapFactory.decodeFile(file.path) else null
+
+    /** A failed write only means the cover is read from the song again next time. */
+    private fun save(bitmap: Bitmap, file: File) {
+        try {
+            val dir = file.parentFile ?: return
+            dir.mkdirs()
+            val part = File.createTempFile("new", null, dir)
+            try {
+                val written = part.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                if (written) part.renameTo(file)
+            } finally {
+                part.delete()
+            }
+        } catch (_: IOException) {
+        } catch (_: RuntimeException) {
+        }
     }
 
     private fun load(context: Context, song: Song, px: Int): Bitmap? = try {
@@ -71,4 +112,6 @@ object Art {
             r.release()
         }
     }
+
+    private const val ROW_DECODES = 4
 }

@@ -49,9 +49,11 @@ private const val INTERNAL = "/storage/emulated/0/"
 @Composable
 fun SongInfo(song: Song, onClose: () -> Unit) {
     val context = LocalContext.current
-    val cover by produceState<Bitmap?>(null, song.id) {
-        value = Art.full(context, song, 256)
+    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, song.id) {
+        val found = Art.full(context, song, 256)
+        value = found to (found == null)
     }
+    val (cover, missing) = art
     val folder = song.path.substringBeforeLast('/')
     BackHandler(onBack = onClose)
     Box(
@@ -83,13 +85,15 @@ fun SongInfo(song: Song, onClose: () -> Unit) {
                     Spacer(Modifier.height(shot(46f)))
                     Row {
                         Box(Modifier.size(shot(184f)).background(Color(0xFF333333))) {
-                            cover?.let {
+                            if (cover != null) {
                                 Image(
-                                    it.asImageBitmap(),
+                                    cover.asImageBitmap(),
                                     "Album art",
                                     Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop,
                                 )
+                            } else if (missing) {
+                                NoArt()
                             }
                         }
                         Spacer(Modifier.width(shot(26f)))

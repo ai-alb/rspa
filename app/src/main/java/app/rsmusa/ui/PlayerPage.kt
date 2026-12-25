@@ -74,9 +74,16 @@ private fun tint(bitmap: Bitmap): Color {
 fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
     val context = LocalContext.current
     val song = state.song
-    val cover by produceState<Bitmap?>(null, song?.id) {
-        value = null
-        if (song != null) value = Art.full(context, song, COVER_PX)
+    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, song?.id, song?.modified) {
+        value = song?.let { Art.cachedFull(it, COVER_PX) } to false
+        if (song != null) {
+            val found = Art.full(context, song, COVER_PX)
+            value = found to (found == null)
+        }
+    }
+    val (cover, missing) = art
+    LaunchedEffect(state.next?.id, state.previous?.id) {
+        for (near in listOfNotNull(state.next, state.previous)) Art.full(context, near, COVER_PX)
     }
     val base = remember(cover) { cover?.let { tint(it) } ?: Color.DarkGray }
     var volumeOpen by remember { mutableStateOf(false) }
@@ -95,7 +102,7 @@ fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(1f))
-            Cover(cover)
+            Cover(cover, missing)
             Spacer(Modifier.weight(1f))
             Titles(song, state.message)
             Actions(state, onInfo = { infoFor = song }) { repeatOpen = true }
@@ -118,7 +125,7 @@ fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Cover(cover: Bitmap?) {
+private fun Cover(cover: Bitmap?, missing: Boolean) {
     val context = LocalContext.current
     Box(
         Modifier
@@ -136,6 +143,8 @@ private fun Cover(cover: Bitmap?) {
                 Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit,
             )
+        } else if (missing) {
+            NoArt()
         }
     }
 }

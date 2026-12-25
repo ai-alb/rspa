@@ -33,6 +33,9 @@ data class PlayState(
     val rules: EndRules = EndRules(),
     val offload: Boolean = true,
     val message: String? = null,
+    /** The songs on each side, so that their covers can be loaded ahead. */
+    val previous: Song? = null,
+    val next: Song? = null,
 )
 
 /**
@@ -334,6 +337,9 @@ object Playback {
         nextItem(q)?.let { player.addMediaItem(it) }
     }
 
+    private fun beside(q: PlayQueue, step: Int): Song? =
+        q.neighbour(step, wraps(), ::exists)?.let { song(q.id(it)) }
+
     private fun publish() {
         _state.value = PlayState(
             song = current(),
@@ -344,6 +350,8 @@ object Playback {
             rules = rules,
             offload = offload,
             message = message,
+            previous = queue?.let { beside(it, -1) },
+            next = queue?.let { beside(it, 1) },
         )
     }
 
