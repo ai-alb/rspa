@@ -58,16 +58,32 @@ import app.rsmusa.play.SongEnd
 import kotlinx.coroutines.delay
 
 private const val COVER_PX = 1080
+private const val TINT_GRID = 32
+private const val MAX_TINT = 0.45f
 private val VolumePanel = Color(0xFF282828)
 
-/** The cover's average colour, used to tint the background. */
+/** The cover's average colour, used to tint the background. Darkened if white text would be hard to read on it. */
 private fun tint(bitmap: Bitmap): Color {
     val soft = if (bitmap.config == Bitmap.Config.HARDWARE) {
         bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return Color.DarkGray
     } else {
         bitmap
     }
-    return Color(Bitmap.createScaledBitmap(soft, 1, 1, true).getPixel(0, 0))
+    // Scaling straight to one pixel would look at the middle of the cover only.
+    val small = Bitmap.createScaledBitmap(soft, TINT_GRID, TINT_GRID, true)
+    val pixels = IntArray(TINT_GRID * TINT_GRID)
+    small.getPixels(pixels, 0, TINT_GRID, 0, 0, TINT_GRID, TINT_GRID)
+    var red = 0
+    var green = 0
+    var blue = 0
+    for (pixel in pixels) {
+        red += pixel shr 16 and 0xFF
+        green += pixel shr 8 and 0xFF
+        blue += pixel and 0xFF
+    }
+    val colour = Color(red / pixels.size, green / pixels.size, blue / pixels.size)
+    val light = 0.299f * colour.red + 0.587f * colour.green + 0.114f * colour.blue
+    return if (light > MAX_TINT) lerp(colour, Color.Black, 1f - MAX_TINT / light) else colour
 }
 
 @Composable
