@@ -49,7 +49,8 @@ fun Pages() {
     // The folder being looked into ("" for the list of folders), and the song to point out in it.
     var folder by rememberSaveable { mutableStateOf("") }
     var target by rememberSaveable { mutableStateOf(0L) }
-    var fromPlayer by rememberSaveable { mutableStateOf(false) }
+    // The page the folder was opened from, or 0 for the list of folders.
+    var from by rememberSaveable { mutableStateOf(0) }
     // Kept here, so that the folder list is where it was on coming back.
     val folderList = rememberLazyListState()
 
@@ -58,9 +59,10 @@ fun Pages() {
     }
     val toPlayer = { go(PLAYER) }
     val openFolder: (String, Long) -> Unit = { path, id ->
+        val place = BUILT[pager.currentPage]
         folder = path
         target = id
-        fromPlayer = true
+        if (place != FOLDERS) from = place
         go(FOLDERS)
     }
 
@@ -81,7 +83,7 @@ fun Pages() {
             when (BUILT[index]) {
                 PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
                 ALL_SONGS -> SongsPage(state, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
-                SEARCH -> SearchPage(state, shown, onBack = toPlayer, onFolder = openFolder, bar = bar)
+                SEARCH -> SearchPage(state, shown, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                 else -> if (folder.isEmpty()) {
                     FoldersPage(
                         state,
@@ -89,19 +91,15 @@ fun Pages() {
                         onOpen = { path ->
                             folder = path
                             target = 0L
-                            fromPlayer = false
+                            from = 0
                         },
                         bar = bar,
                     )
                 } else {
                     // Back goes to where the folder was opened from.
                     val back: () -> Unit = {
-                        if (fromPlayer) {
-                            folder = ""
-                            go(PLAYER)
-                        } else {
-                            folder = ""
-                        }
+                        folder = ""
+                        if (from != 0) go(from)
                     }
                     BackHandler(enabled = shown, onBack = back)
                     key(folder) {

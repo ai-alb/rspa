@@ -26,16 +26,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,17 +68,28 @@ private val HeldHandle = Color(0xFF00FF66)
 private val Selected = Color(0xFF205032)
 
 @Composable
-fun SongsPage(state: PlayState, onBack: () -> Unit, onPlayer: () -> Unit, bar: @Composable () -> Unit) {
+fun SongsPage(
+    state: PlayState,
+    onBack: () -> Unit,
+    onPlayer: () -> Unit,
+    onFolder: (String, Long) -> Unit,
+    bar: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val songs by Library.songs.collectAsStateWithLifecycle()
     var settings by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
-    val ids = remember(songs) {
-        val list = songs?.list.orEmpty()
-        LongArray(list.size) { list[it].id }
-    }
-    val listState = rememberLazyListState()
+    var query by rememberSaveable { mutableStateOf("") }
+    var sorting by remember { mutableStateOf(false) }
+    val (choice, setChoice) = rememberSortChoice("sort_all")
+    val sorted = rememberSorted("all", songs?.list, choice)
+    val list = rememberFound(sorted.list, query, ::matches)
+    val ids = remember(list) { idsOf(list) }
+    // A new order starts at its top.
+    val listState = rememberSaveable(sorted.choice, saver = LazyListState.Saver) { LazyListState() }
+    LaunchedEffect(list) { if (query.isNotBlank()) listState.scrollToItem(0) }
     val selection = remember { Selection() }
+    val menus = remember { Menus() }
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
@@ -97,16 +109,15 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, onPlayer: () -> Unit, bar: @
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ShotButton(Icons.Shuffle, "Shuffle all", 68f) { Playback.shuffleAll(ids) }
-            ShotButton(Icons.Sort, "Sort", 69f) { later(context) }
-            ShotButton(Icons.MoreBox, "More", 73f) { later(context) }
+            ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
+            ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            val list = songs?.list
             if (list == null || list.isEmpty()) {
                 Label(
                     when {
                         list == null -> "Loading\u2026"
-                        songs?.folders?.isEmpty() == true -> "No folder chosen. Pick folders in settings."
+                        query.isBlank() && songs?.folders?.isEmpty() == true -> "No folder chosen. Pick folders in settings."
                         else -> "No songs found"
                     },
                     Modifier.align(Alignment.Center),
@@ -123,6 +134,7 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, onPlayer: () -> Unit, bar: @
                         SongRow(
                             song,
                             selected = song.id in selection.ids,
+                            onMenu = { menus.row = song },
                             onLongClick = { selection.start(song.id) },
                         ) {
                             if (selection.active) {
@@ -141,23 +153,20 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, onPlayer: () -> Unit, bar: @
             Label(state.message, Modifier.padding(horizontal = 16.dp), color = Color(0xFFFF8080), lines = 2)
         }
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-        Row(
-            Modifier.fillMaxWidth().height(shot(104f)).clickable { later(context) }.padding(start = shot(41f)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(Icons.Search, "Search", Modifier.size(shot(53f)), alpha = 0.7f)
-            Spacer(Modifier.width(shot(33f)))
-            Label("Search in this list\u2026", color = Grey, size = shotText(38f))
-        }
+        SearchLine(query, { query = it }, "Search in this list\u2026", 104f, Modifier.fillMaxWidth())
         bar()
     }
-    SelectionLayer(selection, songs?.list.orEmpty(), onPlayer)
+    SelectionLayer(selection, list.orEmpty(), onPlayer)
+    MenuLayer(menus, selection, ids, onPlayer, onFolder)
+    if (sorting) SortBox("Sort songs by\u2026", SONG_SORTS, choice, setChoice) { sorting = false }
     }
     if (settings) {
         SettingsDialog(state, songs, onPick = { picking = true }) { settings = false }
     }
     if (picking) songs?.let { library -> FolderPicker(library) { picking = false } }
 }
+
+fun idsOf(list: List<Song>?): LongArray = LongArray(list?.size ?: 0) { list?.get(it)?.id ?: 0L }
 
 /** A tappable icon in a cell as wide as the screenshot's icon spacing. */
 @Composable
@@ -189,6 +198,7 @@ fun SongRow(
     song: Song,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    onMenu: () -> Unit,
     onLongClick: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -236,7 +246,7 @@ fun SongRow(
         }
         // The cell is wider than its place, so that the icon centre sits where the screenshot has it.
         Box(
-            Modifier.width(shot(131f)).height(shot(131f)).clickable { later(context) },
+            Modifier.width(shot(131f)).height(shot(131f)).clickable(onClick = onMenu),
             contentAlignment = Alignment.CenterEnd,
         ) {
             Image(Icons.MoreBox, "Song menu", Modifier.padding(end = shot(16f)).size(shot(73f)))

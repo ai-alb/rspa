@@ -6,7 +6,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,7 +19,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
 import app.rsmusa.play.PlayState
@@ -60,16 +58,24 @@ fun FolderPage(
     target: Long,
     onBack: () -> Unit,
     onPlayer: () -> Unit,
+    onFolder: (String, Long) -> Unit,
     bar: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
     val library by Library.songs.collectAsStateWithLifecycle()
     // Already sorted by title, like the whole library.
-    val list = remember(library, folder) {
+    val own = remember(library, folder) {
         library?.all?.filter { it.path.lastIndexOf('/') == folder.length && it.path.startsWith(folder) }
     }
-    val ids = remember(list) { LongArray(list?.size ?: 0) { list?.get(it)?.id ?: 0L } }
-    val listState = rememberLazyListState()
+    var query by rememberSaveable(folder) { mutableStateOf("") }
+    var sorting by remember { mutableStateOf(false) }
+    val (choice, setChoice) = rememberSortChoice("sort_folder")
+    val sorted = rememberSorted("folder", own, choice)
+    val list = rememberFound(sorted.list, query, ::matches)
+    val ids = remember(list) { idsOf(list) }
+    // A new order starts at its top.
+    val listState = rememberSaveable(sorted.choice, saver = LazyListState.Saver) { LazyListState() }
+    LaunchedEffect(list) { if (query.isNotBlank()) listState.scrollToItem(0) }
+    val menus = remember(folder) { Menus() }
     val found = ids.indexOf(target)
     var pointed by rememberSaveable(folder, target) { mutableStateOf(false) }
     val blink = remember(folder, target) { Animatable(1f) }
@@ -97,8 +103,8 @@ fun FolderPage(
             ShotButton(Icons.Back, "Back", 80f, onBack)
             Label(title(folder), Modifier.weight(1f).padding(start = shot(13f)), size = shotText(39f), bold = true)
             ShotButton(Icons.Shuffle, "Shuffle folder", 68f) { Playback.shuffleAll(ids) }
-            ShotButton(Icons.Sort, "Sort", 69f) { later(context) }
-            ShotButton(Icons.MoreBox, "More", 73f) { later(context) }
+            ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
+            ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
         }
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
         Spacer(Modifier.height(shot(10f)))
@@ -127,6 +133,7 @@ fun FolderPage(
                             song,
                             fade,
                             selected = song.id in selection.ids,
+                            onMenu = { menus.row = song },
                             onLongClick = { selection.start(song.id) },
                         ) {
                             if (selection.active) {
@@ -145,17 +152,12 @@ fun FolderPage(
             Label(state.message, Modifier.padding(start = shot(41f), end = shot(41f)), color = Color(0xFFFF8080), lines = 2)
         }
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-        Row(
-            Modifier.fillMaxWidth().height(shot(104f)).clickable { later(context) }.padding(start = shot(41f)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(Icons.Search, "Search", Modifier.size(shot(53f)), alpha = 0.7f)
-            Spacer(Modifier.width(shot(33f)))
-            Label("Search in this list\u2026", color = Grey, size = shotText(38f))
-        }
+        SearchLine(query, { query = it }, "Search in this list\u2026", 104f, Modifier.fillMaxWidth())
         bar()
     }
     SelectionLayer(selection, list.orEmpty(), onPlayer)
+    MenuLayer(menus, selection, ids, onPlayer, onFolder)
+    if (sorting) SortBox("Sort songs by\u2026", SONG_SORTS, choice, setChoice) { sorting = false }
     }
 }
 
