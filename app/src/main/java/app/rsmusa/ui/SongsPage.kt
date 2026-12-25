@@ -56,12 +56,10 @@ import app.rsmusa.data.Song
 import app.rsmusa.data.Songs
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
-private const val SHORTEST = 10
-private val Line = Color(0xFF2E2E2E)
+val Line = Color(0xFF2E2E2E)
 private val HeldHandle = Color(0xFF00FF66)
+private val Blink = Color(0x5565FFA0)
 
 @Composable
 fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit) {
@@ -138,7 +136,7 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit)
 
 /** A tappable icon in a cell as wide as the screenshot's icon spacing. */
 @Composable
-private fun ShotButton(icon: ImageVector, name: String, size: Float, onClick: () -> Unit) {
+fun ShotButton(icon: ImageVector, name: String, size: Float, onClick: () -> Unit) {
     Box(
         Modifier.width(shot(131f)).height(shot(131f)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -162,7 +160,7 @@ private fun Summary(songs: Songs?) {
 }
 
 @Composable
-private fun SongRow(song: Song, onClick: () -> Unit) {
+fun SongRow(song: Song, lit: Boolean = false, onClick: () -> Unit) {
     val context = LocalContext.current
     val coverSize = shot(131f)
     val px = with(LocalDensity.current) { coverSize.roundToPx() }
@@ -177,6 +175,7 @@ private fun SongRow(song: Song, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .height(shot(195f))
+            .background(if (lit) Blink else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(start = shot(26f), end = shot(40f)),
         verticalAlignment = Alignment.CenterVertically,
@@ -213,7 +212,7 @@ private fun SongRow(song: Song, onClick: () -> Unit) {
 
 /** The draggable handle at the right edge, for moving through a long list. */
 @Composable
-private fun Scrollbar(listState: LazyListState, count: Int, modifier: Modifier) {
+fun Scrollbar(listState: LazyListState, count: Int, modifier: Modifier) {
     var height by remember { mutableIntStateOf(0) }
     var held by remember { mutableStateOf(false) }
     val length = shot(111f)
@@ -264,11 +263,7 @@ private fun Scrollbar(listState: LazyListState, count: Int, modifier: Modifier) 
 
 @Composable
 private fun SettingsDialog(state: PlayState, library: Songs?, onPick: () -> Unit, onClose: () -> Unit) {
-    val songs = library?.list.orEmpty()
     val timings by Library.timings.collectAsStateWithLifecycle()
-    val shortest by produceState(emptyList<Song>(), songs) {
-        value = withContext(Dispatchers.Default) { songs.sortedBy { it.durationMs }.take(SHORTEST) }
-    }
     Dialog(onDismissRequest = onClose) {
         Column(
             Modifier
@@ -297,15 +292,6 @@ private fun SettingsDialog(state: PlayState, library: Songs?, onPick: () -> Unit
             Label("Tags read: ${timings.tagged} of ${timings.toTag} in ${timings.tagMs} ms", color = Grey)
             timings.error?.let { Label("Scan failed: $it", color = Color(0xFFFF8080), lines = 4) }
             LogSection()
-            Label("Shortest files", Modifier.padding(top = 20.dp), size = 16.sp, bold = true)
-            for (song in shortest) {
-                Label(
-                    "${time(song.durationMs)}  ${song.path.removePrefix("/storage/emulated/0/")}",
-                    Modifier.padding(top = 6.dp),
-                    color = Grey,
-                    lines = 4,
-                )
-            }
         }
     }
 }

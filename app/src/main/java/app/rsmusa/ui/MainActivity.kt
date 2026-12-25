@@ -40,6 +40,7 @@ import app.rsmusa.play.Playback
 
 /** Places of the pages in the bottom bar. */
 private const val PLAYER = 1
+private const val FOLDERS = 2
 private const val ALL_SONGS = 6
 
 class MainActivity : ComponentActivity() {
@@ -93,14 +94,28 @@ private fun Permission(onAsk: () -> Unit) {
 private fun Pages() {
     var page by rememberSaveable { mutableStateOf(PLAYER) }
     val state by Playback.state.collectAsStateWithLifecycle()
+    // The folder being looked into, and the song to point out in it.
+    var folder by rememberSaveable { mutableStateOf("") }
+    var target by rememberSaveable { mutableStateOf(0L) }
     val bar: @Composable () -> Unit = {
         BottomBar(page) { page = it }
     }
     if (page == ALL_SONGS) {
         BackHandler { page = PLAYER }
         SongsPage(state, onBack = { page = PLAYER }, bar = bar)
+    } else if (page == FOLDERS) {
+        BackHandler { page = PLAYER }
+        FolderPage(state, folder, target, onBack = { page = PLAYER }, bar = bar)
     } else {
-        PlayerPage(state, bar)
+        PlayerPage(
+            state,
+            onFolder = { path, id ->
+                folder = path
+                target = id
+                page = FOLDERS
+            },
+            bar = bar,
+        )
     }
 }
 

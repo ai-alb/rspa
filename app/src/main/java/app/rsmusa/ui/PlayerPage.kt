@@ -87,7 +87,7 @@ private fun tint(bitmap: Bitmap): Color {
 }
 
 @Composable
-fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
+fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composable () -> Unit) {
     val context = LocalContext.current
     val song = state.song
     val art by produceState<Pair<Bitmap?, Boolean>>(null to false, song?.id, song?.modified) {
@@ -136,7 +136,9 @@ fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
             ) { volumeOpen = false }
         }
         if (repeatOpen) RepeatPanel(state.rules, Playback::setRules) { repeatOpen = false }
-        infoFor?.let { SongInfo(it) { infoFor = null } }
+        infoFor?.let { shown ->
+            SongInfo(shown, onFolder = { onFolder(it, shown.id) }) { infoFor = null }
+        }
     }
 }
 

@@ -1,14 +1,10 @@
 package app.rsmusa.ui
 
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
-import android.provider.DocumentsContract
 import android.text.format.Formatter
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -40,7 +36,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Art
 import app.rsmusa.data.Song
 
@@ -48,7 +43,7 @@ private const val INTERNAL = "/storage/emulated/0/"
 
 /** Where the song is and what it is, over the player. */
 @Composable
-fun SongInfo(song: Song, onClose: () -> Unit) {
+fun SongInfo(song: Song, onFolder: (String) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val art by produceState<Pair<Bitmap?, Boolean>>(null to false, song.id) {
         val found = Art.full(context, song, 256)
@@ -105,7 +100,7 @@ fun SongInfo(song: Song, onClose: () -> Unit) {
                     }
                     Spacer(Modifier.height(shot(40f)))
                     Row(
-                        Modifier.clickable(onClickLabel = "Open folder") { openFolder(context, folder) },
+                        Modifier.clickable(onClickLabel = "Open folder") { onFolder(folder) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Name("Location")
@@ -169,26 +164,4 @@ private fun copy(context: Context, path: String) {
     // Android shows its own "copied" note.
     context.getSystemService(ClipboardManager::class.java)
         .setPrimaryClip(ClipData.newPlainText("File path", path))
-}
-
-/** Asks the phone's file manager to show [folder]. */
-private fun openFolder(context: Context, folder: String) {
-    val path = "$folder/"
-    val document = if (path.startsWith(INTERNAL)) {
-        "primary:" + folder.removePrefix(INTERNAL.dropLast(1)).removePrefix("/")
-    } else {
-        val below = path.removePrefix("/storage/")
-        below.substringBefore('/') + ":" + below.substringAfter('/').removeSuffix("/")
-    }
-    val uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", document)
-    val intent = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
-    try {
-        context.startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "No file manager can open this folder", Toast.LENGTH_LONG).show()
-    } catch (e: SecurityException) {
-        ErrorLog.add("open folder refused: $folder", e)
-        Toast.makeText(context, "The file manager refused to open this folder", Toast.LENGTH_LONG).show()
-    }
 }

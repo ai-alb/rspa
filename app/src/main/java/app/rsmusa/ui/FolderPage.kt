@@ -1,0 +1,123 @@
+package app.rsmusa.ui
+
+import android.os.Environment
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.Library
+import app.rsmusa.play.PlayState
+import app.rsmusa.play.Playback
+import kotlinx.coroutines.delay
+
+private const val BLINKS = 2
+private const val BLINK_MS = 300L
+
+/** The songs lying directly in [folder]. The song [target] is scrolled to and blinks. */
+@Composable
+fun FolderPage(
+    state: PlayState,
+    folder: String,
+    target: Long,
+    onBack: () -> Unit,
+    bar: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val library by Library.songs.collectAsStateWithLifecycle()
+    // Already sorted by title, like the whole library.
+    val list = remember(library, folder) {
+        library?.all?.filter { it.path.lastIndexOf('/') == folder.length && it.path.startsWith(folder) }
+    }
+    val ids = remember(list) { LongArray(list?.size ?: 0) { list?.get(it)?.id ?: 0L } }
+    val listState = rememberLazyListState()
+    val found = ids.indexOf(target)
+    var pointed by rememberSaveable(folder, target) { mutableStateOf(false) }
+    var lit by remember { mutableStateOf(false) }
+    LaunchedEffect(folder, target, found >= 0) {
+        if (pointed || found < 0) return@LaunchedEffect
+        listState.scrollToItem((found - 2).coerceAtLeast(0))
+        repeat(BLINKS) {
+            delay(BLINK_MS)
+            lit = true
+            delay(BLINK_MS)
+            lit = false
+        }
+        pointed = true
+    }
+
+    Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+        Row(
+            Modifier.fillMaxWidth().height(shot(132f)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShotButton(Icons.Back, "Back", 80f, onBack)
+            Label(title(folder), Modifier.weight(1f).padding(start = shot(13f)), size = shotText(39f), bold = true)
+            ShotButton(Icons.Shuffle, "Shuffle folder", 68f) { Playback.shuffleAll(ids) }
+            ShotButton(Icons.Sort, "Sort", 69f) { later(context) }
+            ShotButton(Icons.MoreBox, "More", 73f) { later(context) }
+        }
+        Box(Modifier.fillMaxWidth().height(shot(2f)).background(Line))
+        Spacer(Modifier.height(shot(10f)))
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (list == null || list.isEmpty()) {
+                Label(
+                    if (list == null) "Loading\u2026" else "No songs found",
+                    Modifier.align(Alignment.Center),
+                    color = Grey,
+                )
+            } else {
+                LazyColumn(Modifier.fillMaxSize(), state = listState) {
+                    items(list.size, key = { list[it].id }) { index ->
+                        val song = list[index]
+                        SongRow(song, lit && song.id == target) { Playback.play(ids, index) }
+                    }
+                }
+                Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
+            }
+        }
+        if (state.message != null) {
+            Label(state.message, Modifier.padding(start = shot(41f), end = shot(41f)), color = Color(0xFFFF8080), lines = 2)
+        }
+        Box(Modifier.fillMaxWidth().height(shot(2f)).background(Line))
+        Row(
+            Modifier.fillMaxWidth().height(shot(104f)).clickable { later(context) }.padding(start = shot(41f)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(Icons.Search, "Search", Modifier.size(shot(53f)), alpha = 0.7f)
+            Spacer(Modifier.width(shot(33f)))
+            Label("Search in this list\u2026", color = Grey, size = shotText(38f))
+        }
+        bar()
+    }
+}
+
+/** The folder's own name; the top of a storage has a plain name instead. */
+private fun title(folder: String): String = when {
+    folder == Environment.getExternalStorageDirectory().path -> "Internal storage"
+    folder.startsWith("/storage/") && folder.count { it == '/' } == 2 -> "SD card"
+    else -> folder.substringAfterLast('/')
+}
