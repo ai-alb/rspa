@@ -6,9 +6,9 @@ import android.media.AudioManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -32,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -39,6 +42,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -52,6 +56,7 @@ import app.rsmusa.play.Repeat
 import kotlinx.coroutines.delay
 
 private const val COVER_PX = 1080
+private val VolumePanel = Color(0xFF282828)
 
 /** The cover's average colour, used to tint the background. */
 private fun tint(bitmap: Bitmap): Color {
@@ -96,7 +101,10 @@ fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
         if (volumeOpen) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { volumeOpen = false } })
             VolumeCard(
-                Modifier.align(Alignment.BottomCenter).safeDrawingPadding().offset(y = (-154).dp),
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .safeDrawingPadding()
+                    .offset(x = shot(63f), y = -shot(341f)),
             ) { volumeOpen = false }
         }
     }
@@ -143,31 +151,31 @@ private fun Titles(song: Song?, message: String?) {
 private fun Actions(state: PlayState) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(start = shot(10.5f), end = shot(24f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(Icons.Heart, "Favourite") { later(context) }
-        Spacer(Modifier.width(6.dp))
-        IconButton(Icons.Info, "Song info") { later(context) }
-        Spacer(Modifier.width(6.dp))
-        IconButton(Icons.PlaylistAdd, "Add to playlist") { later(context) }
-        Spacer(Modifier.width(6.dp))
-        IconButton(Icons.Sleep, "Sleep timer") { later(context) }
-        Spacer(Modifier.width(6.dp))
-        IconButton(Icons.MoreBox, "More") { later(context) }
+        val left = Modifier.size(shot(126f))
+        IconButton(Icons.Heart, "Favourite", left, shot(62f)) { later(context) }
+        IconButton(Icons.Info, "Song info", left, shot(64f)) { later(context) }
+        IconButton(Icons.PlaylistAdd, "Add to playlist", left, shot(66f)) { later(context) }
+        IconButton(Icons.Sleep, "Sleep timer", left, shot(65f)) { later(context) }
+        IconButton(Icons.MoreBox, "More", left, shot(72f)) { later(context) }
         Spacer(Modifier.weight(1f))
         val repeatIcon = when (state.repeat) {
             Repeat.OFF -> Icons.RepeatOff
             Repeat.ALL -> Icons.RepeatAll
             Repeat.ONE -> Icons.RepeatOne
         }
-        IconButton(repeatIcon, "Repeat", tint = if (state.repeat == Repeat.OFF) Grey else Green) {
+        val right = Modifier.size(shot(100f), shot(126f))
+        IconButton(repeatIcon, "Repeat", right, shot(60f), if (state.repeat == Repeat.OFF) Grey else Green) {
             Playback.cycleRepeat()
         }
         IconButton(
             if (state.shuffle) Icons.Shuffle else Icons.ShuffleOff,
             "Shuffle",
-            tint = if (state.shuffle) Green else Grey,
+            right,
+            shot(64f),
+            if (state.shuffle) Green else Grey,
         ) { Playback.toggleShuffle() }
     }
 }
@@ -186,7 +194,10 @@ private fun Seek(song: Song?) {
             }
         }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().height(shot(126f)).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Label(time(shown ?: position), Modifier.width(48.dp), size = 12.sp)
         Bar(
             fraction = if (duration > 0) position.toFloat() / duration else 0f,
@@ -213,23 +224,23 @@ private fun BasicDuration(duration: Long) {
 
 @Composable
 private fun Transport(state: PlayState, onVolume: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(Icons.Volume, "Volume", size = 20.dp, onClick = onVolume)
-        IconButton(Icons.Previous, "Previous", size = 40.dp, tint = Color.White) { Playback.previous() }
+    Box(Modifier.fillMaxWidth().height(shot(210f)), contentAlignment = Alignment.CenterStart) {
+        // Each button is centred where the screenshot has it. The equalizer's place stays empty.
+        @Composable
+        fun at(centre: Float) = Modifier.offset(x = shot(centre - 75f)).size(shot(150f), shot(170f))
+
+        IconButton(Icons.Volume, "Volume", at(117f), shot(50f), onClick = onVolume)
+        IconButton(Icons.Previous, "Previous", at(301f), shot(110f), Color.White) { Playback.previous() }
         IconButton(
             if (state.playing) Icons.Pause else Icons.Play,
             if (state.playing) "Pause" else "Play",
-            size = 56.dp,
-            tint = Color.White,
+            at(549f),
+            shot(146f),
+            Color.White,
         ) { Playback.toggle() }
-        IconButton(Icons.Next, "Next", size = 40.dp, tint = Color.White) { Playback.next() }
-        // Holds the place the equalizer has in the screenshots, so the row stays centred.
-        Spacer(Modifier.width(44.dp))
+        IconButton(Icons.Next, "Next", at(778f), shot(110f), Color.White) { Playback.next() }
     }
+    Spacer(Modifier.height(shot(24f)))
 }
 
 /** The phone's media volume. Closes by itself after a few still seconds. */
@@ -263,17 +274,37 @@ private fun VolumeCard(modifier: Modifier, onClose: () -> Unit) {
         onClose()
     }
 
-    Row(
+    val shape = RoundedCornerShape(shot(20f))
+    Box(
         modifier
-            .fillMaxWidth(0.66f)
-            .background(Panel, RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .size(shot(715f), shot(128f))
+            .shadow(shot(24f), shape)
+            .background(VolumePanel, shape)
+            .border(shot(4f), Color(0xFF555555), shape)
+            // A tap on the card itself must not reach the layer that closes it.
+            .pointerInput(Unit) { detectTapGestures { } },
+        contentAlignment = Alignment.CenterStart,
     ) {
-        IconButton(Icons.Volume, "Volume", size = 20.dp, tint = Color.White, onClick = onClose)
-        Box(Modifier.width(32.dp)) {
-            Label(level.toString(), Modifier.fillMaxWidth(), size = 16.sp)
-        }
-        Bar(level.toFloat() / max, Green, Modifier.weight(1f).padding(horizontal = 8.dp), onChange = ::set, onDone = ::set)
+        val textSize = with(LocalDensity.current) { shot(42f).toSp() }
+        IconButton(
+            Icons.Volume,
+            "Volume",
+            Modifier.offset(x = shot(22f)).size(shot(100f)),
+            shot(52f),
+            Color.White,
+            onClose,
+        )
+        Label(level.toString(), Modifier.offset(x = shot(143f)), size = textSize)
+        Bar(
+            fraction = level.toFloat() / max,
+            color = Green,
+            modifier = Modifier.offset(x = shot(246f)).width(shot(415f)),
+            height = shot(120f),
+            thickness = shot(5f),
+            radius = shot(15.5f),
+            track = Color(0xFF555555),
+            onChange = ::set,
+            onDone = ::set,
+        )
     }
 }

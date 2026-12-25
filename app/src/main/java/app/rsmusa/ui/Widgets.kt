@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +40,14 @@ import androidx.compose.ui.unit.sp
 val Green = Color(0xFF65FFA0)
 val Grey = Color(0xFFB8B8B8)
 val Panel = Color(0xFF222222)
+
+/** The length of [pixels] in the 1080 px wide reference screenshots, scaled to this screen. */
+@Composable
+fun shot(pixels: Float): Dp {
+    val window = LocalWindowInfo.current.containerSize
+    val width = minOf(window.width, window.height)
+    return with(LocalDensity.current) { (pixels * width / 1080f).toDp() }
+}
 
 fun later(context: Context) {
     Toast.makeText(context, "Later", Toast.LENGTH_SHORT).show()
@@ -96,6 +106,10 @@ fun Bar(
     fraction: Float,
     color: Color,
     modifier: Modifier = Modifier,
+    height: Dp = 32.dp,
+    thickness: Dp = 3.dp,
+    radius: Dp = 8.dp,
+    track: Color = Color(0x55FFFFFF),
     onChange: (Float) -> Unit = {},
     onDone: (Float) -> Unit,
 ) {
@@ -106,7 +120,7 @@ fun Bar(
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(32.dp)
+            .height(height)
             .pointerInput(Unit) {
                 detectTapGestures { done((it.x / size.width).coerceIn(0f, 1f)) }
             }
@@ -130,8 +144,8 @@ fun Bar(
     ) {
         val x = this.size.width * (if (dragged) finger else fraction).coerceIn(0f, 1f)
         val y = this.size.height / 2
-        drawLine(Color(0x55FFFFFF), Offset(0f, y), Offset(this.size.width, y), 3.dp.toPx(), StrokeCap.Round)
-        drawLine(color, Offset(0f, y), Offset(x, y), 3.dp.toPx(), StrokeCap.Round)
-        drawCircle(color, 8.dp.toPx(), Offset(x, y))
+        drawLine(track, Offset(0f, y), Offset(this.size.width, y), thickness.toPx(), StrokeCap.Round)
+        drawLine(color, Offset(0f, y), Offset(x, y), thickness.toPx(), StrokeCap.Round)
+        drawCircle(color, radius.toPx(), Offset(x, y))
     }
 }

@@ -125,10 +125,11 @@ private fun BottomBar(page: Int, onPage: (Int) -> Unit) {
                 Box(Modifier.weight(1f).height(2.dp).background(if (i == page) mark else Color.Transparent))
             }
         }
-        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(shot(142f)), verticalAlignment = Alignment.CenterVertically) {
             items.forEachIndexed { i, (icon, name) ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    IconButton(icon, name, tint = if (i == page) Color.White else Color(0xFF808080)) {
+                    val tint = if (i == page) Color.White else Color(0xFF808080)
+                    IconButton(icon, name, size = shot(if (icon == Icons.MoreVert) 68f else 64f), tint = tint) {
                         if (i == PLAYER || i == ALL_SONGS) onPage(i) else later(context)
                     }
                 }
