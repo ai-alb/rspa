@@ -52,12 +52,16 @@ object Playback {
     lateinit var player: ExoPlayer
         private set
 
-    /** The player as the notification and headset buttons see it, so their Next obeys [next]. */
+    /** The player as the notification and headset buttons see it, so they obey [next] and [previous]. */
     val sessionPlayer: Player by lazy {
         object : ForwardingPlayer(player) {
             override fun seekToNext() = Playback.next()
 
             override fun seekToNextMediaItem() = Playback.next()
+
+            override fun seekToPrevious() = Playback.previous()
+
+            override fun seekToPreviousMediaItem() = Playback.previous()
         }
     }
 
@@ -188,17 +192,41 @@ object Playback {
         if (rules.songEnd == SongEnd.ONE) {
             // Repeating one song: Next starts it again instead of leaving it.
             player.seekTo(0)
-        } else if (!player.hasNextMediaItem() && rules.again && reshuffles()) {
+        } else if (player.hasNextMediaItem() || !rules.again) {
+            player.seekToNextMediaItem()
+        } else if (reshuffles()) {
             // A queue that is reshuffled at its end has no next item loaded there.
             startOver()
         } else {
-            player.seekToNextMediaItem()
+            // A repeated queue of one song.
+            player.seekTo(0)
         }
     }
 
     /** Restarts the song, or goes back one if it has only just begun. */
     fun previous() {
-        player.seekToPrevious()
+        if (rules.songEnd == SongEnd.ONE) {
+            player.seekTo(0)
+        } else if (rules.again && !player.hasPreviousMediaItem() &&
+            player.currentPosition <= player.maxSeekToPreviousPosition
+        ) {
+            // A repeated queue goes round from its first song to its last.
+            wrapBack()
+        } else {
+            player.seekToPrevious()
+        }
+    }
+
+    private fun wrapBack() {
+        val q = queue ?: return
+        val last = q.neighbour(-1, true, ::exists)
+        if (last == null) {
+            player.seekTo(0)
+            return
+        }
+        q.at = last
+        load(0, false)
+        saveQueue()
     }
 
     fun seekTo(ms: Long) {

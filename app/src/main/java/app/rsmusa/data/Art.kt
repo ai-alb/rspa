@@ -89,10 +89,24 @@ object Art {
         null
     }
 
+    /** The first embedded picture that decodes: each reader can give a different one, or a damaged one. */
     private fun embedded(path: String, px: Int): Bitmap? {
-        val bytes = platformPicture(path) ?: OggArt.picture(path) ?: Id3Art.picture(path) ?: return null
-        return decode(bytes, px) ?: null.also { ErrorLog.addOnce("art: embedded picture not decoded: $path") }
+        var failed = ""
+        for ((name, reader) in readers) {
+            val bytes = reader(path) ?: continue
+            decode(bytes, px)?.let { return it }
+            val start = bytes.take(4).joinToString(" ") { "%02x".format(it) }
+            failed += " $name ${bytes.size} bytes, starts $start;"
+        }
+        if (failed.isNotEmpty()) ErrorLog.addOnce("art: embedded picture not decoded: $path:$failed")
+        return null
     }
+
+    private val readers: List<Pair<String, (String) -> ByteArray?>> = listOf(
+        "Android" to { path -> platformPicture(path) },
+        "Ogg" to { path -> OggArt.picture(path) },
+        "ID3" to { path -> Id3Art.picture(path) },
+    )
 
     private fun folder(path: String, px: Int): Bitmap? {
         val bytes = FolderArt.picture(path) ?: return null

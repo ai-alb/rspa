@@ -308,14 +308,17 @@ private fun VolumeCard(modifier: Modifier, onClose: () -> Unit) {
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, level, 0)
     }
 
-    // Follows the volume keys while open.
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(200)
-            val now = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-            if (now != level) {
-                level = now
-                touched++
+    // Follows the volume keys while open and on screen: each look is a call into the system.
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(200)
+                val now = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                if (now != level) {
+                    level = now
+                    touched++
+                }
             }
         }
     }
