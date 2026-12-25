@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -39,9 +38,6 @@ import androidx.compose.ui.unit.dp
 import app.rsmusa.data.Song
 import app.rsmusa.play.Playback
 
-private val Sheet = Color(0xFF212121)
-private val Edge = Color(0xFF4D4D4D)
-
 private const val PREFS = "ui"
 private const val CLOSE_AFTER = "close_selection"
 
@@ -54,6 +50,11 @@ class Selection {
     fun start(id: Long) {
         active = true
         ids = ids + id
+    }
+
+    /** Starts with nothing picked. */
+    fun begin() {
+        active = true
     }
 
     fun toggle(id: Long) {
@@ -146,9 +147,9 @@ fun SelectionLayer(selection: Selection, list: List<Song>, onPlayer: () -> Unit)
                     advanced = false
                 }
                 val all = { list.mapTo(HashSet()) { it.id } }
-                Item(Icons.SelectAll, "select all from this list") { pick { selection.ids + all() } }
-                Item(Icons.Deselect, "deselect all from this list") { pick { selection.ids - all() } }
-                Item(Icons.SelectBetween, "select songs in-between first and last selected songs") {
+                MenuItem(Icons.SelectAll, "select all from this list") { pick { selection.ids + all() } }
+                MenuItem(Icons.Deselect, "deselect all from this list") { pick { selection.ids - all() } }
+                MenuItem(Icons.SelectBetween, "select songs in-between first and last selected songs") {
                     pick {
                         val first = list.indexOfFirst { it.id in selection.ids }
                         val last = list.indexOfLast { it.id in selection.ids }
@@ -159,7 +160,7 @@ fun SelectionLayer(selection: Selection, list: List<Song>, onPlayer: () -> Unit)
                         }
                     }
                 }
-                Item(Icons.SelectInvert, "invert selection") {
+                MenuItem(Icons.SelectInvert, "invert selection") {
                     pick {
                         val every = all()
                         (selection.ids - every) + (every - selection.ids)
@@ -186,22 +187,6 @@ private fun CardButton(icon: ImageVector, name: String, modifier: Modifier, onCl
     }
 }
 
-/** One line of the popup or the options: icon, then words. */
-@Composable
-private fun Item(icon: ImageVector, name: String, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = shot(127f))
-            .clickable(onClick = onClick)
-            .padding(start = shot(64f), end = shot(30f)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(icon, null, Modifier.size(shot(60f)), alpha = 0.75f)
-        Label(name, Modifier.padding(start = shot(55f)), size = shotText(42f), lines = 2)
-    }
-}
-
 /** Everything that can be done with the picked songs. */
 @Composable
 private fun Options(picked: List<Song>, selection: Selection, onPlayer: () -> Unit, onClose: () -> Unit) {
@@ -221,6 +206,7 @@ private fun Options(picked: List<Song>, selection: Selection, onPlayer: () -> Un
         Modifier
             .fillMaxSize()
             .background(Color(0x99000000))
+            .noSwipe()
             .pointerInput(Unit) { detectTapGestures { onClose() } },
     ) {
         Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
@@ -239,23 +225,23 @@ private fun Options(picked: List<Song>, selection: Selection, onPlayer: () -> Un
                     bold = true,
                 )
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    Item(Icons.Play, "Play") { act({ Playback.play(it, 0) }, true) }
-                    Item(Icons.Shuffle, "Shuffle and play") { act(Playback::shuffleAll, true) }
-                    Item(Icons.AdvancedShuffle, "Advanced shuffle", soon)
-                    Divider()
-                    Item(Icons.Next, "Play after current song") { act(Playback::playNext) }
-                    Item(Icons.QueuePlay, "Add to currently playing queue") { act(Playback::addToQueue) }
-                    Item(Icons.Queue, "Add to a queue", soon)
-                    Item(Icons.PlaylistAdd, "Add to playlists", soon)
-                    Divider()
-                    Item(Icons.HeartFull, "Add to favorites", soon)
-                    Item(Icons.Heart, "Remove from favorites", soon)
-                    Divider(inset = 63f)
-                    Item(Icons.Edit, "Edit tags", soon)
-                    Item(Icons.FolderMove, "Move to a folder", soon)
-                    Item(Icons.FolderCopy, "Copy to a folder", soon)
-                    Item(Icons.History, "Clear playback history", soon)
-                    Item(Icons.Delete, "Delete permanently", soon)
+                    MenuItem(Icons.Play, "Play") { act({ Playback.play(it, 0) }, true) }
+                    MenuItem(Icons.Shuffle, "Shuffle and play") { act(Playback::shuffleAll, true) }
+                    MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", soon)
+                    MenuDivider()
+                    MenuItem(Icons.Next, "Play after current song") { act(Playback::playNext) }
+                    MenuItem(Icons.QueuePlay, "Add to currently playing queue") { act(Playback::addToQueue) }
+                    MenuItem(Icons.Queue, "Add to a queue", soon)
+                    MenuItem(Icons.PlaylistAdd, "Add to playlists", soon)
+                    MenuDivider()
+                    MenuItem(Icons.HeartFull, "Add to favorites", soon)
+                    MenuItem(Icons.Heart, "Remove from favorites", soon)
+                    MenuDivider(inset = 63f)
+                    MenuItem(Icons.Edit, "Edit tags", soon)
+                    MenuItem(Icons.FolderMove, "Move to a folder", soon)
+                    MenuItem(Icons.FolderCopy, "Copy to a folder", soon)
+                    MenuItem(Icons.History, "Clear playback history", soon)
+                    MenuItem(Icons.Delete, "Delete permanently", soon)
                 }
                 Box(Modifier.fillMaxWidth().height(shot(2f)).background(Edge))
                 Row(
@@ -291,14 +277,3 @@ private fun Options(picked: List<Song>, selection: Selection, onPlayer: () -> Un
 }
 
 private fun black() = ColorFilter.tint(Color.Black)
-
-@Composable
-private fun Divider(inset: Float = 0f) {
-    Box(
-        Modifier
-            .padding(horizontal = shot(inset), vertical = shot(2f))
-            .fillMaxWidth()
-            .height(shot(if (inset == 0f) 4f else 2f))
-            .background(Edge),
-    )
-}

@@ -1,0 +1,268 @@
+package app.rsmusa.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import app.rsmusa.data.Song
+import app.rsmusa.play.Playback
+
+val Sheet = Color(0xFF212121)
+val Edge = Color(0xFF4D4D4D)
+
+/** A box over the page. Back or a tap outside closes it. */
+@Composable
+fun Popup(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    BackHandler(onBack = onClose)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0x99000000))
+            .noSwipe()
+            .pointerInput(Unit) { detectTapGestures { onClose() } },
+    ) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .padding(vertical = shot(20f))
+                    .width(shot(940f))
+                    .background(Sheet, RoundedCornerShape(shot(20f)))
+                    .pointerInput(Unit) { detectTapGestures {} },
+                content = content,
+            )
+        }
+    }
+}
+
+/** One line of a menu: icon, then words. */
+@Composable
+fun MenuItem(icon: ImageVector, name: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = shot(127f))
+            .clickable(onClick = onClick)
+            .padding(start = shot(64f), end = shot(30f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(icon, null, Modifier.size(shot(60f)), alpha = 0.75f)
+        Label(name, Modifier.padding(start = shot(55f)), size = shotText(42f), lines = 2)
+    }
+}
+
+@Composable
+fun MenuDivider(inset: Float = 0f) {
+    Box(
+        Modifier
+            .padding(horizontal = shot(inset), vertical = shot(2f))
+            .fillMaxWidth()
+            .height(shot(if (inset == 0f) 4f else 2f))
+            .background(Edge),
+    )
+}
+
+/** One choice out of [choices]; picking one closes the box. */
+@Composable
+fun SortBox(heading: String, choices: List<String>, chosen: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
+    Popup(onClose) {
+        Row(
+            Modifier.padding(start = shot(65f), top = shot(70f), bottom = shot(35f)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(Icons.Sort, null, Modifier.size(shot(64f)))
+            Label(heading, Modifier.padding(start = shot(40f)), size = shotText(52f), bold = true)
+        }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            choices.forEachIndexed { i, name ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(shot(133f))
+                        .clickable {
+                            onPick(i)
+                            onClose()
+                        }
+                        .padding(start = shot(78f)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(shot(54f)).border(shot(5f), if (i == chosen) Green else Grey, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (i == chosen) Box(Modifier.size(shot(28f)).background(Green, CircleShape))
+                    }
+                    Label(name, Modifier.padding(start = shot(73f)), size = shotText(42f), color = Grey)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(shot(2f)).background(Edge))
+        Box(Modifier.fillMaxWidth().height(shot(160f)), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.clickable(onClick = onClose).padding(horizontal = shot(64f), vertical = shot(30f))) {
+                Label("CANCEL", color = Green, size = shotText(38f), bold = true)
+            }
+        }
+    }
+}
+
+/** What is open over a list of songs. */
+class Menus {
+    /** The menu of the whole list. */
+    var list by mutableStateOf(false)
+
+    /** The song whose own menu is open. */
+    var row by mutableStateOf<Song?>(null)
+
+    /** The song whose info is shown. */
+    var info by mutableStateOf<Song?>(null)
+}
+
+@Composable
+fun MenuLayer(
+    menus: Menus,
+    selection: Selection,
+    ids: LongArray,
+    onPlayer: () -> Unit,
+    onFolder: (String, Long) -> Unit,
+) {
+    if (menus.list) {
+        val close = { menus.list = false }
+        Popup(close) {
+            MenuItem(Icons.Play, "Play") {
+                close()
+                if (ids.isNotEmpty()) {
+                    Playback.play(ids, 0)
+                    onPlayer()
+                }
+            }
+            MenuItem(Icons.Shuffle, "Shuffle and play") {
+                close()
+                if (ids.isNotEmpty()) {
+                    Playback.shuffleAll(ids)
+                    onPlayer()
+                }
+            }
+            MenuItem(Icons.Next, "Play after current song") {
+                close()
+                Playback.playNext(ids)
+            }
+            MenuItem(Icons.QueuePlay, "Add to currently playing queue") {
+                close()
+                Playback.addToQueue(ids)
+            }
+            MenuItem(Icons.SelectAll, "Select multiple") {
+                close()
+                selection.begin()
+            }
+        }
+    }
+    menus.row?.let { song -> SongMenu(song, menus, onPlayer) }
+    menus.info?.let { song ->
+        SongInfo(
+            song,
+            onFolder = {
+                menus.info = null
+                onFolder(it, song.id)
+            },
+        ) { menus.info = null }
+    }
+}
+
+/** The menu of one song in a list. */
+@Composable
+private fun SongMenu(song: Song, menus: Menus, onPlayer: () -> Unit) {
+    val context = LocalContext.current
+    val soon = { later(context) }
+    val close = { menus.row = null }
+    val one = longArrayOf(song.id)
+    Popup(close) {
+        Label(
+            song.title,
+            Modifier.padding(start = shot(63f), top = shot(50f), end = shot(40f), bottom = shot(20f)),
+            size = shotText(47f),
+            bold = true,
+        )
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            MenuItem(Icons.Info, "Song info") {
+                close()
+                menus.info = song
+            }
+            MenuItem(Icons.Play, "Play") {
+                close()
+                Playback.play(one, 0)
+                onPlayer()
+            }
+            MenuItem(Icons.Next, "Play after current song") {
+                close()
+                Playback.playNext(one)
+            }
+            MenuItem(Icons.QueuePlay, "Add to currently playing queue") {
+                close()
+                Playback.addToQueue(one)
+            }
+            MenuDivider(inset = 63f)
+            MenuItem(Icons.HeartFull, "Add to favorites", soon)
+            MenuItem(Icons.Queue, "Add to a queue", soon)
+            MenuItem(Icons.PlaylistAdd, "Add to playlists", soon)
+            MenuDivider(inset = 63f)
+            MenuItem(Icons.Edit, "Edit tags", soon)
+            MenuItem(Icons.FolderMove, "Move to a folder", soon)
+            MenuItem(Icons.FolderCopy, "Copy to a folder", soon)
+            MenuItem(Icons.Delete, "Delete permanently", soon)
+        }
+    }
+}
+
+/** The player's "More" menu. */
+@Composable
+fun PlayerMenu(onInfo: () -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val soon = { later(context) }
+    Popup(onClose) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            MenuItem(Icons.Info, "Song info") {
+                onClose()
+                onInfo()
+            }
+            MenuItem(Icons.HeartFull, "Add to favorites", soon)
+            MenuDivider(inset = 63f)
+            MenuItem(Icons.QueuePlay, "Add to a queue", soon)
+            MenuItem(Icons.PlaylistAdd, "Add to playlists", soon)
+            MenuDivider(inset = 63f)
+            MenuItem(Icons.Edit, "Edit tags", soon)
+            MenuItem(Icons.FolderMove, "Move to a folder", soon)
+            MenuItem(Icons.FolderCopy, "Copy to a folder", soon)
+            MenuItem(Icons.Delete, "Delete permanently", soon)
+            MenuDivider()
+            MenuItem(Icons.Camera, "Share ScreenShot", soon)
+            MenuItem(Icons.Flame, "Most played", soon)
+        }
+    }
+}
