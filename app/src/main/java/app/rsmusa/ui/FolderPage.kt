@@ -1,6 +1,9 @@
 package app.rsmusa.ui
 
 import android.os.Environment
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
@@ -34,8 +38,11 @@ import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.delay
 
-private const val BLINKS = 2
-private const val BLINK_MS = 300L
+// Timed from a screen recording of the screenshot app: out, in, out, then full at once.
+private const val BLINK_LEGS = 3
+private const val BLINK_MS = 300
+private const val BLINK_DELAY_MS = 100L
+private const val BLINK_DIM = 0.33f
 
 /** The songs lying directly in [folder]. The song [target] is scrolled to and blinks. */
 @Composable
@@ -56,16 +63,15 @@ fun FolderPage(
     val listState = rememberLazyListState()
     val found = ids.indexOf(target)
     var pointed by rememberSaveable(folder, target) { mutableStateOf(false) }
-    var lit by remember { mutableStateOf(false) }
+    val blink = remember(folder, target) { Animatable(1f) }
     LaunchedEffect(folder, target, found >= 0) {
         if (pointed || found < 0) return@LaunchedEffect
         listState.scrollToItem((found - 2).coerceAtLeast(0))
-        repeat(BLINKS) {
-            delay(BLINK_MS)
-            lit = true
-            delay(BLINK_MS)
-            lit = false
+        delay(BLINK_DELAY_MS)
+        repeat(BLINK_LEGS) { leg ->
+            blink.animateTo(if (leg % 2 == 0) BLINK_DIM else 1f, tween(BLINK_MS, easing = LinearEasing))
         }
+        blink.snapTo(1f)
         pointed = true
     }
 
@@ -93,7 +99,13 @@ fun FolderPage(
                 LazyColumn(Modifier.fillMaxSize(), state = listState) {
                     items(list.size, key = { list[it].id }) { index ->
                         val song = list[index]
-                        SongRow(song, lit && song.id == target) { Playback.play(ids, index) }
+                        // The whole row fades; read in the layer block, so no recomposition per frame.
+                        val fade = if (song.id == target) {
+                            Modifier.graphicsLayer { alpha = blink.value }
+                        } else {
+                            Modifier
+                        }
+                        SongRow(song, fade) { Playback.play(ids, index) }
                     }
                 }
                 Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))

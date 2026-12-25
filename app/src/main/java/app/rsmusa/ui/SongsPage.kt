@@ -59,7 +59,6 @@ import app.rsmusa.play.Playback
 
 val RowLine = Color(0xFF2E2E2E)
 private val HeldHandle = Color(0xFF00FF66)
-private val Blink = Color(0x5565FFA0)
 
 @Composable
 fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit) {
@@ -160,7 +159,7 @@ private fun Summary(songs: Songs?) {
 }
 
 @Composable
-fun SongRow(song: Song, lit: Boolean = false, onClick: () -> Unit) {
+fun SongRow(song: Song, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val context = LocalContext.current
     val coverSize = shot(131f)
     val px = with(LocalDensity.current) { coverSize.roundToPx() }
@@ -172,10 +171,9 @@ fun SongRow(song: Song, lit: Boolean = false, onClick: () -> Unit) {
     val small = shotText(33f)
     val smallLine = shotText(42f)
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(shot(195f))
-            .background(if (lit) Blink else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(start = shot(26f), end = shot(40f)),
         verticalAlignment = Alignment.CenterVertically,
