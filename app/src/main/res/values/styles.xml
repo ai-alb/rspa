@@ -3,4 +3,5 @@
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
     </style>
+    <color name="launcher_grey">#808080</color>
 </resources>
