@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -52,7 +53,8 @@ import app.rsmusa.data.Art
 import app.rsmusa.data.Song
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
-import app.rsmusa.play.Repeat
+import app.rsmusa.play.QueueEnd
+import app.rsmusa.play.SongEnd
 import kotlinx.coroutines.delay
 
 private const val COVER_PX = 1080
@@ -78,6 +80,7 @@ fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
     }
     val base = remember(cover) { cover?.let { tint(it) } ?: Color.DarkGray }
     var volumeOpen by remember { mutableStateOf(false) }
+    var repeatOpen by remember { mutableStateOf(false) }
 
     Box(
         Modifier
@@ -93,7 +96,7 @@ fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
             Cover(cover)
             Spacer(Modifier.weight(1f))
             Titles(song, state.message)
-            Actions(state)
+            Actions(state) { repeatOpen = true }
             Seek(song)
             Transport(state) { volumeOpen = !volumeOpen }
             bar()
@@ -107,6 +110,7 @@ fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
                     .offset(x = shot(63f), y = -shot(341f)),
             ) { volumeOpen = false }
         }
+        if (repeatOpen) RepeatPanel(state.rules, Playback::setRules) { repeatOpen = false }
     }
 }
 
@@ -148,7 +152,7 @@ private fun Titles(song: Song?, message: String?) {
 }
 
 @Composable
-private fun Actions(state: PlayState) {
+private fun Actions(state: PlayState, onRepeat: () -> Unit) {
     val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().padding(start = shot(10.5f), end = shot(24f)),
@@ -161,14 +165,32 @@ private fun Actions(state: PlayState) {
         IconButton(Icons.Sleep, "Sleep timer", left, shot(65f)) { later(context) }
         IconButton(Icons.MoreBox, "More", left, shot(72f)) { later(context) }
         Spacer(Modifier.weight(1f))
-        val repeatIcon = when (state.repeat) {
-            Repeat.OFF -> Icons.RepeatOff
-            Repeat.ALL -> Icons.RepeatAll
-            Repeat.ONE -> Icons.RepeatOne
-        }
         val right = Modifier.size(shot(100f), shot(126f))
-        IconButton(repeatIcon, "Repeat", right, shot(60f), if (state.repeat == Repeat.OFF) Grey else Green) {
-            Playback.cycleRepeat()
+        val rules = state.rules
+        if (rules.simple) {
+            val icon = when {
+                rules.songEnd == SongEnd.ONE -> Icons.RepeatOne
+                rules.queueEnd == QueueEnd.REPEAT -> Icons.RepeatQueue
+                else -> Icons.PlayNext
+            }
+            IconButton(icon, "Repeat", right, shot(60f), Grey, onRepeat)
+        } else {
+            // Song rule | queue rule, as one button.
+            Row(
+                Modifier.size(shot(156f), shot(126f)).clickable(onClick = onRepeat),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val small = Modifier.size(shot(60f))
+                val tint = ColorFilter.tint(Grey)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Image(songIcon(rules.songEnd), "Repeat", small, colorFilter = tint)
+                }
+                Box(Modifier.size(shot(3f), shot(52f)).background(Color(0x66FFFFFF)))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Image(queueIcon(rules.queueEnd), null, small, colorFilter = tint)
+                }
+            }
+            Spacer(Modifier.width(shot(11f)))
         }
         IconButton(
             if (state.shuffle) Icons.Shuffle else Icons.ShuffleOff,

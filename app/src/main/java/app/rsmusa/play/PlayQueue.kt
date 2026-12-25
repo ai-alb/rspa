@@ -26,6 +26,14 @@ class PlayQueue(val ids: LongArray, var order: IntArray, var at: Int) {
         return null
     }
 
+    /** A new random order. Goes to its start, or stays on the current song. */
+    fun reshuffle(toStart: Boolean) {
+        if (size == 0) return
+        val current = order[at]
+        order = (0 until size).shuffled().toIntArray()
+        at = if (toStart) 0 else order.indexOf(current)
+    }
+
     /** Mixes the order, keeping the current song first, or restores the list order. */
     fun shuffle(on: Boolean) {
         if (size == 0) return

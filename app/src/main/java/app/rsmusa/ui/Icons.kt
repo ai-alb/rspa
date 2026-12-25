@@ -7,13 +7,21 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-private fun icon(path: String): ImageVector =
-    ImageVector.Builder(
+private fun icon(vararg paths: String): ImageVector {
+    val builder = ImageVector.Builder(
         defaultWidth = 24.dp,
         defaultHeight = 24.dp,
         viewportWidth = 24f,
         viewportHeight = 24f,
-    ).addPath(addPathNodes(path), PathFillType.EvenOdd, fill = SolidColor(Color.White)).build()
+    )
+    for (path in paths) builder.addPath(addPathNodes(path), PathFillType.EvenOdd, fill = SolidColor(Color.White))
+    return builder.build()
+}
+
+/* Parts shared by the repeat icons. */
+private const val ARROW = "M3,17.8h13v-3.3l5,4.5l-5,4.5v-3.3H3z"
+private const val LOOP = "M7,7h10v3l4,-4l-4,-4v3H5v6h2zM17,17H7v-3l-4,4l4,4v-3h12v-6h-2z"
+private const val SMALL_ONE = "M11.2,2h2.6v11h-2.4v-8.4l-2.2,0.8v-2.2z"
 
 /** The icons, drawn after the reference screenshots. */
 object Icons {
@@ -22,9 +30,24 @@ object Icons {
     val PlaylistAdd = icon("M14,10H3v2h11zM14,6H3v2h11zM18,14v-4h-2v4h-4v2h4v4h2v-4h4v-2zM3,16h7v-2H3z")
     val Sleep = icon("M12,4a9,9 0,1 0,0 18a9,9 0,0 0,0 -18zM12,20a7,7 0,1 1,0 -14a7,7 0,0 1,0 14zM9,9h6v1.8L11.5,15H15v2H9v-1.8L12.5,11H9zM7.9,3.4L6.6,1.9L2,5.7l1.3,1.5zM22,5.7l-4.6,-3.9l-1.3,1.5l4.6,3.9z")
     val MoreBox = icon("M6,3h12a3,3 0,0 1,3 3v12a3,3 0,0 1,-3 3H6a3,3 0,0 1,-3 -3V6a3,3 0,0 1,3 -3zM7,10.5a1.5,1.5 0,1 0,0 3a1.5,1.5 0,0 0,0 -3zM12,10.5a1.5,1.5 0,1 0,0 3a1.5,1.5 0,0 0,0 -3zM17,10.5a1.5,1.5 0,1 0,0 3a1.5,1.5 0,0 0,0 -3z")
-    val RepeatOff = icon("M10,3h3v9h-2V5h-1zM3,16h14v-3l4,4l-4,4v-3H3z")
-    val RepeatAll = icon("M7,7h10v3l4,-4l-4,-4v3H5v6h2zM17,17H7v-3l-4,4l4,4v-3h12v-6h-2z")
-    val RepeatOne = icon("M7,7h10v3l4,-4l-4,-4v3H5v6h2zM17,17H7v-3l-4,4l4,4v-3h12v-6h-2zM13,15V9h-1l-2,1v1h1.5v4z")
+    val StopAfterSong = icon("M11,4h3.4v16h-3v-12.6l-3.2,1.1v-2.8z")
+    val PauseNext = icon("M7.2,2h2.6v11h-2.4v-8.4l-2.2,0.8v-2.2z", "M13,2h3v11h-3z", ARROW)
+    val PlayNext = icon(SMALL_ONE, ARROW)
+    val RepeatOne = icon(LOOP, "M13,15V9h-1l-2,1v1h1.5v4z")
+    val StopAfterQueue = icon(
+        "M12,4a6,7 0,1 1,0 14a6,7 0,1 1,0 -14zM12,6.8a3.2,4.2 0,1 0,0 8.4a3.2,4.2 0,1 0,0 -8.4z",
+        "M12.4,15l1.9,-1.7l4.2,5.2l-1.9,1.6z",
+    )
+    val NextQueue = icon(
+        "M11.5,1a5.5,6 0,1 1,0 12a5.5,6 0,1 1,0 -12zM11.5,3.4a3,3.6 0,1 0,0 7.2a3,3.6 0,1 0,0 -7.2z",
+        "M12,10.2l1.7,-1.5l3.6,4.2l-1.7,1.5z",
+        ARROW,
+    )
+    val RepeatQueue = icon(
+        LOOP,
+        "M12,8.2a3,3.6 0,1 1,0 7.2a3,3.6 0,1 1,0 -7.2zM12,9.8a1.4,2 0,1 0,0 4a1.4,2 0,1 0,0 -4z",
+        "M12.2,13.8l1.1,-0.9l1.9,2.3l-1.1,0.9z",
+    )
     val ShuffleOff = icon("M3,7h14V4l4,4l-4,4V9H3zM3,15h14v-3l4,4l-4,4v-3H3z")
     val Shuffle = icon("M10.59,9.17L5.41,4L4,5.41l5.17,5.17zM14.5,4l2.04,2.04L4,18.59L5.41,20L17.96,7.46L20,9.5V4zM14.83,13.41l-1.41,1.41l3.13,3.13L14.5,20H20v-5.5l-2.04,2.04z")
     val Volume = icon("M3,9v6h4l5,5V4L7,9H3zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02z")

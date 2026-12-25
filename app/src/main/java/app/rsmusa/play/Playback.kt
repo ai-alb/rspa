@@ -26,13 +26,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Repeat { OFF, ALL, ONE }
-
 data class PlayState(
     val song: Song? = null,
     val playing: Boolean = false,
     val shuffle: Boolean = false,
-    val repeat: Repeat = Repeat.OFF,
+    val rules: EndRules = EndRules(),
     val offload: Boolean = true,
     val message: String? = null,
 )
@@ -52,7 +50,7 @@ object Playback {
     private val disk = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
     private var queue: PlayQueue? = null
     private var shuffle = false
-    private var repeatChoice = Repeat.OFF
+    private var rules = EndRules()
     private var offload = true
     private var message: String? = null
     private var failures = 0
@@ -65,7 +63,7 @@ object Playback {
         prefs = app.getSharedPreferences("play", Context.MODE_PRIVATE)
         store = QueueStore(app)
         shuffle = prefs.getBoolean("shuffle", false)
-        repeatChoice = Repeat.entries.getOrElse(prefs.getInt("repeat", 0)) { Repeat.OFF }
+        rules = EndRules.load(prefs)
         offload = prefs.getBoolean("offload", true)
 
         player = ExoPlayer.Builder(app).build()
@@ -79,6 +77,7 @@ object Playback {
         player.setHandleAudioBecomingNoisy(true)
         player.setWakeMode(C.WAKE_MODE_LOCAL)
         applyOffload()
+        applyRules()
         player.addListener(listener)
         publish()
         restore()
@@ -100,6 +99,10 @@ object Playback {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            // With stop-at-end on, songEnded() deals with the last song.
+            if (playbackState == Player.STATE_ENDED && !player.pauseAtEndOfMediaItems) {
+                main.launch { queueEnded(player.playWhenReady) }
+            }
             if (playbackState == Player.STATE_READY) {
                 failures = 0
                 message = null
@@ -107,6 +110,9 @@ object Playback {
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                main.launch { songEnded() }
+            }
             if (!playWhenReady) savePlace()
         }
 
@@ -156,7 +162,13 @@ object Playback {
     }
 
     fun next() {
-        player.seekToNextMediaItem()
+        val q = queue ?: return
+        // A queue that is reshuffled at its end has no next item loaded there.
+        if (!player.hasNextMediaItem() && rules.again && reshuffles()) {
+            queueEnded(player.playWhenReady)
+        } else if (q.size > 0) {
+            player.seekToNextMediaItem()
+        }
     }
 
     /** Restarts the song, or goes back one if it has only just begun. */
@@ -179,11 +191,50 @@ object Playback {
         publish()
     }
 
-    fun cycleRepeat() {
-        repeatChoice = Repeat.entries[(repeatChoice.ordinal + 1) % Repeat.entries.size]
-        prefs.edit().putInt("repeat", repeatChoice.ordinal).apply()
+    fun setRules(new: EndRules) {
+        rules = new
+        new.save(prefs)
+        applyRules()
         rewindow()
         publish()
+    }
+
+    /** The player has paused itself at the end of a song. */
+    private fun songEnded() {
+        if (rules.songEnd == SongEnd.STOP) {
+            player.seekTo(0)
+        } else if (rules.songEnd == SongEnd.PAUSE_NEXT) {
+            if (player.hasNextMediaItem()) player.seekToNextMediaItem() else queueEnded(false)
+        }
+        savePlace()
+    }
+
+    private fun queueEnded(start: Boolean) {
+        val q = queue ?: return
+        if (rules.songEnd == SongEnd.ONE) return
+        val toStart = rules.again || rules.toFirst
+        if (shuffle && rules.reshuffle) {
+            q.reshuffle(toStart)
+        } else if (toStart) {
+            q.at = 0
+        }
+        // Skips songs that are gone from the phone.
+        if (!exists(q.id(q.at))) q.at = q.neighbour(1, false, ::exists) ?: return
+        player.playWhenReady = start && rules.again
+        if (toStart || shuffle && rules.reshuffle) {
+            load(0, false)
+            saveQueue()
+        }
+    }
+
+    private fun reshuffles() = shuffle && rules.reshuffle
+
+    /** Whether the song after the last one is the first one, loaded ahead so it is gapless. */
+    private fun wraps() = rules.again && !reshuffles()
+
+    private fun applyRules() {
+        player.pauseAtEndOfMediaItems =
+            rules.songEnd == SongEnd.STOP || rules.songEnd == SongEnd.PAUSE_NEXT
     }
 
     fun setOffload(on: Boolean) {
@@ -236,13 +287,15 @@ object Playback {
     }
 
     private fun previousItem(q: PlayQueue): MediaItem? =
-        q.neighbour(-1, repeatChoice == Repeat.ALL, ::exists)?.let { item(q, it) }
+        q.neighbour(-1, wraps(), ::exists)?.let { item(q, it) }
 
     private fun nextItem(q: PlayQueue): MediaItem? =
-        q.neighbour(1, repeatChoice == Repeat.ALL, ::exists)?.let { item(q, it) }
+        q.neighbour(1, wraps(), ::exists)?.let { item(q, it) }
 
     private fun playerRepeat(q: PlayQueue) {
-        val one = repeatChoice == Repeat.ONE || (repeatChoice == Repeat.ALL && q.size == 1)
+        // A queue of one song has no neighbour to wrap to.
+        val one = rules.songEnd == SongEnd.ONE ||
+            (rules.songEnd == SongEnd.NEXT && q.size == 1 && wraps())
         player.repeatMode = if (one) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
 
@@ -281,7 +334,7 @@ object Playback {
                 player.playbackState != Player.STATE_IDLE &&
                 player.playbackState != Player.STATE_ENDED,
             shuffle = shuffle,
-            repeat = repeatChoice,
+            rules = rules,
             offload = offload,
             message = message,
         )
