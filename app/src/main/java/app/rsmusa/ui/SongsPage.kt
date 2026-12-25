@@ -68,6 +68,7 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit)
     val context = LocalContext.current
     val songs by Library.songs.collectAsStateWithLifecycle()
     var settings by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
     val ids = remember(songs) {
         val list = songs?.list.orEmpty()
         LongArray(list.size) { list[it].id }
@@ -98,7 +99,11 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit)
             val list = songs?.list
             if (list == null || list.isEmpty()) {
                 Label(
-                    if (list == null) "Loading\u2026" else "No songs found",
+                    when {
+                        list == null -> "Loading\u2026"
+                        songs?.folders?.isEmpty() == true -> "No folder chosen. Pick folders in settings."
+                        else -> "No songs found"
+                    },
                     Modifier.align(Alignment.Center),
                     color = Grey,
                 )
@@ -125,7 +130,10 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit)
         }
         bar()
     }
-    if (settings) SettingsDialog(state, songs?.list.orEmpty()) { settings = false }
+    if (settings) {
+        SettingsDialog(state, songs, onPick = { picking = true }) { settings = false }
+    }
+    if (picking) songs?.let { library -> FolderPicker(library) { picking = false } }
 }
 
 /** A tappable icon in a cell as wide as the screenshot's icon spacing. */
@@ -255,7 +263,8 @@ private fun Scrollbar(listState: LazyListState, count: Int, modifier: Modifier) 
 }
 
 @Composable
-private fun SettingsDialog(state: PlayState, songs: List<Song>, onClose: () -> Unit) {
+private fun SettingsDialog(state: PlayState, library: Songs?, onPick: () -> Unit, onClose: () -> Unit) {
+    val songs = library?.list.orEmpty()
     val timings by Library.timings.collectAsStateWithLifecycle()
     val shortest by produceState(emptyList<Song>(), songs) {
         value = withContext(Dispatchers.Default) { songs.sortedBy { it.durationMs }.take(SHORTEST) }
@@ -268,6 +277,15 @@ private fun SettingsDialog(state: PlayState, songs: List<Song>, onClose: () -> U
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
         ) {
+            Label("Music folders", size = 16.sp, bold = true)
+            val only = library?.folders != null
+            Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Choice("All folders", !only) { Library.chooseFolders(false, Library.chosenFolders) }
+                Choice("Chosen folders", only) {
+                    Library.chooseFolders(true, Library.chosenFolders)
+                    onPick()
+                }
+            }
             Label("Audio offload", size = 16.sp, bold = true)
             Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Choice("Offload on", state.offload) { Playback.setOffload(true) }
@@ -293,7 +311,7 @@ private fun SettingsDialog(state: PlayState, songs: List<Song>, onClose: () -> U
 }
 
 @Composable
-private fun Choice(name: String, chosen: Boolean, onClick: () -> Unit) {
+fun Choice(name: String, chosen: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .background(if (chosen) Green else Color(0xFF333333), RoundedCornerShape(8.dp))

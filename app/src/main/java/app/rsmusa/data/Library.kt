@@ -1,6 +1,7 @@
 package app.rsmusa.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.icu.text.Collator
 import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
@@ -15,10 +16,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 
-/** All songs, sorted by title, with lookup by id. */
-class Songs(val list: List<Song>) {
-    val byId: Map<Long, Song> = list.associateBy { it.id }
+/**
+ * The library, sorted by title. [list] is what is shown: the songs in [folders] and below, or all of
+ * them when [folders] is null. [all] and [byId] keep every song, so a playing queue stays whole.
+ */
+class Songs(val all: List<Song>, val folders: Set<String>?) {
+    val list: List<Song> = if (folders == null) all else all.filter { inFolders(it.path, folders) }
+    val byId: Map<Long, Song> = all.associateBy { it.id }
     val totalMs: Long = list.sumOf { it.durationMs }
+}
+
+/** Whether the file at [path] is in one of [folders] or in a folder below one. */
+fun inFolders(path: String, folders: Set<String>): Boolean {
+    var end = path.lastIndexOf('/')
+    while (end > 0) {
+        if (path.substring(0, end) in folders) return true
+        end = path.lastIndexOf('/', end - 1)
+    }
+    return false
 }
 
 /** How long the last start and scan took, shown to the user. */
@@ -46,8 +61,18 @@ object Library {
     private val _timings = MutableStateFlow(Timings())
     val timings: StateFlow<Timings> = _timings
 
+    private lateinit var prefs: SharedPreferences
+    /** The chosen folders, or null for all. Guarded by this object's lock. */
+    private var folders: Set<String>? = null
+    /** Kept while all folders are shown, so that the choice is still there later. */
+    var chosenFolders: Set<String> = emptySet()
+        private set
+
     fun init(app: Context) {
         context = app
+        prefs = app.getSharedPreferences("library", Context.MODE_PRIVATE)
+        chosenFolders = prefs.getStringSet("folders", null)?.toSet().orEmpty()
+        folders = if (prefs.getBoolean("chosen", false)) chosenFolders else null
         db = Db(app)
         // Taken here, not inside the coroutine, so that a scan cannot start before the load.
         scanLock.tryLock()
@@ -55,7 +80,7 @@ object Library {
             try {
                 val start = SystemClock.elapsedRealtime()
                 val saved = db.all()
-                if (saved.isNotEmpty()) _songs.value = sorted(saved)
+                if (saved.isNotEmpty()) publish(sorted(saved))
                 _timings.value = _timings.value.copy(loadMs = SystemClock.elapsedRealtime() - start)
             } finally {
                 scanLock.unlock()
@@ -72,11 +97,25 @@ object Library {
             } catch (e: Exception) {
                 ErrorLog.add("scan failed", e)
                 _timings.value = _timings.value.copy(error = e.message ?: e.javaClass.simpleName)
-                if (_songs.value == null) _songs.value = Songs(emptyList())
+                if (_songs.value == null) publish(emptyList())
             } finally {
                 scanLock.unlock()
             }
         }
+    }
+
+    /** Shows only the chosen folders ([only]) or all of them. No file is touched. */
+    @Synchronized
+    fun chooseFolders(only: Boolean, chosen: Set<String>) {
+        chosenFolders = chosen
+        folders = if (only) chosen else null
+        prefs.edit().putBoolean("chosen", only).putStringSet("folders", chosen).apply()
+        _songs.value?.let { _songs.value = Songs(it.all, folders) }
+    }
+
+    @Synchronized
+    private fun publish(all: List<Song>) {
+        _songs.value = Songs(all, folders)
     }
 
     private suspend fun scan() {
@@ -94,7 +133,7 @@ object Library {
         }
         val removed = old.keys.filter { it !in merged }
         if (removed.isNotEmpty() || pending.isNotEmpty() || merged.size != old.size || _songs.value == null) {
-            _songs.value = sorted(merged.values)
+            publish(sorted(merged.values))
         }
         db.apply(pending, removed)
         _timings.value = _timings.value.copy(
@@ -118,14 +157,14 @@ object Library {
                 tagMs = SystemClock.elapsedRealtime() - tagStart,
             )
             // Re-sorting is costly for a big library, so publish now and then.
-            if (done % PUBLISH_EVERY == 0 || done == pending.size) _songs.value = sorted(merged.values)
+            if (done % PUBLISH_EVERY == 0 || done == pending.size) publish(sorted(merged.values))
         }
     }
 
-    private fun sorted(songs: Collection<Song>): Songs {
+    private fun sorted(songs: Collection<Song>): List<Song> {
         val collator = Collator.getInstance()
         val keyed = songs.map { collator.getCollationKey(it.title) to it }
-        return Songs(keyed.sortedBy { it.first }.map { it.second })
+        return keyed.sortedBy { it.first }.map { it.second }
     }
 
     private const val TAG_THREADS = 8
