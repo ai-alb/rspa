@@ -57,7 +57,7 @@ import app.rsmusa.data.Songs
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 
-val Line = Color(0xFF2E2E2E)
+val RowLine = Color(0xFF2E2E2E)
 private val HeldHandle = Color(0xFF00FF66)
 private val Blink = Color(0x5565FFA0)
 
@@ -83,7 +83,7 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit)
             ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
         }
         Summary(songs)
-        Box(Modifier.fillMaxWidth().height(shot(2f)).background(Line))
+        Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
         Row(
             Modifier.fillMaxWidth().height(shot(141f)).padding(bottom = shot(10f)),
             horizontalArrangement = Arrangement.End,
@@ -117,7 +117,7 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit)
         if (state.message != null) {
             Label(state.message, Modifier.padding(horizontal = 16.dp), color = Color(0xFFFF8080), lines = 2)
         }
-        Box(Modifier.fillMaxWidth().height(shot(2f)).background(Line))
+        Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
         Row(
             Modifier.fillMaxWidth().height(shot(104f)).clickable { later(context) }.padding(start = shot(41f)),
             verticalAlignment = Alignment.CenterVertically,

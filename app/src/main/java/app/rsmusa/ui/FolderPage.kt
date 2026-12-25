@@ -80,7 +80,7 @@ fun FolderPage(
             ShotButton(Icons.Sort, "Sort", 69f) { later(context) }
             ShotButton(Icons.MoreBox, "More", 73f) { later(context) }
         }
-        Box(Modifier.fillMaxWidth().height(shot(2f)).background(Line))
+        Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
         Spacer(Modifier.height(shot(10f)))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (list == null || list.isEmpty()) {
@@ -102,7 +102,7 @@ fun FolderPage(
         if (state.message != null) {
             Label(state.message, Modifier.padding(start = shot(41f), end = shot(41f)), color = Color(0xFFFF8080), lines = 2)
         }
-        Box(Modifier.fillMaxWidth().height(shot(2f)).background(Line))
+        Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
         Row(
             Modifier.fillMaxWidth().height(shot(104f)).clickable { later(context) }.padding(start = shot(41f)),
             verticalAlignment = Alignment.CenterVertically,
