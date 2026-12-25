@@ -81,6 +81,8 @@ fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
     val base = remember(cover) { cover?.let { tint(it) } ?: Color.DarkGray }
     var volumeOpen by remember { mutableStateOf(false) }
     var repeatOpen by remember { mutableStateOf(false) }
+    // Kept from the moment it opens, so the next song does not replace what is being read.
+    var infoFor by remember { mutableStateOf<Song?>(null) }
 
     Box(
         Modifier
@@ -96,7 +98,7 @@ fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
             Cover(cover)
             Spacer(Modifier.weight(1f))
             Titles(song, state.message)
-            Actions(state) { repeatOpen = true }
+            Actions(state, onInfo = { infoFor = song }) { repeatOpen = true }
             Seek(song)
             Transport(state) { volumeOpen = !volumeOpen }
             bar()
@@ -111,6 +113,7 @@ fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
             ) { volumeOpen = false }
         }
         if (repeatOpen) RepeatPanel(state.rules, Playback::setRules) { repeatOpen = false }
+        infoFor?.let { SongInfo(it) { infoFor = null } }
     }
 }
 
@@ -152,7 +155,7 @@ private fun Titles(song: Song?, message: String?) {
 }
 
 @Composable
-private fun Actions(state: PlayState, onRepeat: () -> Unit) {
+private fun Actions(state: PlayState, onInfo: () -> Unit, onRepeat: () -> Unit) {
     val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().padding(start = shot(10.5f), end = shot(24f)),
@@ -160,7 +163,7 @@ private fun Actions(state: PlayState, onRepeat: () -> Unit) {
     ) {
         val left = Modifier.size(shot(126f))
         IconButton(Icons.Heart, "Favourite", left, shot(62f)) { later(context) }
-        IconButton(Icons.Info, "Song info", left, shot(64f)) { later(context) }
+        IconButton(Icons.Info, "Song info", left, shot(64f), onClick = onInfo)
         IconButton(Icons.PlaylistAdd, "Add to playlist", left, shot(66f)) { later(context) }
         IconButton(Icons.Sleep, "Sleep timer", left, shot(65f)) { later(context) }
         IconButton(Icons.MoreBox, "More", left, shot(72f)) { later(context) }
