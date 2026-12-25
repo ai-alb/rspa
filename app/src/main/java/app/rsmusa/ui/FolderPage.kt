@@ -40,8 +40,8 @@ import app.rsmusa.play.Playback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-// Timed from a screen recording of the screenshot app: out, in, out, then full at once.
-private const val BLINK_LEGS = 3
+// Leg timing from a screen recording of the screenshot app. Three fades: out, in, out, in, out, then full at once.
+private const val BLINK_LEGS = 5
 private const val BLINK_MS = 300
 private const val BLINK_DELAY_MS = 100L
 private const val BLINK_DIM = 0.33f
