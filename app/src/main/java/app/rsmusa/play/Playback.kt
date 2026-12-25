@@ -162,11 +162,10 @@ object Playback {
     }
 
     fun next() {
-        val q = queue ?: return
         // A queue that is reshuffled at its end has no next item loaded there.
         if (!player.hasNextMediaItem() && rules.again && reshuffles()) {
-            queueEnded(player.playWhenReady)
-        } else if (q.size > 0) {
+            startOver()
+        } else {
             player.seekToNextMediaItem()
         }
     }
@@ -207,6 +206,14 @@ object Playback {
             if (player.hasNextMediaItem()) player.seekToNextMediaItem() else queueEnded(false)
         }
         savePlace()
+    }
+
+    private fun startOver() {
+        val q = queue ?: return
+        q.reshuffle(true)
+        if (!exists(q.id(q.at))) q.at = q.neighbour(1, false, ::exists) ?: return
+        load(0, false)
+        saveQueue()
     }
 
     private fun queueEnded(start: Boolean) {
