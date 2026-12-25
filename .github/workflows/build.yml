@@ -29,6 +29,8 @@ jobs:
           gradle-version: '9.9.4'
           # Branches other than the default one must save the cache too.
           cache-read-only: false
+          # Lets the configuration cache be saved between runs.
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Version
         run: echo "VERSION=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)" >> "$GITHUB_ENV"
