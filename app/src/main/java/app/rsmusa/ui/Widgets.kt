@@ -1,0 +1,137 @@
+package app.rsmusa.ui
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+val Green = Color(0xFF65FFA0)
+val Grey = Color(0xFFB8B8B8)
+val Panel = Color(0xFF222222)
+
+fun later(context: Context) {
+    Toast.makeText(context, "Later", Toast.LENGTH_SHORT).show()
+}
+
+fun time(ms: Long): String {
+    val s = ms.coerceAtLeast(0) / 1000
+    val h = s / 3600
+    val m = s / 60 % 60
+    val sec = (s % 60).toString().padStart(2, '0')
+    return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
+}
+
+@Composable
+fun Label(
+    text: String,
+    modifier: Modifier = Modifier,
+    size: TextUnit = 14.sp,
+    color: Color = Color.White,
+    bold: Boolean = false,
+    lines: Int = 1,
+) {
+    BasicText(
+        text,
+        modifier,
+        style = TextStyle(
+            color = color,
+            fontSize = size,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        ),
+        maxLines = lines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+fun IconButton(
+    icon: ImageVector,
+    name: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp,
+    tint: Color = Grey,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier.size(maxOf(size + 16.dp, 44.dp)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(icon, name, Modifier.size(size), colorFilter = ColorFilter.tint(tint))
+    }
+}
+
+/** A thin bar with a round handle. [onChange] follows the finger, [onDone] gets the last value. */
+@Composable
+fun Bar(
+    fraction: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+    onChange: (Float) -> Unit = {},
+    onDone: (Float) -> Unit,
+) {
+    var dragged by remember { mutableStateOf(false) }
+    var finger by remember { mutableFloatStateOf(0f) }
+    val change by rememberUpdatedState(onChange)
+    val done by rememberUpdatedState(onDone)
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { done((it.x / size.width).coerceIn(0f, 1f)) }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        finger = (it.x / size.width).coerceIn(0f, 1f)
+                        dragged = true
+                        change(finger)
+                    },
+                    onDragEnd = {
+                        dragged = false
+                        done(finger)
+                    },
+                    onDragCancel = { dragged = false },
+                ) { event, _ ->
+                    finger = (event.position.x / size.width).coerceIn(0f, 1f)
+                    change(finger)
+                }
+            },
+    ) {
+        val x = this.size.width * (if (dragged) finger else fraction).coerceIn(0f, 1f)
+        val y = this.size.height / 2
+        drawLine(Color(0x55FFFFFF), Offset(0f, y), Offset(this.size.width, y), 3.dp.toPx(), StrokeCap.Round)
+        drawLine(color, Offset(0f, y), Offset(x, y), 3.dp.toPx(), StrokeCap.Round)
+        drawCircle(color, 8.dp.toPx(), Offset(x, y))
+    }
+}
