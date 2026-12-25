@@ -18,7 +18,7 @@ class PlaybackService : MediaSessionService() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        val created = MediaSession.Builder(this, Playback.player)
+        val created = MediaSession.Builder(this, Playback.sessionPlayer)
             .setSessionActivity(open)
             .build()
         session = created

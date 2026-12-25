@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -48,6 +49,15 @@ object Playback {
     private lateinit var store: QueueStore
     lateinit var player: ExoPlayer
         private set
+
+    /** The player as the notification and headset buttons see it, so their Next obeys [next]. */
+    val sessionPlayer: Player by lazy {
+        object : ForwardingPlayer(player) {
+            override fun seekToNext() = Playback.next()
+
+            override fun seekToNextMediaItem() = Playback.next()
+        }
+    }
 
     private val main = MainScope()
     private val disk = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
@@ -165,8 +175,11 @@ object Playback {
     }
 
     fun next() {
-        // A queue that is reshuffled at its end has no next item loaded there.
-        if (!player.hasNextMediaItem() && rules.again && reshuffles()) {
+        if (rules.songEnd == SongEnd.ONE) {
+            // Repeating one song: Next starts it again instead of leaving it.
+            player.seekTo(0)
+        } else if (!player.hasNextMediaItem() && rules.again && reshuffles()) {
+            // A queue that is reshuffled at its end has no next item loaded there.
             startOver()
         } else {
             player.seekToNextMediaItem()
