@@ -17,16 +17,15 @@ object Art {
     }
     private val none = HashSet<Long>()
 
-    private fun key(song: Song) = if (song.albumId != 0L) song.albumId else -song.id
-
-    fun cached(song: Song): Bitmap? = thumbs.get(key(song))
+    // Kept per song: songs of one Android album can carry different pictures, or none.
+    fun cached(song: Song): Bitmap? = thumbs.get(song.id)
 
     suspend fun thumbnail(context: Context, song: Song, px: Int): Bitmap? {
-        val key = key(song)
+        val key = song.id
         thumbs.get(key)?.let { return it }
         synchronized(none) { if (key in none) return null }
         return withContext(Dispatchers.IO) {
-            val bitmap = load(context, song, px)
+            val bitmap = load(context, song, px) ?: embedded(song.path, px)
             if (bitmap == null) synchronized(none) { none.add(key) } else thumbs.put(key, bitmap)
             bitmap
         }
@@ -40,6 +39,8 @@ object Art {
     private fun load(context: Context, song: Song, px: Int): Bitmap? = try {
         context.contentResolver.loadThumbnail(song.uri, Size(px, px), null)
     } catch (_: IOException) {
+        null
+    } catch (_: RuntimeException) {
         null
     }
 

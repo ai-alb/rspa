@@ -93,8 +93,10 @@ object Playback {
             val place = mediaItem?.mediaId?.toIntOrNull() ?: return
             if (place !in 0 until q.size || place == q.at) return
             q.at = place
-            rewindow()
             savePlace()
+            // Posted, not called here: editing the playlist inside a player callback gives the
+            // media session an old timeline with the new position, and it throws.
+            main.launch { rewindow() }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
