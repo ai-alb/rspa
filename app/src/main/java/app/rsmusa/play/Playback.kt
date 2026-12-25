@@ -131,6 +131,14 @@ object Playback {
         saveQueue()
     }
 
+    /** Turns shuffle on and plays [ids] from a random song. */
+    fun shuffleAll(ids: LongArray) {
+        if (ids.isEmpty()) return
+        shuffle = true
+        prefs.edit().putBoolean("shuffle", true).apply()
+        play(ids, ids.indices.random())
+    }
+
     fun toggle() {
         if (queue == null) return
         val stopped = player.playbackState == Player.STATE_IDLE ||

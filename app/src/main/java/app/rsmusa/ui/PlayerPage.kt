@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -63,7 +64,7 @@ private fun tint(bitmap: Bitmap): Color {
 }
 
 @Composable
-fun PlayerPage(state: PlayState, modifier: Modifier = Modifier) {
+fun PlayerPage(state: PlayState, bar: @Composable () -> Unit) {
     val context = LocalContext.current
     val song = state.song
     val cover by produceState<Bitmap?>(null, song?.id) {
@@ -74,7 +75,7 @@ fun PlayerPage(state: PlayState, modifier: Modifier = Modifier) {
     var volumeOpen by remember { mutableStateOf(false) }
 
     Box(
-        modifier
+        Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
@@ -82,7 +83,7 @@ fun PlayerPage(state: PlayState, modifier: Modifier = Modifier) {
                 ),
             ),
     ) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(1f))
             Cover(cover)
             Spacer(Modifier.weight(1f))
@@ -90,11 +91,12 @@ fun PlayerPage(state: PlayState, modifier: Modifier = Modifier) {
             Actions(state)
             Seek(song)
             Transport(state) { volumeOpen = !volumeOpen }
+            bar()
         }
         if (volumeOpen) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { volumeOpen = false } })
             VolumeCard(
-                Modifier.align(Alignment.BottomCenter).offset(y = (-72).dp),
+                Modifier.align(Alignment.BottomCenter).safeDrawingPadding().offset(y = (-154).dp),
             ) { volumeOpen = false }
         }
     }
