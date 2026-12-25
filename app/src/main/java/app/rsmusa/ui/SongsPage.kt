@@ -56,7 +56,7 @@ import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 
 private val Line = Color(0xFF2E2E2E)
-private val HeldHandle = Color(0xFF1DB954)
+private val HeldHandle = Color(0xFF00FF66)
 
 @Composable
 fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit) {
