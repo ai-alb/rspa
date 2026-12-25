@@ -174,6 +174,27 @@ object Playback {
         play(ids, ids.indices.random())
     }
 
+    /** Puts [ids] after the current song. */
+    fun playNext(ids: LongArray) = add(ids, true)
+
+    /** Puts [ids] at the end of the queue. */
+    fun addToQueue(ids: LongArray) = add(ids, false)
+
+    private fun add(ids: LongArray, next: Boolean) {
+        if (ids.isEmpty()) return
+        val old = queue
+        if (old == null) {
+            // Nothing queued yet: these become the queue, ready but not started.
+            queue = PlayQueue(ids, IntArray(ids.size) { it }, 0)
+            load(0, false)
+        } else {
+            queue = old.with(ids, next)
+            rewindow()
+        }
+        saveQueue()
+        publish()
+    }
+
     fun toggle() {
         if (queue == null) return
         val stopped = player.playbackState == Player.STATE_IDLE ||

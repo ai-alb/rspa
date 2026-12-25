@@ -26,6 +26,32 @@ class PlayQueue(val ids: LongArray, var order: IntArray, var at: Int) {
         return null
     }
 
+    /**
+     * A copy with [added] played straight after the current song ([next]) or last. They also go to
+     * the same place in [ids], so that turning shuffle off keeps them there.
+     */
+    fun with(added: LongArray, next: Boolean): PlayQueue {
+        val n = added.size
+        val from = if (next) order[at] + 1 else size
+        val place = if (next) at + 1 else size
+        val newIds = LongArray(size + n) {
+            when {
+                it < from -> ids[it]
+                it < from + n -> added[it - from]
+                else -> ids[it - n]
+            }
+        }
+        val newOrder = IntArray(size + n) {
+            if (it >= place && it < place + n) {
+                from + it - place
+            } else {
+                val old = order[if (it < place) it else it - n]
+                if (old < from) old else old + n
+            }
+        }
+        return PlayQueue(newIds, newOrder, at)
+    }
+
     /** A new random order. Goes to its start, or stays on the current song. */
     fun reshuffle(toStart: Boolean) {
         if (size == 0) return

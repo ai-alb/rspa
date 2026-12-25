@@ -109,7 +109,7 @@ private fun Pages() {
     }
     if (page == ALL_SONGS) {
         BackHandler { page = PLAYER }
-        SongsPage(state, onBack = { page = PLAYER }, bar = bar)
+        SongsPage(state, onBack = { page = PLAYER }, onPlayer = { page = PLAYER }, bar = bar)
     } else if (page == FOLDERS && folder.isEmpty()) {
         BackHandler { page = PLAYER }
         FoldersPage(
@@ -132,7 +132,7 @@ private fun Pages() {
             }
         }
         BackHandler(onBack = back)
-        FolderPage(state, folder, target, onBack = back, bar = bar)
+        FolderPage(state, folder, target, onBack = back, onPlayer = { page = PLAYER }, bar = bar)
     } else {
         PlayerPage(
             state,

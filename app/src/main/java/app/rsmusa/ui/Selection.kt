@@ -1,0 +1,304 @@
+package app.rsmusa.ui
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.rsmusa.data.Song
+import app.rsmusa.play.Playback
+
+private val Sheet = Color(0xFF212121)
+private val Edge = Color(0xFF4D4D4D)
+
+private const val PREFS = "ui"
+private const val CLOSE_AFTER = "close_selection"
+
+/** The songs picked in one list. [active] stays on until it is cancelled, even with none picked. */
+class Selection {
+    var active by mutableStateOf(false)
+        private set
+    var ids by mutableStateOf(emptySet<Long>())
+
+    fun start(id: Long) {
+        active = true
+        ids = ids + id
+    }
+
+    fun toggle(id: Long) {
+        ids = if (id in ids) ids - id else ids + id
+    }
+
+    fun clear() {
+        active = false
+        ids = emptySet()
+    }
+}
+
+/** Room under the list, so that its last rows can be scrolled clear of the selection card. */
+@Composable
+fun selectionSpace(selection: Selection): Dp = if (selection.active) shot(160f) else 0.dp
+
+/** The card over the bottom of a list while songs are picked, and what it opens. */
+@Composable
+fun SelectionLayer(selection: Selection, list: List<Song>, onPlayer: () -> Unit) {
+    if (!selection.active) return
+    var advanced by remember { mutableStateOf(false) }
+    var options by remember { mutableStateOf(false) }
+    // In list order; songs that have left the list are not counted.
+    val picked = remember(list, selection.ids) { list.filter { it.id in selection.ids } }
+    // The card sits this far above the lower edge: the bottom bar and a gap.
+    val above = shot(190f) + 2.dp
+
+    BackHandler {
+        when {
+            options -> options = false
+            advanced -> advanced = false
+            else -> selection.clear()
+        }
+    }
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val shape = RoundedCornerShape(shot(20f))
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = shot(33f), end = shot(33f), bottom = above)
+                .fillMaxWidth()
+                .background(Sheet, shape)
+                .border(shot(4f), Edge, shape)
+                // Taps on the card do not reach the list under it.
+                .pointerInput(Unit) { detectTapGestures {} },
+        ) {
+            val context = LocalContext.current
+            Box(Modifier.fillMaxWidth().height(shot(75f))) {
+                Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+                    val songs = if (picked.size == 1) "song" else "songs"
+                    Label("${picked.size} $songs selected", size = shotText(39f))
+                    Spacer(Modifier.width(shot(14f)))
+                    Image(Icons.Stopwatch, "Total time", Modifier.size(shot(34f)))
+                    Spacer(Modifier.width(shot(9f)))
+                    Label(time(picked.sumOf { it.durationMs }), size = shotText(39f))
+                }
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .width(shot(80f))
+                        .height(shot(75f))
+                        .clickable { later(context) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(Icons.ExpandLess, "Expand", Modifier.size(shot(48f)))
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(shot(2f)).background(Edge))
+            Row(Modifier.fillMaxWidth().height(shot(137f))) {
+                CardButton(Icons.MoreBox, "Options", Modifier.weight(1f)) {
+                    advanced = false
+                    if (picked.isNotEmpty()) options = true
+                }
+                CardButton(Icons.SelectAll, "advanced select", Modifier.weight(1f)) { advanced = !advanced }
+                CardButton(Icons.Cancel, "Cancel", Modifier.weight(1f)) { selection.clear() }
+            }
+        }
+        if (advanced) {
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { advanced = false } })
+            Column(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = above + shot(141f))
+                    .width(shot(840f))
+                    .background(Sheet, RoundedCornerShape(shot(8f)))
+                    .padding(vertical = shot(20f)),
+            ) {
+                fun pick(change: () -> Set<Long>) {
+                    selection.ids = change()
+                    advanced = false
+                }
+                val all = { list.mapTo(HashSet()) { it.id } }
+                Item(Icons.SelectAll, "select all from this list") { pick { selection.ids + all() } }
+                Item(Icons.Deselect, "deselect all from this list") { pick { selection.ids - all() } }
+                Item(Icons.SelectBetween, "select songs in-between first and last selected songs") {
+                    pick {
+                        val first = list.indexOfFirst { it.id in selection.ids }
+                        val last = list.indexOfLast { it.id in selection.ids }
+                        if (first < 0) {
+                            selection.ids
+                        } else {
+                            selection.ids + list.subList(first, last + 1).map { it.id }
+                        }
+                    }
+                }
+                Item(Icons.SelectInvert, "invert selection") {
+                    pick {
+                        val every = all()
+                        (selection.ids - every) + (every - selection.ids)
+                    }
+                }
+            }
+        }
+    }
+    if (options && picked.isNotEmpty()) {
+        Options(picked, selection, onPlayer) { options = false }
+    }
+}
+
+@Composable
+private fun CardButton(icon: ImageVector, name: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.height(shot(137f)).clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(shot(14f)))
+        Image(icon, null, Modifier.size(shot(64f)))
+        Spacer(Modifier.height(shot(10f)))
+        Label(name, size = shotText(36f))
+    }
+}
+
+/** One line of the popup or the options: icon, then words. */
+@Composable
+private fun Item(icon: ImageVector, name: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = shot(127f))
+            .clickable(onClick = onClick)
+            .padding(start = shot(64f), end = shot(30f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(icon, null, Modifier.size(shot(60f)), alpha = 0.75f)
+        Label(name, Modifier.padding(start = shot(55f)), size = shotText(42f), lines = 2)
+    }
+}
+
+/** Everything that can be done with the picked songs. */
+@Composable
+private fun Options(picked: List<Song>, selection: Selection, onPlayer: () -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    var closeAfter by remember { mutableStateOf(prefs.getBoolean(CLOSE_AFTER, true)) }
+
+    fun act(action: (LongArray) -> Unit, showPlayer: Boolean = false) {
+        action(LongArray(picked.size) { picked[it].id })
+        onClose()
+        if (closeAfter) selection.clear()
+        if (showPlayer) onPlayer()
+    }
+    val soon = { later(context) }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0x99000000))
+            .pointerInput(Unit) { detectTapGestures { onClose() } },
+    ) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .padding(vertical = shot(20f))
+                    .width(shot(940f))
+                    .background(Sheet, RoundedCornerShape(shot(28f)))
+                    .pointerInput(Unit) { detectTapGestures {} },
+            ) {
+                val songs = if (picked.size == 1) "song" else "songs"
+                Label(
+                    "Options for ${picked.size} selected $songs",
+                    Modifier.padding(start = shot(63f), top = shot(70f), bottom = shot(35f)),
+                    size = shotText(52f),
+                    bold = true,
+                )
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    Item(Icons.Play, "Play") { act({ Playback.play(it, 0) }, true) }
+                    Item(Icons.Shuffle, "Shuffle and play") { act(Playback::shuffleAll, true) }
+                    Item(Icons.AdvancedShuffle, "Advanced shuffle", soon)
+                    Divider()
+                    Item(Icons.Next, "Play after current song") { act(Playback::playNext) }
+                    Item(Icons.QueuePlay, "Add to currently playing queue") { act(Playback::addToQueue) }
+                    Item(Icons.Queue, "Add to a queue", soon)
+                    Item(Icons.PlaylistAdd, "Add to playlists", soon)
+                    Divider()
+                    Item(Icons.HeartFull, "Add to favorites", soon)
+                    Item(Icons.Heart, "Remove from favorites", soon)
+                    Divider(inset = 63f)
+                    Item(Icons.Edit, "Edit tags", soon)
+                    Item(Icons.FolderMove, "Move to a folder", soon)
+                    Item(Icons.FolderCopy, "Copy to a folder", soon)
+                    Item(Icons.History, "Clear playback history", soon)
+                    Item(Icons.Delete, "Delete permanently", soon)
+                }
+                Box(Modifier.fillMaxWidth().height(shot(2f)).background(Edge))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(shot(130f))
+                        .clickable {
+                            closeAfter = !closeAfter
+                            prefs.edit().putBoolean(CLOSE_AFTER, closeAfter).apply()
+                        }
+                        .padding(horizontal = shot(18f)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val box = RoundedCornerShape(shot(6f))
+                    val look = if (closeAfter) {
+                        Modifier.background(Green, box)
+                    } else {
+                        Modifier.border(shot(5f), Grey, box)
+                    }
+                    Box(Modifier.size(shot(48f)).then(look), contentAlignment = Alignment.Center) {
+                        if (closeAfter) Image(Icons.Check, "Checked", Modifier.size(shot(44f)), colorFilter = black())
+                    }
+                    Label(
+                        "Close selection process after an option is selected",
+                        Modifier.padding(start = shot(20f)),
+                        size = shotText(34f),
+                        lines = 2,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun black() = ColorFilter.tint(Color.Black)
+
+@Composable
+private fun Divider(inset: Float = 0f) {
+    Box(
+        Modifier
+            .padding(horizontal = shot(inset), vertical = shot(2f))
+            .fillMaxWidth()
+            .height(shot(if (inset == 0f) 4f else 2f))
+            .background(Edge),
+    )
+}

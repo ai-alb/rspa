@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +59,7 @@ fun FolderPage(
     folder: String,
     target: Long,
     onBack: () -> Unit,
+    onPlayer: () -> Unit,
     bar: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -84,6 +86,9 @@ fun FolderPage(
         pointed = true
     }
 
+    val selection = remember(folder) { Selection() }
+
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         Row(
             Modifier.fillMaxWidth().height(shot(132f)),
@@ -105,7 +110,11 @@ fun FolderPage(
                     color = Grey,
                 )
             } else {
-                LazyColumn(Modifier.fillMaxSize(), state = listState) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    state = listState,
+                    contentPadding = PaddingValues(bottom = selectionSpace(selection)),
+                ) {
                     items(list.size, key = { list[it].id }) { index ->
                         val song = list[index]
                         // The whole row fades; read in the layer block, so no recomposition per frame.
@@ -114,7 +123,19 @@ fun FolderPage(
                         } else {
                             Modifier
                         }
-                        SongRow(song, fade) { Playback.play(ids, index) }
+                        SongRow(
+                            song,
+                            fade,
+                            selected = song.id in selection.ids,
+                            onLongClick = { selection.start(song.id) },
+                        ) {
+                            if (selection.active) {
+                                selection.toggle(song.id)
+                            } else {
+                                Playback.play(ids, index)
+                                onPlayer()
+                            }
+                        }
                     }
                 }
                 Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
@@ -133,6 +154,8 @@ fun FolderPage(
             Label("Search in this list\u2026", color = Grey, size = shotText(38f))
         }
         bar()
+    }
+    SelectionLayer(selection, list.orEmpty(), onPlayer)
     }
 }
 

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
@@ -11,6 +12,7 @@ import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -37,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,6 +49,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,9 +64,10 @@ import app.rsmusa.play.Playback
 
 val RowLine = Color(0xFF2E2E2E)
 private val HeldHandle = Color(0xFF00FF66)
+private val Selected = Color(0xFF205032)
 
 @Composable
-fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit) {
+fun SongsPage(state: PlayState, onBack: () -> Unit, onPlayer: () -> Unit, bar: @Composable () -> Unit) {
     val context = LocalContext.current
     val songs by Library.songs.collectAsStateWithLifecycle()
     var settings by remember { mutableStateOf(false) }
@@ -71,7 +77,9 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit)
         LongArray(list.size) { list[it].id }
     }
     val listState = rememberLazyListState()
+    val selection = remember { Selection() }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         Row(
             Modifier.fillMaxWidth().height(shot(136f)),
@@ -105,9 +113,25 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit)
                     color = Grey,
                 )
             } else {
-                LazyColumn(Modifier.fillMaxSize(), state = listState) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    state = listState,
+                    contentPadding = PaddingValues(bottom = selectionSpace(selection)),
+                ) {
                     items(list.size, key = { list[it].id }) { index ->
-                        SongRow(list[index]) { Playback.play(ids, index) }
+                        val song = list[index]
+                        SongRow(
+                            song,
+                            selected = song.id in selection.ids,
+                            onLongClick = { selection.start(song.id) },
+                        ) {
+                            if (selection.active) {
+                                selection.toggle(song.id)
+                            } else {
+                                Playback.play(ids, index)
+                                onPlayer()
+                            }
+                        }
                     }
                 }
                 Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
@@ -126,6 +150,8 @@ fun SongsPage(state: PlayState, onBack: () -> Unit, bar: @Composable () -> Unit)
             Label("Search in this list\u2026", color = Grey, size = shotText(38f))
         }
         bar()
+    }
+    SelectionLayer(selection, songs?.list.orEmpty(), onPlayer)
     }
     if (settings) {
         SettingsDialog(state, songs, onPick = { picking = true }) { settings = false }
@@ -159,7 +185,13 @@ private fun Summary(songs: Songs?) {
 }
 
 @Composable
-fun SongRow(song: Song, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun SongRow(
+    song: Song,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    onLongClick: () -> Unit,
+    onClick: () -> Unit,
+) {
     val context = LocalContext.current
     val coverSize = shot(131f)
     val px = with(LocalDensity.current) { coverSize.roundToPx() }
@@ -174,7 +206,8 @@ fun SongRow(song: Song, modifier: Modifier = Modifier, onClick: () -> Unit) {
         modifier
             .fillMaxWidth()
             .height(shot(195f))
-            .clickable(onClick = onClick)
+            .then(if (selected) Modifier.selectedBack(shot(44f)) else Modifier)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = shot(26f), end = shot(40f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -183,6 +216,9 @@ fun SongRow(song: Song, modifier: Modifier = Modifier, onClick: () -> Unit) {
                 Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else if (missing) {
                 NoArt()
+            }
+            if (selected) {
+                Image(Icons.Check, "Selected", Modifier.align(Alignment.Center).size(shot(96f)))
             }
         }
         Column(Modifier.weight(1f).padding(start = shot(27f))) {
@@ -206,6 +242,11 @@ fun SongRow(song: Song, modifier: Modifier = Modifier, onClick: () -> Unit) {
             Image(Icons.MoreBox, "Song menu", Modifier.padding(end = shot(16f)).size(shot(73f)))
         }
     }
+}
+
+/** The green behind a selected row; it stops short of the scroll handle. */
+private fun Modifier.selectedBack(gap: Dp): Modifier = drawBehind {
+    drawRect(Selected, size = Size(size.width - gap.toPx(), size.height))
 }
 
 /** The draggable handle at the right edge, for moving through a long list. */

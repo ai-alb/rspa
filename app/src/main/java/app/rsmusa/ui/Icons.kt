@@ -21,6 +21,9 @@ private fun icon(vararg paths: String): ImageVector {
 /* Parts shared by the repeat icons. */
 private const val ARROW = "M3,17.8h13v-3.3l5,4.5l-5,4.5v-3.3H3z"
 private const val LOOP = "M7,7h10v3l4,-4l-4,-4v3H5v6h2zM17,17H7v-3l-4,4l4,4v-3h12v-6h-2z"
+// Parts shared by the selection and shuffle icons.
+private const val DASHED =
+    "M3,3h2v2H3zM7,3h2v2H7zM11,3h2v2h-2zM15,3h2v2h-2zM19,3h2v2h-2zM19,7h2v2h-2zM19,11h2v2h-2zM19,15h2v2h-2zM19,19h2v2h-2zM15,19h2v2h-2zM11,19h2v2h-2zM7,19h2v2H7zM3,19h2v2H3zM3,15h2v2H3zM3,11h2v2H3zM3,7h2v2H3z"
 private const val SMALL_ONE = "M11.2,2h2.6v11h-2.4v-8.4l-2.2,0.8v-2.2z"
 
 /** The icons, drawn after the reference screenshots. */
@@ -50,6 +53,7 @@ object Icons {
     )
     val ShuffleOff = icon("M3,7h14V4l4,4l-4,4V9H3zM3,15h14v-3l4,4l-4,4v-3H3z")
     val Shuffle = icon("M10.59,9.17L5.41,4L4,5.41l5.17,5.17zM14.5,4l2.04,2.04L4,18.59L5.41,20L17.96,7.46L20,9.5V4zM14.83,13.41l-1.41,1.41l3.13,3.13L14.5,20H20v-5.5l-2.04,2.04z")
+    val AdvancedShuffle = icon("M10.59,9.17L5.41,4L4,5.41l5.17,5.17zM14.5,4l2.04,2.04L4,18.59L5.41,20L17.96,7.46L20,9.5V4zM14.83,13.41l-1.41,1.41l3.13,3.13L14.5,20H20v-5.5l-2.04,2.04z", "M3,3l6,1.5l-4.5,4.5z")
     val Volume = icon("M3,9v6h4l5,5V4L7,9H3zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02z")
     val Previous = icon("M6,6h2v12H6zM9.5,12l8.5,6V6z")
     val Next = icon("M6,18l8.5,-6L6,6zM16,6v12h2V6z")
@@ -72,4 +76,18 @@ object Icons {
     /** The note of [Playlists], shown where a song has no cover. */
     val Note = icon("M16,9h-3v5.5c0,1.38 -1.12,2.5 -2.5,2.5S8,15.88 8,14.5s1.12,-2.5 2.5,-2.5c0.57,0 1.08,0.19 1.5,0.51V7h4z")
     val MoreVert = icon("M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2s-2,0.9 -2,2s0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2s2,-0.9 2,-2s-0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2s2,-0.9 2,-2s-0.9,-2 -2,-2z")
+    val Check = icon("M9,16.17L4.83,12l-1.42,1.41L9,19L21,7l-1.41,-1.41z")
+    val Cancel = icon("M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10s10,-4.47 10,-10S17.53,2 12,2zM17,15.59L15.59,17L12,13.41L8.41,17L7,15.59L10.59,12L7,8.41L8.41,7L12,10.59L15.59,7L17,8.41L13.41,12z")
+    val ExpandLess = icon("M12,8l-6,6l1.41,1.41L12,10.83l4.59,4.58L18,14z")
+    val SelectAll = icon(DASHED, "M7,7h10v10H7zM9,9v6h6V9z")
+    val Deselect = icon(DASHED, "M2,3.4L3.4,2L22,20.6L20.6,22z")
+    val SelectBetween = icon("M3,3h18v18H3zM5,5v14h14V5z", "M8,8h8v8H8zM10,10v4h4v-4z")
+    val SelectInvert = icon(DASHED, "M7,7h10v10H7zM8,8v8h8z")
+    val QueuePlay = icon("M3,10h11v2H3zM3,6h11v2H3zM3,14h7v2H3zM16,13v8l6,-4z")
+    val HeartFull = icon("M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5C2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3C19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54z")
+    val Edit = icon("M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83l3.75,3.75z")
+    val FolderMove = icon("M20,6h-8l-2,-2H4C2.9,4 2,4.9 2,6v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8C22,6.9 21.1,6 20,6zM12,17v-3H8v-2h4V9l4,4z")
+    val FolderCopy = icon("M20,6h-8l-2,-2H4C2.9,4 2,4.9 2,6v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8C22,6.9 21.1,6 20,6zM9,9h6v8H9zM10.5,10.5v5h3v-5z")
+    val History = icon("M13,3a9,9 0,0 0,-9 9H1l4,4l4,-4H6a7,7 0,1 1,2.06 4.94l-1.42,1.42A9,9 0,1 0,13 3zM12,8v5l4.3,2.5l0.7,-1.2l-3.5,-2.1V8z")
+    val Delete = icon("M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14z")
 }
