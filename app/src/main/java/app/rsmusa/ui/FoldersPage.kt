@@ -47,7 +47,10 @@ private var made: Pair<Songs, List<MusicFolder>>? = null
 private fun musicFolders(songs: Songs): List<MusicFolder> {
     val phone = Environment.getExternalStorageDirectory().path
     val firsts = LinkedHashMap<String, Song>()
-    for (song in songs.list) firsts.getOrPut(song.path.substringBeforeLast('/')) { song }
+    for (song in songs.list) {
+        val dir = song.path.substringBeforeLast('/')
+        if (dir !in firsts) firsts[dir] = song
+    }
     return firsts.map { (path, first) ->
         val onPhone = path == phone || path.startsWith("$phone/")
         val root = if (onPhone) phone else path.split('/').take(3).joinToString("/")
