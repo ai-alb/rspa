@@ -3,7 +3,6 @@ package app.rsmusa.data
 import android.content.Context
 import android.icu.text.Collator
 import android.os.SystemClock
-import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -71,7 +70,7 @@ object Library {
             try {
                 scan()
             } catch (e: Exception) {
-                Log.e("rsmusa", "scan failed", e)
+                ErrorLog.add("scan failed", e)
                 _timings.value = _timings.value.copy(error = e.message ?: e.javaClass.simpleName)
                 if (_songs.value == null) _songs.value = Songs(emptyList())
             } finally {

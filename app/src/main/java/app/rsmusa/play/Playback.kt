@@ -14,7 +14,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
+import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
 import kotlinx.coroutines.CoroutineScope
@@ -132,6 +134,14 @@ object Playback {
         override fun onPlayerError(error: PlaybackException) {
             message = "Cannot play ${current()?.title ?: "this file"}: ${error.errorCodeName}"
             failures++
+            val cause = error as? ExoPlaybackException
+            val format = cause?.rendererFormat
+            ErrorLog.add(
+                "play: ${error.errorCodeName}, offload=$offload, file=${current()?.path}, " +
+                    "decoder=${cause?.rendererName}, format=${format?.sampleMimeType} " +
+                    "${format?.sampleRate} Hz ${format?.channelCount} ch",
+                error,
+            )
             if (failures <= MAX_FAILURES && player.hasNextMediaItem()) {
                 player.seekToNextMediaItem()
                 player.prepare()

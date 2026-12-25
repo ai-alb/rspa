@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Art
 import app.rsmusa.data.Song
 
@@ -186,7 +187,8 @@ private fun openFolder(context: Context, folder: String) {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "No file manager can open this folder", Toast.LENGTH_LONG).show()
-    } catch (_: SecurityException) {
+    } catch (e: SecurityException) {
+        ErrorLog.add("open folder refused: $folder", e)
         Toast.makeText(context, "The file manager refused to open this folder", Toast.LENGTH_LONG).show()
     }
 }

@@ -67,7 +67,8 @@ object Scanner {
                     ?: song.durationMs,
                 tagged = true,
             )
-        } catch (_: RuntimeException) {
+        } catch (e: RuntimeException) {
+            ErrorLog.add("tags not read: ${song.path}", e)
             song.copy(tagged = true)
         } finally {
             r.release()

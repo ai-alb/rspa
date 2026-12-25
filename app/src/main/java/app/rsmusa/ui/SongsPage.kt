@@ -278,6 +278,7 @@ private fun SettingsDialog(state: PlayState, songs: List<Song>, onClose: () -> U
             Label("File list: ${timings.listMs} ms", color = Grey)
             Label("Tags read: ${timings.tagged} of ${timings.toTag} in ${timings.tagMs} ms", color = Grey)
             timings.error?.let { Label("Scan failed: $it", color = Color(0xFFFF8080), lines = 4) }
+            LogSection()
             Label("Shortest files", Modifier.padding(top = 20.dp), size = 16.sp, bold = true)
             for (song in shortest) {
                 Label(

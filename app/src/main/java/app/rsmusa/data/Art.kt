@@ -72,25 +72,32 @@ object Art {
             } finally {
                 part.delete()
             }
-        } catch (_: IOException) {
-        } catch (_: RuntimeException) {
+        } catch (e: IOException) {
+            ErrorLog.addOnce("art: row cover not saved", e)
+        } catch (e: RuntimeException) {
+            ErrorLog.addOnce("art: row cover not saved", e)
         }
     }
 
     private fun load(context: Context, song: Song, px: Int): Bitmap? = try {
         context.contentResolver.loadThumbnail(song.uri, Size(px, px), null)
     } catch (_: IOException) {
+        // The usual answer for a song without a cover.
         null
-    } catch (_: RuntimeException) {
+    } catch (e: RuntimeException) {
+        ErrorLog.addOnce("art: thumbnail failed: ${song.path}", e)
         null
     }
 
     private fun embedded(path: String, px: Int): Bitmap? {
         val bytes = platformPicture(path) ?: OggArt.picture(path) ?: Id3Art.picture(path) ?: return null
-        return decode(bytes, px)
+        return decode(bytes, px) ?: null.also { ErrorLog.addOnce("art: embedded picture not decoded: $path") }
     }
 
-    private fun folder(path: String, px: Int): Bitmap? = FolderArt.picture(path)?.let { decode(it, px) }
+    private fun folder(path: String, px: Int): Bitmap? {
+        val bytes = FolderArt.picture(path) ?: return null
+        return decode(bytes, px) ?: null.also { ErrorLog.addOnce("art: folder picture not decoded: $path") }
+    }
 
     private fun decode(bytes: ByteArray, px: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

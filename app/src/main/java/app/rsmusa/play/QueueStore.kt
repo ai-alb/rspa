@@ -1,7 +1,7 @@
 package app.rsmusa.play
 
 import android.content.Context
-import android.util.Log
+import app.rsmusa.data.ErrorLog
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -19,9 +19,9 @@ class QueueStore(context: Context) {
                 for (id in ids) out.writeLong(id)
                 for (i in order) out.writeInt(i)
             }
-            if (!temp.renameTo(file)) Log.w("rsmusa", "queue not saved")
+            if (!temp.renameTo(file)) ErrorLog.add("queue not saved: rename failed")
         } catch (e: IOException) {
-            Log.w("rsmusa", "queue not saved", e)
+            ErrorLog.add("queue not saved", e)
         }
     }
 
@@ -37,7 +37,7 @@ class QueueStore(context: Context) {
                 if (order.any { it < 0 || it >= n }) null else ids to order
             }
         } catch (e: IOException) {
-            Log.w("rsmusa", "queue not read", e)
+            ErrorLog.add("queue not read", e)
             null
         }
     }
