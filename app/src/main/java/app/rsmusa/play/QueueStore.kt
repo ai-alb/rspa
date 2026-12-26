@@ -8,9 +8,13 @@ import java.io.File
 import java.io.IOException
 
 /** Keeps the queue on disk so it is still there after the app is closed. */
-class QueueStore(context: Context) {
-    private val file = File(context.filesDir, "queue")
-    private val temp = File(context.filesDir, "queue.tmp")
+class QueueStore(context: Context, name: String) {
+    private val file = File(context.filesDir, name)
+    private val temp = File(context.filesDir, "$name.tmp")
+
+    fun delete() {
+        if (file.exists() && !file.delete()) ErrorLog.add("queue not removed")
+    }
 
     fun write(ids: LongArray, order: IntArray) {
         try {

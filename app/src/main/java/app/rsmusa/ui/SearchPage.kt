@@ -64,6 +64,7 @@ fun SearchPage(
     val listState = rememberLazyListState()
     val selection = selectionOf("search")
     val menus = remember { Menus() }
+    menus.queueName = "Search: ${query.trim()}"
     val field = remember { FocusRequester() }
 
     fun keep(words: List<String>) {
@@ -139,7 +140,7 @@ fun SearchPage(
                                     selection.toggle(song.id)
                                 } else {
                                     keepQuery()
-                                    Playback.play(ids, index)
+                                    Playback.play(ids, index, "Search: ${query.trim()}")
                                     onPlayer()
                                 }
                             }

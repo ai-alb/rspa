@@ -11,6 +11,7 @@ import app.rsmusa.data.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The queue of [Playback]: what is in it, and every change to what is in it.
@@ -18,7 +19,6 @@ import kotlinx.coroutines.launch
  */
 abstract class QueueEdits {
     protected lateinit var prefs: SharedPreferences
-    protected lateinit var store: QueueStore
     lateinit var player: ExoPlayer
         protected set
 
@@ -38,9 +38,13 @@ abstract class QueueEdits {
 
     protected abstract fun publish()
 
-    /** Makes [ids] the queue and starts the song at [index]. */
-    fun play(ids: LongArray, index: Int) {
+    /**
+     * Makes [ids] the queue called [name] and starts the song at [index]. The queue that was
+     * current is kept under its own name.
+     */
+    fun play(ids: LongArray, index: Int, name: String = "Queue") {
         if (index !in ids.indices) return
+        into(name)
         val q = PlayQueue(ids, IntArray(ids.size) { it }, index)
         if (shuffle) q.shuffle(true)
         queue = q
@@ -50,11 +54,107 @@ abstract class QueueEdits {
     }
 
     /** Turns shuffle on and plays [ids] from a random song. */
-    fun shuffleAll(ids: LongArray) {
+    fun shuffleAll(ids: LongArray, name: String = "Queue") {
         if (ids.isEmpty()) return
         shuffle = true
         prefs.edit().putBoolean("shuffle", true).apply()
-        play(ids, ids.indices.random())
+        play(ids, ids.indices.random(), name)
+    }
+
+    /** Makes the queue called [name] the current one, ahead of new songs for it. */
+    private fun into(name: String) {
+        val target = Queues.find(name)
+        if (target == Queues.current) return
+        stopAfter = null
+        if (queue == null && target == null) {
+            // Nothing in the current one: it takes the name.
+            Queues.rename(Queues.current, name)
+            return
+        }
+        keepPlace()
+        Queues.choose(target ?: Queues.add(name))
+    }
+
+    private fun keepPlace() {
+        if (queue != null) Queues.keepPlace(Queues.current, queue?.at ?: 0, player.currentPosition)
+    }
+
+    /** Goes over to the queue [id], paused where it was left. */
+    fun switchTo(id: Long) {
+        if (id == Queues.current) return
+        keepPlace()
+        player.pause()
+        player.stop()
+        player.clearMediaItems()
+        stopAfter = null
+        queue = null
+        Queues.choose(id)
+        val (at, position) = Queues.place(id)
+        val store = Queues.store(id)
+        // The same single thread as the writes, so that a write on its way is read.
+        disk.launch {
+            val saved = store.read()
+            withContext(Dispatchers.Main) {
+                // Another queue or song may have been picked while this one was read.
+                if (Queues.current != id || queue != null) return@withContext
+                if (saved == null) {
+                    publishEmpty()
+                } else {
+                    queue = PlayQueue(saved.first, saved.second, at.coerceIn(0, saved.first.size - 1))
+                    failures = 0
+                    load(position, false)
+                    saveQueue()
+                }
+            }
+        }
+    }
+
+    /** Takes the queue [id] away. The files of its songs stay. */
+    fun removeQueue(id: Long) {
+        if (id == Queues.current) {
+            val other = Queues.all.value.firstOrNull { it.id != id }
+            if (other == null) {
+                queue = null
+                clear()
+                Queues.rename(id, "Queue")
+                return
+            }
+            switchTo(other.id)
+        }
+        drop(id)
+    }
+
+    fun removeOtherQueues() {
+        for (other in Queues.all.value) if (other.id != Queues.current) drop(other.id)
+    }
+
+    private fun drop(id: Long) {
+        val store = Queues.store(id)
+        Queues.remove(id)
+        disk.launch { store.delete() }
+    }
+
+    /** Puts [ids] at the end of the queue [id], current or not. */
+    fun addToNamed(id: Long, ids: LongArray) {
+        if (ids.isEmpty()) return
+        if (id == Queues.current) {
+            addToQueue(ids)
+            return
+        }
+        val store = Queues.store(id)
+        disk.launch {
+            val old = store.read()
+            val oldIds = old?.first ?: LongArray(0)
+            val oldOrder = old?.second ?: IntArray(0)
+            val order = IntArray(oldOrder.size + ids.size) { if (it < oldOrder.size) oldOrder[it] else it }
+            store.write(oldIds + ids, order)
+        }
+    }
+
+    /** A new queue called [name] holding [ids]; the current one stays current. */
+    fun newQueue(name: String, ids: LongArray) {
+        val store = Queues.store(Queues.add(name))
+        disk.launch { store.write(ids, IntArray(ids.size) { it }) }
     }
 
     /** Puts [ids] after the current song. */
@@ -171,6 +271,11 @@ abstract class QueueEdits {
     private fun clear() {
         player.stop()
         player.clearMediaItems()
+        publishEmpty()
+    }
+
+    private fun publishEmpty() {
+        val store = Queues.store(Queues.current)
         disk.launch { store.write(LongArray(0), IntArray(0)) }
         prefs.edit().remove("at").remove("position").apply()
         queueVersion++
@@ -181,6 +286,7 @@ abstract class QueueEdits {
         val q = queue ?: return
         val ids = q.ids
         val order = q.order.copyOf()
+        val store = Queues.store(Queues.current)
         disk.launch { store.write(ids, order) }
         savePlace()
         queueVersion++

@@ -118,6 +118,7 @@ fun FolderPage(
     val listState = rememberSaveable(sorted.choice, saver = LazyListState.Saver) { LazyListState() }
     LaunchedEffect(list) { if (query.isNotBlank()) listState.scrollToItem(0) }
     val menus = remember(folder) { Menus() }
+    menus.queueName = heading ?: title(folder)
     val found = ids.indexOf(target)
     var pointed by rememberSaveable(folder, target) { mutableStateOf(false) }
     val head = remember(folder) { HeadScroll() }
@@ -193,7 +194,7 @@ fun FolderPage(
                         )
                     } else {
                         if (own != null) EditButton(own.edit)
-                        ShotButton(Icons.Shuffle, "Shuffle", 68f) { Playback.shuffleAll(ids) }
+                        ShotButton(Icons.Shuffle, "Shuffle", 68f) { Playback.shuffleAll(ids, heading ?: title(folder)) }
                     }
                     // One song has no order to change.
                     val sortable = own == null || (inCards?.size ?: 0) > 1
@@ -212,7 +213,7 @@ fun FolderPage(
                     ) {
                         ShotButton(Icons.Back, "Back", 80f, onBack)
                         Label(name, Modifier.weight(1f), size = shotText(37f), bold = true)
-                        ShotButton(Icons.Shuffle, "Shuffle", 68f) { Playback.shuffleAll(ids) }
+                        ShotButton(Icons.Shuffle, "Shuffle", 68f) { Playback.shuffleAll(ids, heading ?: title(folder)) }
                         ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
                         ShotButton(Icons.MoreBox, "More", 73f) { if (own != null) own.more() else menus.list = true }
                     }
@@ -262,7 +263,7 @@ fun FolderPage(
                             if (selection.active) {
                                 selection.toggle(song.id)
                             } else {
-                                Playback.play(ids, index)
+                                Playback.play(ids, index, heading ?: title(folder))
                                 onPlayer()
                             }
                         }

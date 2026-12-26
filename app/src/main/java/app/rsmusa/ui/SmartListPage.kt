@@ -105,6 +105,7 @@ fun SmartListPage(
     LaunchedEffect(query) { if (query.isNotBlank()) listState.scrollToItem(0) }
     val selection = selectionOf("smart:$kind")
     val menus = remember { Menus() }
+    menus.queueName = kind.title
     var settings by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     var artists by rememberSaveable { mutableStateOf(false) }
@@ -137,7 +138,7 @@ fun SmartListPage(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ShotButton(Icons.Shuffle, "Shuffle all", 68f) { Playback.shuffleAll(ids) }
+                ShotButton(Icons.Shuffle, "Shuffle all", 68f) { Playback.shuffleAll(ids, kind.title) }
                 if (sortable) ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
                 ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
             }
@@ -169,7 +170,7 @@ fun SmartListPage(
                                 if (selection.active) {
                                     selection.toggle(song.id)
                                 } else {
-                                    Playback.play(ids, index)
+                                    Playback.play(ids, index, kind.title)
                                     onPlayer()
                                 }
                             }

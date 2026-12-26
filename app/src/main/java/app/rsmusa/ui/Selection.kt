@@ -354,8 +354,8 @@ private fun Options(
                         }
                         MenuDivider()
                     }
-                    MenuItem(Icons.Play, "Play") { act({ Playback.play(it, 0) }, true) }
-                    MenuItem(Icons.Shuffle, "Shuffle and play") { act(Playback::shuffleAll, true) }
+                    MenuItem(Icons.Play, "Play") { act({ Playback.play(it, 0, "Selected songs") }, true) }
+                    MenuItem(Icons.Shuffle, "Shuffle and play") { act({ Playback.shuffleAll(it, "Selected songs") }, true) }
                     MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", onClick = soon)
                     MenuDivider()
                     Row(
@@ -375,7 +375,9 @@ private fun Options(
                     MenuItem(Icons.QueuePlay, "Add to currently playing queue") {
                         act(Playback::addToQueue, songs = handed())
                     }
-                    MenuItem(Icons.Queue, "Add to a queue", onClick = soon)
+                    MenuItem(Icons.Queue, "Add to a queue") {
+                        act({ ToQueue.ask(handed().map { it.id }) })
+                    }
                     MenuItem(Icons.PlaylistAdd, "Add to playlists") {
                         act({ ToPlaylists.ask(handed().map { it.path }) })
                     }

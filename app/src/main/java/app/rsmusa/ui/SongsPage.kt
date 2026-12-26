@@ -102,6 +102,7 @@ fun SongsPage(
     LaunchedEffect(list) { if (query.isNotBlank()) listState.scrollToItem(0) }
     val selection = selectionOf("songs")
     val menus = remember { Menus() }
+    menus.queueName = "All songs"
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
@@ -120,7 +121,7 @@ fun SongsPage(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ShotButton(Icons.Shuffle, "Shuffle all", 68f) { Playback.shuffleAll(ids) }
+            ShotButton(Icons.Shuffle, "Shuffle all", 68f) { Playback.shuffleAll(ids, "All songs") }
             ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
             ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
         }
@@ -154,7 +155,7 @@ fun SongsPage(
                             if (selection.active) {
                                 selection.toggle(song.id)
                             } else {
-                                Playback.play(ids, index)
+                                Playback.play(ids, index, "All songs")
                                 onPlayer()
                             }
                         }

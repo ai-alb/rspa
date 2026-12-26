@@ -140,6 +140,9 @@ fun SortBox(heading: String, choices: List<String>, chosen: Int, onPick: (Int) -
 
 /** What is open over a list of songs. */
 class Menus {
+    /** The name a queue made from this list gets. */
+    var queueName = "Queue"
+
     /** The menu of the whole list. */
     var list by mutableStateOf(false)
 
@@ -168,14 +171,14 @@ fun MenuLayer(
             MenuItem(Icons.Play, "Play") {
                 close()
                 if (ids.isNotEmpty()) {
-                    Playback.play(ids, 0)
+                    Playback.play(ids, 0, menus.queueName)
                     onPlayer()
                 }
             }
             MenuItem(Icons.Shuffle, "Shuffle and play") {
                 close()
                 if (ids.isNotEmpty()) {
-                    Playback.shuffleAll(ids)
+                    Playback.shuffleAll(ids, menus.queueName)
                     onPlayer()
                 }
             }
@@ -241,7 +244,7 @@ private fun SongMenu(
             } else {
                 MenuItem(Icons.Play, "Play", start) {
                     close()
-                    Playback.play(one, 0)
+                    Playback.play(one, 0, menus.queueName)
                     onPlayer()
                 }
             }
@@ -256,7 +259,10 @@ private fun SongMenu(
                     Playback.addToQueue(one)
                 }
             }
-            MenuItem(Icons.Queue, "Add to a queue", start, soon)
+            MenuItem(Icons.Queue, "Add to a queue", start) {
+                close()
+                ToQueue.ask(listOf(song.id))
+            }
             MenuItem(Icons.PlaylistAdd, "Add to playlists", start) {
                 close()
                 ToPlaylists.ask(listOf(song.path))
@@ -322,7 +328,10 @@ fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
             }
             if (song != null) FavoriteItem(song, start, onClose)
             MenuDivider(inset = 76f)
-            MenuItem(Icons.QueuePlay, "Add to a queue", start, soon)
+            MenuItem(Icons.QueuePlay, "Add to a queue", start) {
+                onClose()
+                if (song != null) ToQueue.ask(listOf(song.id))
+            }
             MenuItem(Icons.PlaylistAdd, "Add to playlists", start) {
                 onClose()
                 if (song != null) ToPlaylists.ask(listOf(song.path))

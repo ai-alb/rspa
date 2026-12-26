@@ -97,20 +97,21 @@ fun PlaylistMenuLayer(
                 if (!onPage) {
                     MenuItem(Icons.Shuffle, "Shuffle and play", onClick = item {
                         if (ids.isNotEmpty()) {
-                            Playback.shuffleAll(ids)
+                            Playback.shuffleAll(ids, list.name)
                             onPlayer()
                         }
                     })
                 }
                 MenuItem(Icons.Play, "Play", onClick = item {
                     if (ids.isNotEmpty()) {
-                        Playback.play(ids, 0)
+                        Playback.play(ids, 0, list.name)
                         onPlayer()
                     }
                 })
                 MenuDivider(inset = 63f)
                 MenuItem(Icons.Next, "Play after current song", onClick = item { Playback.playNext(ids) })
                 MenuItem(Icons.QueuePlay, "Add to currently playing queue", onClick = item { Playback.addToQueue(ids) })
+                MenuItem(Icons.Queue, "Add to a queue", onClick = item { ToQueue.ask(songs.map { it.id }) })
                 MenuItem(Icons.PlaylistAdd, "Add to playlists", onClick = item { ToPlaylists.ask(songs.map { it.path }) })
                 MenuDivider(inset = 63f)
                 MenuItem(Icons.Share, "Share", onClick = item { share(context, songs) })

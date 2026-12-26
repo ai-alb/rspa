@@ -53,6 +53,7 @@ import app.rsmusa.data.Library
 import app.rsmusa.data.Song
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
+import app.rsmusa.play.Queues
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,7 +74,6 @@ fun QueuePage(
 ) {
     val context = LocalContext.current
     val library by Library.songs.collectAsStateWithLifecycle()
-    val soon = { later(context) }
     // Songs that are gone from the phone are left out.
     val all = remember(library, state.queueVersion) {
         val ids = Playback.queued()
@@ -104,6 +104,19 @@ fun QueuePage(
     // Held here, not in the More menu: the menu is gone while the save box is open.
     val export = rememberM3uExport(remember(all) { all.map { it.song } })
 
+    val queues by Queues.all.collectAsStateWithLifecycle()
+    val current by Queues.currentId.collectAsStateWithLifecycle()
+    var listing by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf<Long?>(null) }
+    // The picks belong to the queue they were made in.
+    var picksOf by rememberSaveable { mutableStateOf(current) }
+    LaunchedEffect(current) {
+        if (current != picksOf) {
+            picksOf = current
+            selection.clear()
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
             Row(
@@ -116,14 +129,16 @@ fun QueuePage(
                         .weight(1f)
                         .height(shot(114f))
                         .border(shot(3f), Edge, shape)
-                        .clickable(onClick = soon)
+                        .clickable { listing = true }
                         .padding(start = shot(31f), end = shot(30f)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Label("1. Queue", Modifier.weight(1f), size = shotText(42f), bold = true)
+                    val number = queues.indexOfFirst { it.id == current } + 1
+                    val title = queues.getOrNull(number - 1)?.name.orEmpty()
+                    Label("$number. $title", Modifier.weight(1f), size = shotText(42f), bold = true)
                     Image(Icons.ExpandMore, "Queues", Modifier.size(shot(64f)))
                 }
-                ShotButton(Icons.Close, "Close queue", 64f, soon)
+                ShotButton(Icons.Close, "Close queue", 64f) { closing = current }
             }
             Row(
                 Modifier.fillMaxWidth().height(shot(132f)),
@@ -209,6 +224,8 @@ fun QueuePage(
             ) { more = false }
         }
         if (tip) SelectTip(context) { tip = false }
+        if (listing) QueuesBox { listing = false }
+        closing?.let { id -> RemoveQueueBox(id) { closing = null } }
         if (sorting) {
             // Nothing is marked: each pick reorders the queue once.
             SortBox("Sort songs in selected queue", QUEUE_SORTS, -1, { choice ->

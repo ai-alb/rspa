@@ -44,7 +44,7 @@ object Playback : QueueEdits() {
     fun init(app: Context) {
         context = app
         prefs = app.getSharedPreferences("play", Context.MODE_PRIVATE)
-        store = QueueStore(app)
+        Queues.init(app)
         shuffle = prefs.getBoolean("shuffle", false)
         rules = EndRules.load(prefs)
         offload = prefs.getBoolean("offload", true)
@@ -372,6 +372,7 @@ object Playback : QueueEdits() {
         val at = prefs.getInt("at", 0)
         val position = prefs.getLong("position", 0)
         main.launch {
+            val store = Queues.store(Queues.current)
             val saved = withContext(Dispatchers.IO) { store.read() } ?: return@launch
             Library.songs.filterNotNull().first()
             // A song picked while loading wins over the saved queue.

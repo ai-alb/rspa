@@ -41,13 +41,16 @@ fun FolderMenu(
             MenuItem(Icons.Edit, "Rename this folder", start, soon)
             MenuItem(Icons.Cancel, "Exclude this folder from scanning", start, soon)
             MenuDivider(inset = 76f)
-            MenuItem(Icons.Shuffle, "Shuffle and play", start) { act(true, Playback::shuffleAll) }
+            MenuItem(Icons.Shuffle, "Shuffle and play", start) { act(true) { Playback.shuffleAll(it, folder.name) } }
             MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", start, soon)
-            MenuItem(Icons.Play, "Play", start) { act(true) { Playback.play(it, 0) } }
+            MenuItem(Icons.Play, "Play", start) { act(true) { Playback.play(it, 0, folder.name) } }
             MenuDivider(inset = 76f)
             MenuItem(Icons.Next, "Play after current song", start) { act(false, Playback::playNext) }
             MenuItem(Icons.QueuePlay, "Add to currently playing queue", start) { act(false, Playback::addToQueue) }
-            MenuItem(Icons.Queue, "Add to a queue", start, soon)
+            MenuItem(Icons.Queue, "Add to a queue", start) {
+                onClose()
+                ToQueue.ask(folder.songs.map { it.id })
+            }
             MenuItem(Icons.PlaylistAdd, "Add to playlists", start) {
                 onClose()
                 ToPlaylists.ask(folder.songs.map { it.path })

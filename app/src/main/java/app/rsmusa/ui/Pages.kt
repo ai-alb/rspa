@@ -311,6 +311,7 @@ fun Pages() {
     PageFade(fade)
     // After the pages, so that Back closes it first.
     AddToPlaylists()
+    AddToQueue()
     if (folderSettings) {
         FolderSettings {
             folderSettings = false
