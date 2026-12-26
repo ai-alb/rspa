@@ -30,7 +30,7 @@ object Lyrics {
         val file = raw(songPath)
         val own = embedded(songPath)
         val fromFile = file != null && (preferFile || own == null)
-        val text = if (fromFile) file?.text else own
+        val text = if (fromFile) file.text else own
         return SongWords(text?.let { parse(it) }.orEmpty(), fromFile, file != null && own != null)
     }
 
