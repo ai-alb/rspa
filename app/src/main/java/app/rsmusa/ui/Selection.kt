@@ -256,7 +256,9 @@ private fun Options(
                     MenuItem(Icons.Next, "Play after current song") { act(Playback::playNext) }
                     MenuItem(Icons.QueuePlay, "Add to currently playing queue") { act(Playback::addToQueue) }
                     MenuItem(Icons.Queue, "Add to a queue", onClick = soon)
-                    MenuItem(Icons.PlaylistAdd, "Add to playlists", onClick = soon)
+                    MenuItem(Icons.PlaylistAdd, "Add to playlists") {
+                        act({ ToPlaylists.ask(picked.map { it.path }) })
+                    }
                     MenuDivider()
                     MenuItem(Icons.HeartFull, "Add to favorites") {
                         act({ Stats.setFavorite(picked.map { it.path }, true) })

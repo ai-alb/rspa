@@ -42,7 +42,10 @@ fun FolderMenu(folder: MusicFolder, onPlayer: () -> Unit, onClose: () -> Unit) {
             MenuItem(Icons.Next, "Play after current song", start) { act(false, Playback::playNext) }
             MenuItem(Icons.QueuePlay, "Add to currently playing queue", start) { act(false, Playback::addToQueue) }
             MenuItem(Icons.Queue, "Add to a queue", start, soon)
-            MenuItem(Icons.PlaylistAdd, "Add to playlists", start, soon)
+            MenuItem(Icons.PlaylistAdd, "Add to playlists", start) {
+                onClose()
+                ToPlaylists.ask(folder.songs.map { it.path })
+            }
             MenuDivider(inset = 76f)
             MenuItem(Icons.Edit, "Edit tags", start, soon)
             MenuItem(Icons.FolderMove, "Move to a folder", start, soon)

@@ -244,7 +244,10 @@ private fun SongMenu(song: Song, menus: Menus, onPlayer: () -> Unit, onRemove: (
                 }
             }
             MenuItem(Icons.Queue, "Add to a queue", start, soon)
-            MenuItem(Icons.PlaylistAdd, "Add to playlists", start, soon)
+            MenuItem(Icons.PlaylistAdd, "Add to playlists", start) {
+                close()
+                ToPlaylists.ask(listOf(song.path))
+            }
             MenuDivider(inset = 76f)
             if (onRemove != null) {
                 MenuItem(Icons.Preview, "Preview", start, soon)
@@ -307,7 +310,10 @@ fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
             if (song != null) FavoriteItem(song, start, onClose)
             MenuDivider(inset = 76f)
             MenuItem(Icons.QueuePlay, "Add to a queue", start, soon)
-            MenuItem(Icons.PlaylistAdd, "Add to playlists", start, soon)
+            MenuItem(Icons.PlaylistAdd, "Add to playlists", start) {
+                onClose()
+                if (song != null) ToPlaylists.ask(listOf(song.path))
+            }
             MenuDivider(inset = 76f)
             MenuItem(Icons.Edit, "Edit tags", start, soon)
             MenuItem(Icons.FolderMove, "Move to a folder", start, soon)

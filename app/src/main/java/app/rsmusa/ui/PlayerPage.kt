@@ -245,7 +245,6 @@ private fun Actions(
     onMore: () -> Unit,
     onRepeat: () -> Unit,
 ) {
-    val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().padding(start = shot(10.5f), end = shot(24f)),
         verticalAlignment = Alignment.CenterVertically,
@@ -258,7 +257,9 @@ private fun Actions(
             if (song != null) Stats.toggleFavorite(song.path)
         }
         IconButton(Icons.Info, "Song info", left, shot(64f), onClick = onInfo)
-        IconButton(Icons.PlaylistAdd, "Add to playlist", left, shot(66f)) { later(context) }
+        IconButton(Icons.PlaylistAdd, "Add to playlist", left, shot(66f)) {
+            ToPlaylists.ask(listOfNotNull(song?.path))
+        }
         IconButton(Icons.Sleep, "Sleep timer", left, shot(65f), onClick = onSleep)
         IconButton(Icons.MoreBox, "More", left, shot(72f), onClick = onMore)
         Spacer(Modifier.weight(1f))

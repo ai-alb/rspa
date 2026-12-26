@@ -212,6 +212,7 @@ fun Pages() {
         }
     }
     // After the pages, so that Back closes it first.
+    AddToPlaylists()
     if (menu) AppMenu(state) { menu = false }
 }
 
