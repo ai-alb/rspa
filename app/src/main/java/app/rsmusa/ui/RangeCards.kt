@@ -117,30 +117,3 @@ fun ArtistsButton(onClick: () -> Unit) {
         Label("Artists", Modifier.padding(start = shot(24f)), size = shotText(34f), color = Grey, bold = true)
     }
 }
-
-/** The two share buttons floating over the end of Most played. */
-@Composable
-fun ShareButtons(modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.padding(start = shot(42f), bottom = shot(36f)),
-        horizontalArrangement = Arrangement.spacedBy(shot(42f)),
-    ) {
-        ShareButton("All time", 301f, Color.White, onClick)
-        ShareButton(LocalDate.now().year.toString(), 246f, Green, onClick)
-    }
-}
-
-@Composable
-private fun ShareButton(name: String, width: Float, back: Color, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .size(shot(width), shot(95f))
-            .background(back, RoundedCornerShape(shot(10f)))
-            .clickable(onClick = onClick),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(Icons.Share, "Share", Modifier.size(shot(44f)), colorFilter = ColorFilter.tint(Color.Black))
-        Label(name, Modifier.padding(start = shot(24f)), size = shotText(36f), color = Color.Black, bold = true)
-    }
-}

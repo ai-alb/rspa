@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
@@ -82,7 +81,6 @@ fun SmartListPage(
 ) {
     val library by Library.songs.collectAsStateWithLifecycle()
     val stats by Stats.all.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val ranges = remember(kind) { rangesOf(kind) }
     // All time, the last card, to begin with.
     var range by rememberSaveable { mutableIntStateOf(ranges.lastIndex) }
@@ -190,9 +188,6 @@ fun SmartListPage(
                         Modifier.align(Alignment.CenterEnd),
                         name.takeIf { sortable && sorted.choice / 2 <= 1 },
                     )
-                }
-                if (kind == SmartList.MOST && !selection.active) {
-                    ShareButtons(Modifier.align(Alignment.BottomStart)) { later(context) }
                 }
             }
             if (state.message != null) {
