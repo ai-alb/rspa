@@ -2,6 +2,7 @@ package app.rsmusa.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,11 +53,24 @@ fun TipBox(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     alignment: Alignment = Alignment.Center,
+    // Given by a button that draws its own pressed look from it.
+    interaction: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
     var shown by remember { mutableStateOf(false) }
+    val press = if (interaction == null) {
+        Modifier.combinedClickable(onLongClickLabel = name, onLongClick = { shown = true }, onClick = onClick)
+    } else {
+        Modifier.combinedClickable(
+            interactionSource = interaction,
+            indication = null,
+            onLongClickLabel = name,
+            onLongClick = { shown = true },
+            onClick = onClick,
+        )
+    }
     Box(
-        modifier.combinedClickable(onLongClickLabel = name, onLongClick = { shown = true }, onClick = onClick),
+        modifier.then(press),
         contentAlignment = alignment,
     ) {
         content()

@@ -44,8 +44,8 @@ private const val BLINK_MS = 300
 private const val BLINK_DELAY_MS = 100L
 private const val BLINK_DIM = 0.33f
 
-// The blink points at a song, so it still runs when the phone has animations turned off.
-private object FullMotion : MotionDurationScale {
+// For animations that must run even when the phone has animations turned off.
+internal object FullMotion : MotionDurationScale {
     override val scaleFactor = 1f
 }
 

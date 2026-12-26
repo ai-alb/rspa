@@ -3,12 +3,17 @@ package app.rsmusa.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.AudioManager
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,16 +39,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -57,12 +68,21 @@ import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 import app.rsmusa.play.QueueEnd
 import app.rsmusa.play.SongEnd
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 
 private const val COVER_PX = 1080
 private const val TINT_GRID = 32
 private const val MAX_TINT = 0.45f
 private val VolumePanel = Color(0xFF282828)
+
+// Measured on screen recordings of the screenshot app.
+private const val PAUSED_SCALE = 0.975f
+private const val GROW_MS = 100
+private const val FADE_MS = 300
+private const val PRESS_MS = 100L
+private const val PRESS_SIDE = 190f / 170f
 
 /** The cover's average colour, used to tint the background. Darkened if white text would be hard to read on it. */
 private fun tint(bitmap: Bitmap): Color {
@@ -103,7 +123,23 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
     LaunchedEffect(state.next?.id, state.previous?.id) {
         for (near in listOfNotNull(state.next, state.previous)) Art.full(context, near, COVER_PX)
     }
-    val base = remember(cover) { cover?.let { tint(it) } ?: Color.DarkGray }
+    // A new song: the old tint sinks to black with no cover, then the new cover shows and its tint comes up.
+    val black = remember { Animatable(0f) }
+    var shownId by remember { mutableStateOf(song?.id) }
+    LaunchedEffect(song?.id) {
+        withContext(FullMotion) {
+            if (song?.id != shownId) {
+                black.animateTo(1f, tween(FADE_MS))
+                shownId = song?.id
+            }
+            black.animateTo(0f, tween(FADE_MS))
+        }
+    }
+    val fresh = remember(cover) { cover?.let { tint(it) } ?: Color.DarkGray }
+    // Holds the old tint while it fades out.
+    val held = remember { arrayOf(fresh) }
+    if (shownId == song?.id) held[0] = fresh
+    val base = held[0]
     var volumeOpen by remember { mutableStateOf(false) }
     var repeatOpen by remember { mutableStateOf(false) }
     // Kept from the moment it opens, so the next song does not replace what is being read.
@@ -118,11 +154,12 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
                 Brush.verticalGradient(
                     listOf(lerp(base, Color.Black, 0.6f), lerp(base, Color.Black, 0.4f), lerp(base, Color.Black, 0.8f)),
                 ),
-            ),
+            )
+            .drawBehind { drawRect(Color.Black, alpha = black.value) },
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(1f))
-            Cover(cover, missing)
+            Cover(cover, missing, state.playing, shownId == song?.id)
             Spacer(Modifier.weight(1f))
             Titles(song, state.message)
             Actions(state, onInfo = { infoFor = song }, onMore = { moreOpen = true }) { repeatOpen = true }
@@ -148,13 +185,20 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
 }
 
 @Composable
-private fun Cover(cover: Bitmap?, missing: Boolean) {
+private fun Cover(cover: Bitmap?, missing: Boolean, playing: Boolean, visible: Boolean) {
     val context = LocalContext.current
+    // A playing song's cover is a little larger than a paused one's.
+    val grow by animateFloatAsState(if (playing) 1f else PAUSED_SCALE, tween(GROW_MS), label = "cover")
     Box(
         Modifier
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = shot(54f))
             .fillMaxWidth()
             .aspectRatio(1f)
+            .graphicsLayer {
+                scaleX = grow
+                scaleY = grow
+                alpha = if (visible) 1f else 0f
+            }
             .background(Panel)
             .clickable { later(context) },
         contentAlignment = Alignment.Center,
@@ -291,17 +335,43 @@ private fun Transport(state: PlayState, onVolume: () -> Unit) {
         fun at(centre: Float) = Modifier.offset(x = shot(centre - 75f)).size(shot(150f), shot(170f))
 
         IconButton(Icons.Volume, "Volume", at(117f), shot(50f), onClick = onVolume)
-        IconButton(Icons.Previous, "Previous", at(301f), shot(110f), Color.White) { Playback.previous() }
-        IconButton(
+        TransportButton(Icons.Previous, "Previous", at(301f), shot(110f)) { Playback.previous() }
+        TransportButton(
             if (state.playing) Icons.Pause else Icons.Play,
             if (state.playing) "Pause" else "Play",
             at(549f),
             shot(146f),
-            Color.White,
         ) { Playback.toggle() }
-        IconButton(Icons.Next, "Next", at(778f), shot(110f), Color.White) { Playback.next() }
+        TransportButton(Icons.Next, "Next", at(778f), shot(110f)) { Playback.next() }
     }
     Spacer(Modifier.height(shot(24f)))
+}
+
+/** A white button that lights a green square while pressed, and briefly after a quick tap. */
+@Composable
+private fun TransportButton(icon: ImageVector, name: String, modifier: Modifier, size: Dp, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    var lit by remember { mutableStateOf(false) }
+    LaunchedEffect(source) {
+        source.interactions.collectLatest {
+            if (it is PressInteraction.Press) {
+                lit = true
+            } else if (it is PressInteraction.Release || it is PressInteraction.Cancel) {
+                delay(PRESS_MS)
+                lit = false
+            }
+        }
+    }
+    val square = Modifier.drawBehind {
+        if (lit) {
+            val side = this.size.height * PRESS_SIDE
+            val corner = Offset((this.size.width - side) / 2, (this.size.height - side) / 2)
+            drawRect(Green, corner, Size(side, side), alpha = 0.3f)
+        }
+    }
+    TipBox(name, onClick, modifier.then(square), interaction = source) {
+        Image(icon, name, Modifier.size(size), colorFilter = ColorFilter.tint(Color.White))
+    }
 }
 
 /** The phone's media volume. Closes by itself after a few still seconds. */
