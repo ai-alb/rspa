@@ -186,7 +186,13 @@ object Library {
                 wanted.forEachIndexed { i, song ->
                     _moving.value = "Moving ${i + 1} / ${wanted.size}"
                     val shared = (users[song.path.substringBeforeLast('.')] ?: 0) > 1
-                    Mover.move(song, dir, shared)?.let { paths[song.path] = it }
+                    Mover.move(song, dir, shared)?.let {
+                        paths[song.path] = it
+                        // At once: the app can be killed before the last file is done.
+                        val one = mapOf(song.path to it)
+                        Stats.carry(one)
+                        Playlists.carry(one)
+                    }
                 }
                 follow(wanted, paths, ids, gone)
             } catch (e: Exception) {
@@ -385,6 +391,7 @@ object Library {
         gone: HashSet<Long>,
     ) {
         if (paths.isEmpty()) return
+        Renamed.add(paths)
         Stats.moved(paths)
         Playlists.moved(paths)
         val indexed = index(paths.keys + paths.values)

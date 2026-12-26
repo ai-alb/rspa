@@ -1,5 +1,7 @@
 package app.rsmusa.data
 
+import java.util.concurrent.ConcurrentHashMap
+
 /**
  * How far a running scan is: [found] of [total] files are done. [path] is the folder last read,
  * empty before the first.
@@ -11,6 +13,18 @@ data class ScanProgress(val found: Int = 0, val total: Int = 0, val path: String
  * another, [gone] are the ids of moved songs Android no longer lists, [failed] stayed put.
  */
 class Moved(val ids: Map<Long, Long>, val gone: Set<Long>, val failed: Int)
+
+/** Where moved files are now, by the path they had, for a screen that still holds an old one. */
+object Renamed {
+    private val to = ConcurrentHashMap<String, String>()
+
+    fun add(paths: Map<String, String>) {
+        for (entry in to.entries) paths[entry.value]?.let { entry.setValue(it) }
+        to.putAll(paths)
+    }
+
+    fun now(path: String): String = to[path] ?: path
+}
 
 /**
  * The library, sorted by title. [list] is what is shown: the songs in [folders] and below, or all of

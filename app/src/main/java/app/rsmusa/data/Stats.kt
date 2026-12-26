@@ -73,6 +73,14 @@ object Stats {
         }
     }
 
+    /** As [moved], written before it returns and not yet shown. Not for the main thread. */
+    fun carry(paths: Map<String, String>) {
+        try {
+            db.moved(paths)
+        } catch (e: Exception) {
+        }
+    }
+
     fun started(path: String) = change(path) { it.copy(lastPlayed = System.currentTimeMillis()) }
 
     fun finished(path: String) {

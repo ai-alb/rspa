@@ -63,6 +63,14 @@ object Playlists {
         change { db.moved(kept) }
     }
 
+    /** As [moved], written before it returns and not yet shown. Not for the main thread. */
+    fun carry(paths: Map<String, String>) {
+        try {
+            db.moved(paths)
+        } catch (e: Exception) {
+        }
+    }
+
     /**
      * Gives the playlist the order [paths]. [seen] are the songs that were on screen: one of them
      * missing from [paths] was taken out. The others, such as files not on the phone now, stay, at the end.

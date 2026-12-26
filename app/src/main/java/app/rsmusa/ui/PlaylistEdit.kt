@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
 import app.rsmusa.data.Playlist
 import app.rsmusa.data.Playlists
+import app.rsmusa.data.Renamed
 import app.rsmusa.data.Song
 import app.rsmusa.data.SortTag
 import kotlinx.coroutines.Dispatchers
@@ -86,13 +87,14 @@ fun PlaylistEdit(
     bar: @Composable () -> Unit,
 ) {
     val library by Library.songs.collectAsStateWithLifecycle()
-    val found = remember(library, playlist.paths) {
-        val byPath = library?.all.orEmpty().associateBy { it.path }
-        playlist.paths.mapNotNull { byPath[it] }
-    }
+    val byPath = remember(library) { library?.all.orEmpty().associateBy { it.path } }
+    val found = remember(byPath, playlist.paths) { playlist.paths.mapNotNull { byPath[it] } }
     // The order as changed here; null while nothing is changed.
     var edited by remember(playlist.id) { mutableStateOf<List<Song>?>(null) }
-    val songs = edited ?: found
+    // A song moved since the change was made is saved under where it is now, not where it was.
+    val songs = remember(edited, found, byPath) {
+        edited?.map { byPath[it.path] ?: byPath[Renamed.now(it.path)] ?: it } ?: found
+    }
     val name = rememberTextFieldState(playlist.name)
     var more by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }
@@ -107,8 +109,8 @@ fun PlaylistEdit(
             Playlists.rename(playlist.id, new)
             renamePlaylistShortcut(context, playlist.id, new)
         }
-        edited?.let { list ->
-            Playlists.order(playlist.id, list.map { it.path }, found.mapTo(HashSet()) { it.path })
+        if (edited != null) {
+            Playlists.order(playlist.id, songs.map { it.path }, found.mapTo(HashSet()) { it.path })
         }
     }
     BackHandler(enabled = shown, onBack = onDone)

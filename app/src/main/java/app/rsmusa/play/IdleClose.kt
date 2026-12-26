@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.Player
+import app.rsmusa.data.Library
 import app.rsmusa.ui.MainActivity
 
 /**
@@ -13,6 +14,7 @@ import app.rsmusa.ui.MainActivity
  * The wait does not run while the phone sleeps, so closing can come late. Main thread only.
  */
 object IdleClose {
+    private const val BUSY_RETRY_MS = 60_000L
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var context: Context
     private lateinit var player: Player
@@ -60,6 +62,12 @@ object IdleClose {
     }
 
     private fun closeApp() {
+        // A move, copy or tag write is not cut off; asked again a little later.
+        if (Library.moving.value != null) {
+            waiting = true
+            handler.postDelayed(close, BUSY_RETRY_MS)
+            return
+        }
         context.stopService(Intent(context, PlaybackService::class.java))
         // The app's own window only: a preview over a file manager is left alone.
         context.getSystemService(ActivityManager::class.java).appTasks
