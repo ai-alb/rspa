@@ -28,14 +28,14 @@ fun HideExtraSettings(title: String, onClose: () -> Unit) {
     SettingsPage(title, onClose) {
         Check(
             TagRules.hideNow,
-            lines = 6,
             "Hide website's names and other extra things from the tags of Currently Playing Song only. " +
                 "Applies to 'Now playing' screen, Notifications, Widgets, and Lock-screen only.",
+            lines = 6,
         ) { TagRules.useHideNow(!TagRules.hideNow) }
         Check(
             TagRules.hideAll,
-            lines = 6,
             "Hide website's names and other extra things from the tags of All Songs. Applies everywhere.",
+            lines = 6,
         ) { TagRules.useHideAll(!TagRules.hideAll) }
         SettingRow(ABOUT_TITLE) { about = true }
     }
