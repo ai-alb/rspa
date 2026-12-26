@@ -11,6 +11,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class Stat(val favorite: Boolean = false, val plays: Int = 0, val lastPlayed: Long = 0)
 
@@ -50,7 +51,28 @@ object Stats {
 
     fun started(path: String) = change(path) { it.copy(lastPlayed = System.currentTimeMillis()) }
 
-    fun finished(path: String) = change(path) { it.copy(plays = it.plays + 1) }
+    fun finished(path: String) {
+        val at = System.currentTimeMillis()
+        // Logged before the count changes, so whoever sees the new count also finds the play.
+        scope.launch {
+            try {
+                db.addPlay(path, at)
+            } catch (e: Exception) {
+                ErrorLog.add("play not saved", e)
+            }
+        }
+        change(path) { it.copy(plays = it.plays + 1) }
+    }
+
+    /** How often each song was played to its end at or after [from]. Plays are dated from v0.37 on. */
+    suspend fun playsSince(from: Long): Map<String, Int> = withContext(Dispatchers.IO) {
+        try {
+            db.playsSince(from)
+        } catch (e: Exception) {
+            ErrorLog.add("plays not read", e)
+            emptyMap()
+        }
+    }
 
     private fun change(path: String, edit: (Stat) -> Stat) {
         scope.launch {
@@ -65,16 +87,41 @@ object Stats {
     }
 }
 
-private class StatsDb(context: Context) : SQLiteOpenHelper(context, "stats.db", null, 1) {
+private class StatsDb(context: Context) : SQLiteOpenHelper(context, "stats.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE stats(path TEXT PRIMARY KEY, favorite INTEGER NOT NULL, " +
                 "plays INTEGER NOT NULL, last_played INTEGER NOT NULL)",
         )
+        createPlays(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createPlays(db)
+    }
+
+    private fun createPlays(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE plays(path TEXT NOT NULL, at INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX plays_at ON plays(at)")
+    }
+
+    fun addPlay(path: String, at: Long) {
+        val v = ContentValues()
+        v.put("path", path)
+        v.put("at", at)
+        writableDatabase.insertOrThrow("plays", null, v)
+    }
+
+    fun playsSince(from: Long): Map<String, Int> =
+        readableDatabase.rawQuery(
+            "SELECT path, COUNT(*) FROM plays WHERE at >= ? GROUP BY path",
+            arrayOf(from.toString()),
+        ).use { c ->
+            val out = HashMap<String, Int>(c.count)
+            while (c.moveToNext()) out[c.getString(0)] = c.getInt(1)
+            out
+        }
 
     fun all(): Map<String, Stat> =
         readableDatabase.rawQuery("SELECT path, favorite, plays, last_played FROM stats", null).use { c ->

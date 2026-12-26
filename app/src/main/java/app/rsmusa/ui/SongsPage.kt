@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -102,7 +103,7 @@ fun SongsPage(
             Label("All songs", Modifier.weight(1f), size = shotText(47f), bold = true)
             ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
         }
-        Summary(songs)
+        Summary(songs?.list?.size ?: 0, songs?.totalMs ?: 0)
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
         Row(
             Modifier.fillMaxWidth().height(shot(141f)).padding(bottom = shot(10f)),
@@ -177,17 +178,18 @@ fun ShotButton(icon: ImageVector, name: String, size: Float, onClick: () -> Unit
     }
 }
 
+/** The count and total time over a list. */
 @Composable
-private fun Summary(songs: Songs?) {
+fun Summary(count: Int, totalMs: Long, modifier: Modifier = Modifier.fillMaxWidth().height(shot(93f))) {
     Row(
-        Modifier.fillMaxWidth().height(shot(93f)).padding(start = shot(39f)),
+        modifier.padding(start = shot(39f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Label("${songs?.list?.size ?: 0} songs", color = Grey, size = shotText(37f))
+        Label("$count songs", color = Grey, size = shotText(37f))
         Spacer(Modifier.width(shot(33f)))
         Image(Icons.Stopwatch, "Total time", Modifier.size(shot(37f)), alpha = 0.7f)
         Spacer(Modifier.width(shot(9f)))
-        Label(time(songs?.totalMs ?: 0), color = Grey, size = shotText(37f))
+        Label(time(totalMs), color = Grey, size = shotText(37f))
     }
 }
 
@@ -200,6 +202,8 @@ fun SongRow(
     tint: Color? = null,
     start: Float = 26f,
     end: Float = 40f,
+    /** A number shown over the duration: how often the song was played. */
+    badge: Int? = null,
     onMenu: () -> Unit,
     onLongClick: () -> Unit,
     onClick: () -> Unit,
@@ -233,20 +237,30 @@ fun SongRow(
                 PickedMark(Modifier.fillMaxSize())
             }
         }
-        Column(Modifier.weight(1f).padding(start = shot(27f))) {
-            val words = tint ?: Color.White
-            Label(song.shownTitle, size = shotText(42f), color = words, bold = tint != null, lineHeight = shotText(50f))
-            Label(song.artist, size = small, color = words, lineHeight = smallLine)
-            Row {
-                Label(song.album, Modifier.weight(1f), size = small, color = words, lineHeight = smallLine)
+        Box(Modifier.weight(1f).padding(start = shot(27f))) {
+            Column {
+                val words = tint ?: Color.White
                 Label(
-                    time(song.durationMs),
-                    Modifier.padding(start = shot(20f)),
-                    size = small,
+                    song.shownTitle,
+                    Modifier.padding(end = if (badge == null) 0.dp else shot(90f)),
+                    size = shotText(42f),
                     color = words,
-                    lineHeight = smallLine,
+                    bold = tint != null,
+                    lineHeight = shotText(50f),
                 )
+                Label(song.artist, size = small, color = words, lineHeight = smallLine)
+                Row {
+                    Label(song.album, Modifier.weight(1f), size = small, color = words, lineHeight = smallLine)
+                    Label(
+                        time(song.durationMs),
+                        Modifier.padding(start = shot(20f)),
+                        size = small,
+                        color = words,
+                        lineHeight = smallLine,
+                    )
+                }
             }
+            if (badge != null) PlayBadge(badge, Modifier.align(Alignment.TopEnd))
         }
         // The cell is wider than its place, so that the icon centre sits where the screenshot has it.
         TipBox("Song menu", onMenu, Modifier.width(shot(131f)).height(shot(131f)), Alignment.CenterEnd) {
@@ -257,6 +271,16 @@ fun SongRow(
                 colorFilter = tint?.let { ColorFilter.tint(it) },
             )
         }
+    }
+}
+
+@Composable
+private fun PlayBadge(plays: Int, modifier: Modifier) {
+    Box(
+        modifier.height(shot(65f)).widthIn(min = shot(50f)).background(Green).padding(horizontal = shot(16f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Label(plays.toString(), size = shotText(32f), color = Color(0xFF102418), bold = true)
     }
 }
 

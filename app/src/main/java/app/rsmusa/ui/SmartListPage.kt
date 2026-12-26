@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
@@ -34,16 +36,39 @@ import app.rsmusa.play.Playback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The songs of [kind], picked out of [songs], which are in title order. */
-private fun pick(kind: SmartList, songs: List<Song>, stats: Map<String, Stat>): List<Song> = when (kind) {
-    SmartList.ALL -> songs
-    SmartList.FAVORITES -> songs.filter { stats[it.path]?.favorite == true }
-    SmartList.ADDED -> songs.sortedByDescending { it.modified }
-    SmartList.PLAYED -> songs.filter { (stats[it.path]?.lastPlayed ?: 0L) > 0L }
-        .sortedByDescending { stats[it.path]?.lastPlayed ?: 0L }
-    SmartList.MOST -> songs.filter { (stats[it.path]?.plays ?: 0) > 0 }
-        .sortedByDescending { stats[it.path]?.plays ?: 0 }
-    SmartList.NEVER -> songs.filter { (stats[it.path]?.plays ?: 0) == 0 }
+/** A list's songs; [plays] holds the counts shown on the rows of Most played. */
+private class Picked(val songs: List<Song>, val plays: Map<String, Int> = emptyMap())
+
+/**
+ * The songs of [kind], picked out of [songs], which are in title order. [from] is the start of the
+ * chosen time range, 0 for all time; [recent] counts the plays in that range.
+ */
+private fun pick(
+    kind: SmartList,
+    songs: List<Song>,
+    stats: Map<String, Stat>,
+    from: Long,
+    recent: Map<String, Int>,
+): Picked = when (kind) {
+    SmartList.ALL -> Picked(songs)
+    SmartList.FAVORITES -> Picked(songs.filter { stats[it.path]?.favorite == true })
+    // The file date is in seconds.
+    SmartList.ADDED -> Picked(songs.filter { it.modified * 1000 >= from }.sortedByDescending { it.modified })
+    SmartList.PLAYED -> Picked(
+        songs.filter { (stats[it.path]?.lastPlayed ?: 0L) > 0L && (stats[it.path]?.lastPlayed ?: 0L) >= from }
+            .sortedByDescending { stats[it.path]?.lastPlayed ?: 0L },
+    )
+    SmartList.MOST -> {
+        val plays = if (from > 0L) recent else stats.mapValues { it.value.plays }
+        Picked(songs.filter { (plays[it.path] ?: 0) > 0 }.sortedByDescending { plays[it.path] ?: 0 }, plays)
+    }
+    SmartList.NEVER -> Picked(
+        if (from > 0L) {
+            songs.filter { (stats[it.path]?.lastPlayed ?: 0L) < from }
+        } else {
+            songs.filter { (stats[it.path]?.plays ?: 0) == 0 }
+        },
+    )
 }
 
 @Composable
@@ -57,10 +82,17 @@ fun SmartListPage(
 ) {
     val library by Library.songs.collectAsStateWithLifecycle()
     val stats by Stats.all.collectAsStateWithLifecycle()
-    val own by produceState<List<Song>?>(null, library, stats, kind) {
+    val context = LocalContext.current
+    val ranges = remember(kind) { rangesOf(kind) }
+    // All time, the last card, to begin with.
+    var range by rememberSaveable { mutableIntStateOf(ranges.lastIndex) }
+    val picked by produceState<Picked?>(null, library, stats, kind, range) {
         val songs = library?.list ?: return@produceState
-        value = withContext(Dispatchers.Default) { pick(kind, songs, stats) }
+        val from = ranges.getOrNull(range)?.from?.invoke() ?: 0L
+        val recent = if (kind == SmartList.MOST && from > 0L) Stats.playsSince(from) else emptyMap()
+        value = withContext(Dispatchers.Default) { pick(kind, songs, stats, from, recent) }
     }
+    val own = picked?.songs
     // The other lists have an order of their own.
     val sortable = kind == SmartList.FAVORITES || kind == SmartList.NEVER
     var query by rememberSaveable { mutableStateOf("") }
@@ -69,7 +101,7 @@ fun SmartListPage(
     val sorted = rememberSorted(kind.name, own, if (sortable) choice else 0)
     val list = rememberFound(sorted.list, query, ::matches)
     val ids = remember(list) { idsOf(list) }
-    val listState = rememberSaveable(sorted.choice, saver = LazyListState.Saver) { LazyListState() }
+    val listState = rememberSaveable(sorted.choice, range, saver = LazyListState.Saver) { LazyListState() }
     LaunchedEffect(query) { if (query.isNotBlank()) listState.scrollToItem(0) }
     val selection = remember { Selection() }
     val menus = remember { Menus() }
@@ -79,13 +111,23 @@ fun SmartListPage(
             Row(Modifier.fillMaxWidth().height(shot(136f)), verticalAlignment = Alignment.CenterVertically) {
                 ShotButton(Icons.Back, "Back", 80f, onBack)
                 Label(kind.title, Modifier.weight(1f), size = shotText(47f), bold = true)
+                ShotButton(Icons.Gear, "Settings", 54f) { later(context) }
             }
-            Label(
-                "${own?.size ?: 0} songs   ${time(own?.sumOf { it.durationMs } ?: 0L)}",
-                Modifier.padding(start = shot(39f), bottom = shot(24f)),
-                size = shotText(37f),
-                color = Grey,
-            )
+            if (ranges.isNotEmpty()) {
+                RangeCards(ranges, range, fromStart = kind == SmartList.MOST) {
+                    range = it
+                    selection.clear()
+                }
+            }
+            val total = remember(own) { own?.sumOf { it.durationMs } ?: 0L }
+            if (kind == SmartList.MOST) {
+                Row(Modifier.fillMaxWidth().height(shot(153f)), verticalAlignment = Alignment.CenterVertically) {
+                    Summary(own?.size ?: 0, total, Modifier.weight(1f))
+                    ArtistsButton { later(context) }
+                }
+            } else {
+                Summary(own?.size ?: 0, total, Modifier.fillMaxWidth().height(shot(if (ranges.isEmpty()) 93f else 109f)))
+            }
             Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
             Row(
                 Modifier.fillMaxWidth().height(shot(131f)),
@@ -114,6 +156,7 @@ fun SmartListPage(
                             val song = shown[index]
                             SongRow(
                                 song,
+                                badge = if (kind == SmartList.MOST) picked?.plays?.get(song.path) else null,
                                 selected = song.id in selection.ids,
                                 onMenu = { menus.row = song },
                                 onLongClick = { selection.start(song.id) },
@@ -128,6 +171,9 @@ fun SmartListPage(
                         }
                     }
                     Scrollbar(listState, shown.size, Modifier.align(Alignment.CenterEnd))
+                }
+                if (kind == SmartList.MOST && !selection.active) {
+                    ShareButtons(Modifier.align(Alignment.BottomStart)) { later(context) }
                 }
             }
             if (state.message != null) {
