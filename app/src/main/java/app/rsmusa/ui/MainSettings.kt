@@ -311,6 +311,12 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                     Behaviour.loadArt,
                     Behaviour::useLoadArt,
                 )
+                OptionRow(
+                    "Advanced external control",
+                    "Allow other apps and devices to control: Repeat options, Shuffle mode, Favorites",
+                    Behaviour.externalControl,
+                    Behaviour::useExternalControl,
+                )
                 SettingRow(FORWARD_TITLE, "${Behaviour.forwardSeconds} seconds") { box = AdvancedBox.FORWARD }
                 SettingRow(REWIND_TITLE, "${Behaviour.rewindSeconds} seconds") { box = AdvancedBox.REWIND }
                 Divider()

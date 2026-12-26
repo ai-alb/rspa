@@ -33,6 +33,7 @@ object Behaviour {
     private const val FORWARD_SECONDS = "forward_seconds"
     private const val REWIND_SECONDS = "rewind_seconds"
     private const val REMEMBER_POSITIONS = "remember_positions"
+    private const val EXTERNAL_CONTROL = "external_control"
 
     private lateinit var prefs: SharedPreferences
 
@@ -111,6 +112,10 @@ object Behaviour {
     var rememberPositions by mutableStateOf(false)
         private set
 
+    /** Other apps and devices may change repeat, shuffle and the heart; see [OutsideModes]. */
+    var externalControl by mutableStateOf(true)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("behaviour", Context.MODE_PRIVATE)
         pauseOnDisconnect = prefs.getBoolean(PAUSE_ON_DISCONNECT, true)
@@ -137,6 +142,12 @@ object Behaviour {
         forwardSeconds = prefs.getInt(FORWARD_SECONDS, 10)
         rewindSeconds = prefs.getInt(REWIND_SECONDS, 10)
         rememberPositions = prefs.getBoolean(REMEMBER_POSITIONS, false)
+        externalControl = prefs.getBoolean(EXTERNAL_CONTROL, true)
+    }
+
+    fun useExternalControl(on: Boolean) {
+        externalControl = on
+        prefs.edit().putBoolean(EXTERNAL_CONTROL, on).apply()
     }
 
     fun useRememberPositions(on: Boolean) {

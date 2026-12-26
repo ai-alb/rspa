@@ -3,12 +3,14 @@
 package app.rsmusa.play
 
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.HeartRating
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.util.UnstableApi
 import app.rsmusa.data.Song
+import app.rsmusa.data.Stats
 
 /** What the player is given for [song], at [place] of the play order. */
 fun mediaItem(song: Song, place: Int): MediaItem =
@@ -20,6 +22,7 @@ fun mediaItem(song: Song, place: Int): MediaItem =
                 .setTitle(song.title)
                 .setArtist(song.artist)
                 .setAlbumTitle(song.album)
+                .setUserRating(HeartRating(Stats.all.value[song.path]?.favorite == true))
                 .build(),
         )
         .build()

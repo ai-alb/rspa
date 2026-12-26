@@ -11,4 +11,5 @@ internal fun watchPlayer(app: Context, player: ExoPlayer) {
     MuteGuard.watch(app, player)
     FocusGuard.watch(app, player)
     IdleClose.watch(app, player)
+    watchHeart(player)
 }

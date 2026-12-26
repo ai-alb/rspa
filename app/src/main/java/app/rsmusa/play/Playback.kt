@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 object Playback : QueueEdits() {
     private lateinit var context: Context
     /** The player as the notification and headset buttons see it, so they obey [next] and [previous]. */
-    val sessionPlayer: Player by lazy { skipsThroughPlayback(player) }
+    val sessionPlayer: Player by lazy { OutsideModes(skipsThroughPlayback(player)) }
 
     private val main = MainScope()
     private var rules = EndRules()

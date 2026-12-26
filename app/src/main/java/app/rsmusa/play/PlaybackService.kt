@@ -23,6 +23,7 @@ class PlaybackService : MediaSessionService() {
         )
         val created = MediaSession.Builder(this, Playback.sessionPlayer)
             .setSessionActivity(open)
+            .setCallback(OutsideHeart)
             .build()
         session = created
         addSession(created)
