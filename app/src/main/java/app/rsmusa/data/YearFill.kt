@@ -1,5 +1,6 @@
 package app.rsmusa.data
 
+import android.content.SharedPreferences
 import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,12 @@ object YearFill {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var last: Job? = null
 
+    /** Set in the preferences while no read is waiting; a scan after a cut-short one reads again. */
+    const val DONE = "years_read"
+
+    /** The calls of [start] that have not finished. */
+    private var waiting = 0
+
     private const val EVERY = 50
     private const val SHOWN_MS = 8_000L
 
@@ -33,9 +40,14 @@ object YearFill {
     /** Words for the screen while years are being read and shortly after, else null. */
     val status: StateFlow<String?> = _status
 
-    /** [done] gets the years found, by path, after any earlier call has finished. */
+    /**
+     * [done] gets the years found, by path, after any earlier call has finished. Call before the
+     * songs of [paths] are saved, so that [DONE] is already cleared if the app dies from then on.
+     */
     @Synchronized
-    fun start(paths: List<String>, done: suspend (Map<String, Int>) -> Unit) {
+    fun start(paths: List<String>, prefs: SharedPreferences, done: suspend (Map<String, Int>) -> Unit) {
+        if (paths.isNotEmpty()) prefs.edit().putBoolean(DONE, false).commit()
+        waiting++
         val before = last
         last = scope.launch {
             before?.join()
@@ -62,6 +74,7 @@ object YearFill {
                 }
             }
             done(years)
+            finished(prefs)
             if (files.isNotEmpty()) {
                 val seconds = "%.1f".format((SystemClock.elapsedRealtime() - start) / 1000f)
                 val words = "Years read: ${files.size} MP3s, ${years.size} with a year, $seconds s"
@@ -73,5 +86,10 @@ object YearFill {
                 }
             }
         }
+    }
+
+    @Synchronized
+    private fun finished(prefs: SharedPreferences) {
+        if (--waiting == 0) prefs.edit().putBoolean(DONE, true).apply()
     }
 }

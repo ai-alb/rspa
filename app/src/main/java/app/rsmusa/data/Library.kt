@@ -467,7 +467,7 @@ object Library {
         val old = _songs.value?.byId.orEmpty()
         val listed = Scanner.list(context) { n, all, at -> _scanning.value = ScanProgress(n, all, at.substringBeforeLast('/')) }
         currentCoroutineContext().ensureActive()
-        val yearsRead = prefs.getBoolean("years_read", false)
+        val yearsRead = prefs.getBoolean(YearFill.DONE, false)
         val unread = ArrayList<String>()
         val merged = listed.map { new ->
             val was = old[new.id]?.takeIf { it.modified == new.modified }
@@ -480,11 +480,9 @@ object Library {
         if (removed.isNotEmpty() || changed.isNotEmpty() || _songs.value == null) {
             publish(sorted(merged.values))
         }
+        // Its end waits for this scan's lock, so the songs are saved before their years.
+        YearFill.start(unread, prefs) { years -> scanLock.withLock { keepYears(years) } }
         db.apply(changed, removed)
-        YearFill.start(unread) { years ->
-            scanLock.withLock { keepYears(years) }
-            if (!yearsRead) prefs.edit().putBoolean("years_read", true).apply()
-        }
         _scanError.value = null
     }
 
