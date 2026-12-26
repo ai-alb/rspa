@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
 import app.rsmusa.data.SortTag
+import app.rsmusa.data.albumKey
 import app.rsmusa.play.Behaviour
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,7 @@ private const val RANDOM = -1
  * of the songs inside a group until another is chosen, null for a random order.
  */
 enum class ShuffleBy(val label: String, val inside: String, private val start: SongSort?, val key: (Song) -> Any) {
-    ALBUMS("Shuffle albums", "album", SongSort.TRACK, { it.albumId }),
+    ALBUMS("Shuffle albums", "album", SongSort.TRACK, { albumKey(it) }),
     ARTISTS("Shuffle artists", "artist", SongSort.ALBUM, { it.artist }),
     ALBUM_ARTISTS("Shuffle album-artists", "album-artist", SongSort.ALBUM, { it.albumArtist }),
     COMPOSERS("Shuffle composers", "composer", SongSort.ALBUM, { it.composer }),

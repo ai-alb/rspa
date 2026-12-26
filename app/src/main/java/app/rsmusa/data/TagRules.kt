@@ -13,11 +13,17 @@ object TagRules {
     private const val EMBEDDED_FIRST = "embedded_lyrics_first"
 
     private const val FOLDER_PICTURES = "folder_pictures"
+    private const val ALBUM_MERGE = "album_merge"
 
     /** When a picture file in the folder stands in for a missing cover: the place of the choice in its box. */
     const val NEVER = 0
     const val ONE_ALBUM = 1
     const val ALWAYS = 2
+
+    /** What two albums must share besides the name to count as one: bits of [albumMerge]. */
+    const val SAME_ALBUM_ARTIST = 1
+    const val SAME_COMPOSER = 2
+    const val SAME_YEAR = 4
 
     private lateinit var prefs: SharedPreferences
 
@@ -32,11 +38,20 @@ object TagRules {
     var folderPictures by mutableIntStateOf(ALWAYS)
         private set
 
+    var albumMerge by mutableIntStateOf(0)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
         autoScan = prefs.getBoolean(AUTO_SCAN, true)
         embeddedFirst = prefs.getBoolean(EMBEDDED_FIRST, true)
         folderPictures = prefs.getInt(FOLDER_PICTURES, ALWAYS)
+        albumMerge = prefs.getInt(ALBUM_MERGE, 0)
+    }
+
+    fun useAlbumMerge(bits: Int) {
+        albumMerge = bits
+        prefs.edit().putInt(ALBUM_MERGE, bits).apply()
     }
 
     fun useFolderPictures(choice: Int) {

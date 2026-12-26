@@ -41,6 +41,8 @@ import app.rsmusa.data.Art
 import app.rsmusa.data.NameOrder
 import app.rsmusa.data.Song
 import app.rsmusa.data.SortTag
+import app.rsmusa.data.TagRules
+import app.rsmusa.data.albumKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -54,7 +56,7 @@ enum class CardKind(val label: String, val noun: String) {
 
     /** The card a song belongs to. */
     fun keyOf(song: Song): String = when (this) {
-        ALBUMS -> "${song.albumId}\n${song.album}"
+        ALBUMS -> albumKey(song)
         ARTISTS -> song.artist.ifEmpty { "<unknown>" }
         ALBUM_ARTISTS -> song.albumArtist.ifEmpty { "<unknown>" }
         COMPOSERS -> song.composer.ifEmpty { "<unknown>" }
@@ -98,7 +100,7 @@ fun cardsOf(songs: List<Song>, kind: CardKind, sort: Int = 0): List<Card> {
 /** The cards of [songs], made off the main thread. Empty while there is nothing to split. */
 @Composable
 fun rememberCards(songs: List<Song>?, kind: CardKind?, sort: Int = 0): List<Card> {
-    val cards by produceState(emptyList<Card>(), songs, kind, sort) {
+    val cards by produceState(emptyList<Card>(), songs, kind, sort, TagRules.albumMerge) {
         value = if (songs == null || kind == null) {
             emptyList()
         } else {

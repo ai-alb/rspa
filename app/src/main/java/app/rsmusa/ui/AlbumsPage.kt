@@ -43,6 +43,9 @@ import app.rsmusa.data.NameOrder
 import app.rsmusa.data.Song
 import app.rsmusa.data.Songs
 import app.rsmusa.data.SortTag
+import app.rsmusa.data.TagRules
+import app.rsmusa.data.albumKey
+import app.rsmusa.data.albumName
 import app.rsmusa.play.PlayState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -52,7 +55,8 @@ import java.util.Locale
 
 /** The songs of one album. [stamp] changes when one of [songs] does. */
 private class Album(
-    val id: Long,
+    /** See [albumKey]. */
+    val key: String,
     val name: String,
     val songs: List<Song>,
     val stamp: Long,
@@ -87,22 +91,14 @@ private val ALBUM_CHOICES: List<Int> = SHOWN.flatMap { listOf(it.ordinal * 2, it
 /** The last list made, so that coming back to the tab does not start from an empty page. */
 private var made: Pair<Songs, List<Album>>? = null
 
-private fun albumsOf(songs: Songs): List<Album> =
-    songs.list.groupBy { it.albumId to it.album }.map { (key, own) ->
-        val (id, name) = key
+/** The merge strategy [made] was worked out with. */
+private var madeMerge = 0
+
+private fun albumsOf(songs: Songs, merge: Int): List<Album> =
+    songs.list.groupBy { albumKey(it, merge) }.map { (key, own) ->
         val stamp = own.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified }
-        Album(id, name, own, stamp, own.sumOf { it.durationMs }, own.maxOf { it.modified })
-    }.sortedWith(compareBy<Album, String>(NameOrder(SortTag.ALBUM)) { it.name }.thenBy { it.id })
-
-/** The name in an opened album's key. */
-fun albumName(key: String): String = key.substringAfter('\n')
-
-/** Which songs belong to the album of [key]. */
-fun albumMember(key: String): (Song) -> Boolean {
-    val id = key.substringBefore('\n').toLongOrNull()
-    val name = albumName(key)
-    return { it.albumId == id && it.album == name }
-}
+        Album(key, albumName(key), own, stamp, own.sumOf { it.durationMs }, own.maxOf { it.modified })
+    }.sortedWith(compareBy<Album, String>(NameOrder(SortTag.ALBUM)) { it.name }.thenBy { it.key })
 
 /** [list], already in name order, sorted as [choice] says. Equal ones stay in name order. */
 private fun sortAlbums(list: List<Album>, choice: Int): List<Album> {
@@ -160,15 +156,17 @@ private fun albumExtra(album: Album, info: Int, sort: Int): String? {
 @Composable
 fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -> Unit) {
     val songs by Library.songs.collectAsStateWithLifecycle()
-    val albums by produceState(made?.second, songs) {
+    val merge = TagRules.albumMerge
+    val albums by produceState(made?.second, songs, merge) {
         val library = songs ?: return@produceState
         val last = made
-        val list = if (last != null && last.first === library) {
+        val list = if (last != null && last.first === library && madeMerge == merge) {
             last.second
         } else {
-            withContext(Dispatchers.Default) { albumsOf(library) }
+            withContext(Dispatchers.Default) { albumsOf(library, merge) }
         }
         made = library to list
+        madeMerge = merge
         value = list
     }
     var sorting by remember { mutableStateOf(false) }
@@ -186,7 +184,7 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
     val listState = rememberLazyListState()
     val pointer = rememberPointer(listState) { key ->
         // Cards lie several to a row.
-        val at = sorted?.indexOfFirst { "${it.id}/${it.name}" == key } ?: -1
+        val at = sorted?.indexOfFirst { it.key == key } ?: -1
         if (at < 0) -1 else at / columns
     }
 
@@ -203,7 +201,7 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
                         sorted,
                         { album, words -> album.name.contains(words, ignoreCase = true) },
                         { FoundAlbum(it) },
-                        { pointer.point("${it.id}/${it.name}") },
+                        { pointer.point(it.key) },
                         Modifier.weight(1f),
                     )
                 } else {
@@ -228,9 +226,9 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
                         state = listState,
                         contentPadding = PaddingValues(top = shot(if (grid) 24f else 13f)),
                     ) {
-                        items(list.size, key = { list[it].first().let { album -> "${album.id}/${album.name}" } }) { index ->
+                        items(list.size, key = { list[it].first().key }) { index ->
                             val extra = { album: Album -> albumExtra(album, TabSettings.albumInfo, choice) }
-                            val open = { album: Album -> onOpen("${album.id}\n${album.name}") }
+                            val open = { album: Album -> onOpen(album.key) }
                             if (grid) {
                                 AlbumRow(list[index], columns, pointer, extra, open)
                             } else {
@@ -239,7 +237,7 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
                                     album,
                                     view == TabSettings.VIEW_LIST_WITH_ART,
                                     extra(album),
-                                    pointer.fade("${album.id}/${album.name}"),
+                                    pointer.fade(album.key),
                                 ) { open(album) }
                             }
                         }
@@ -266,7 +264,7 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
 private fun FoundAlbum(album: Album) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { shot(127f).roundToPx() }
-    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, album.id, album.stamp, px) {
+    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, album.key, album.stamp, px) {
         value = Art.albumCover(context, album.songs, album.stamp, px) to true
     }
     val (cover, looked) = art
@@ -297,7 +295,7 @@ private fun AlbumRow(
         for (album in albums) {
             // Worked out once: it can run over every song of the album.
             val line = remember(album, TabSettings.albumInfo, extra) { extra(album) }
-            val look = Modifier.weight(1f).then(pointer.fade("${album.id}/${album.name}"))
+            val look = Modifier.weight(1f).then(pointer.fade(album.key))
             AlbumCard(album, columns, line, look) { onClick(album) }
         }
         repeat(columns - albums.size) { Spacer(Modifier.weight(1f)) }
@@ -318,7 +316,7 @@ private fun AlbumLine(album: Album, withArt: Boolean, extra: String?, modifier: 
         if (withArt) {
             val context = LocalContext.current
             val px = with(LocalDensity.current) { shot(121f).roundToPx() }
-            val art by produceState<Pair<Bitmap?, Boolean>>(null to false, album.id, album.stamp, px) {
+            val art by produceState<Pair<Bitmap?, Boolean>>(null to false, album.key, album.stamp, px) {
                 value = Art.albumCover(context, album.songs, album.stamp, px) to true
             }
             val (cover, looked) = art
@@ -347,7 +345,7 @@ private fun AlbumCard(album: Album, columns: Int, extra: String?, modifier: Modi
     val width = (1080f - 17f - 56f - 30f * (columns - 1)) / columns
     val px = with(LocalDensity.current) { shot(width).roundToPx() }
     // The second value says that the search is over, so the note does not flash before a cover.
-    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, album.id, album.stamp, px) {
+    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, album.key, album.stamp, px) {
         value = Art.albumCover(context, album.songs, album.stamp, px) to true
     }
     val (cover, looked) = art

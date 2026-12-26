@@ -204,6 +204,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
             var types by remember { mutableStateOf(false) }
             var devices by remember { mutableStateOf(false) }
             var pictures by remember { mutableStateOf(false) }
+            var merge by remember { mutableStateOf(false) }
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
             val lyricsChosen = if (TagRules.embeddedFirst) 0 else 1
@@ -218,6 +219,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 CheckRow("Scan automatically when app starts", TagRules.autoScan, TagRules::useAutoScan)
                 Divider()
                 Section("Tags, AlbumArt, Lyrics")
+                SettingRow(MERGE_TITLE, mergeValue()) { merge = true }
                 SettingRow(PICTURES_TITLE, PICTURES_CHOICES[TagRules.folderPictures]) { pictures = true }
                 SettingRow("Preferred source of lyrics", LYRICS_CHOICES[lyricsChosen]) { lyrics = true }
                 Divider()
@@ -238,6 +240,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                     TagRules.useEmbeddedFirst(it == 0)
                 }, onClose = { lyrics = false })
             }
+            if (merge) AlbumMergeBox { merge = false }
             if (types) FileTypesBox { types = false }
             if (devices) StoragesBox { devices = false }
             if (short) ShortSongsBox { short = false }

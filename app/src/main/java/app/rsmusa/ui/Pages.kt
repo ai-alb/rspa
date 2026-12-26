@@ -33,6 +33,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Playlists
 import app.rsmusa.data.Song
+import app.rsmusa.data.albumKey
+import app.rsmusa.data.albumMember
+import app.rsmusa.data.albumName
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.launch
@@ -143,7 +146,7 @@ fun Pages() {
         scope.fadeIn(fade)
         when (tag) {
             TagLink.ALBUM -> {
-                album = "${song.albumId}\n${song.album}"
+                album = albumKey(song)
                 albumJump++
                 go(ALBUMS)
             }
