@@ -22,7 +22,6 @@ data class TagAnswer(val found: List<TagFound>, val problem: String? = null)
 object OnlineTags {
     private const val SONGS = 12
     private const val RELEASES = 3
-    private const val NETEASE = "https://music.163.com/"
 
     fun search(site: ArtSite, artist: String, title: String): TagAnswer = try {
         val found = when (site) {
@@ -109,19 +108,7 @@ object OnlineTags {
 
     private fun netEase(artist: String, title: String): List<TagFound> {
         val form = "type=1&limit=$SONGS&offset=0&total=true&csrf_token=&s=" + OnlineArt.encode("$artist $title".trim())
-        val reply = Web.ask(
-            NETEASE + "api/cloudsearch/pc",
-            mapOf(
-                "Referer" to NETEASE,
-                "Cookie" to "appver=2.0.2; os=pc",
-                "Content-Type" to "application/x-www-form-urlencoded",
-            ),
-            form,
-        )
-        if (reply.code != Web.OK) throw IOException("error ${reply.code}")
-        val answer = JSONObject(reply.body)
-        val code = answer.optInt("code", Web.OK)
-        if (code != Web.OK) throw IOException("error $code")
+        val answer = NetEase.post("api/cloudsearch/pc", form)
         val result = answer.optJSONObject("result") ?: return emptyList()
         return OnlineArt.objects(result, "songs").map { song ->
             val by = OnlineArt.objects(song, "ar")

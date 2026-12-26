@@ -25,6 +25,20 @@ object NetEase {
 
     private data class Entries(val list: List<Entry>, val problem: String? = null)
 
+    /** NetEase said no: [code] is the request's, or the one inside its answer. */
+    private class Refused(val code: Int) : IOException("error $code")
+
+    /** A search posted to [path]. Throws when the site refuses or cannot be reached. */
+    fun post(path: String, form: String): JSONObject {
+        val sent = headers + ("Content-Type" to "application/x-www-form-urlencoded")
+        val reply = Web.ask(SITE + path, sent, form)
+        if (reply.code != Web.OK) throw Refused(reply.code)
+        val answer = JSONObject(reply.body)
+        val code = answer.optInt("code", FINE)
+        if (code != FINE) throw Refused(code)
+        return answer
+    }
+
     suspend fun search(words: String): LyricsAnswer = coroutineScope {
         val end = System.currentTimeMillis() + TIME_MS
         val entries = find(words, end)
@@ -37,25 +51,16 @@ object NetEase {
     /** The first of the two search addresses that names a song wins. */
     private fun find(words: String, end: Long): Entries {
         val form = "s=" + URLEncoder.encode(words, "UTF-8") + "&type=1&limit=$SONGS&offset=0&total=true&csrf_token="
-        val sent = headers + ("Content-Type" to "application/x-www-form-urlencoded")
         var problem: String? = null
         for (path in searches) {
             if (System.currentTimeMillis() >= end) break
             try {
-                val reply = Web.ask(SITE + path, sent, form)
-                if (reply.code != Web.OK) {
-                    problem = "NetEase answered with error ${reply.code}"
-                    continue
-                }
-                val answer = JSONObject(reply.body)
-                val code = answer.optInt("code", FINE)
-                if (code != FINE) {
-                    problem = "NetEase answered with error $code"
-                    continue
-                }
+                val answer = post(path, form)
                 val list = read(answer)
                 if (list.isNotEmpty()) return Entries(list)
                 problem = null
+            } catch (e: Refused) {
+                problem = "NetEase answered with error ${e.code}"
             } catch (e: IOException) {
                 problem = "Cannot reach NetEase"
             } catch (e: JSONException) {

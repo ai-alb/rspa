@@ -31,7 +31,6 @@ object OnlineArt {
     private const val MAX_PICTURE = 10 * 1024 * 1024
     private const val REDIRECTS = 5
     const val AGENT = "rsmusa ( https://github.com/ai-alb/rspa )"
-    private const val NETEASE = "https://music.163.com/"
 
     /** A picture is only fetched from the sites asked and the hosts they keep pictures on. */
     private val hosts = listOf(
@@ -110,19 +109,7 @@ object OnlineArt {
 
     private fun netEase(artist: String, album: String): List<ArtFound> {
         val form = "type=10&limit=$EACH&offset=0&total=true&csrf_token=&s=" + encode("$artist $album".trim())
-        val reply = Web.ask(
-            NETEASE + "api/cloudsearch/pc",
-            mapOf(
-                "Referer" to NETEASE,
-                "Cookie" to "appver=2.0.2; os=pc",
-                "Content-Type" to "application/x-www-form-urlencoded",
-            ),
-            form,
-        )
-        if (reply.code != Web.OK) throw IOException("error ${reply.code}")
-        val answer = JSONObject(reply.body)
-        val code = answer.optInt("code", Web.OK)
-        if (code != Web.OK) throw IOException("error $code")
+        val answer = NetEase.post("api/cloudsearch/pc", form)
         val result = answer.optJSONObject("result") ?: return emptyList()
         return objects(result, "albums").mapNotNull { row ->
             val picture = text(row, "picUrl").substringBefore('?').replaceFirst("http://", "https://")
