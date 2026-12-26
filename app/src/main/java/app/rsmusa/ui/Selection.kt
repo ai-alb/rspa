@@ -404,7 +404,10 @@ private fun Options(
                         ToMove.ask(picked) { selection.clear() }
                         onClose()
                     }
-                    MenuItem(Icons.FolderCopy, "Copy to a folder", onClick = soon)
+                    MenuItem(Icons.FolderCopy, "Copy to a folder") {
+                        ToMove.ask(picked, copy = true) { selection.clear() }
+                        onClose()
+                    }
                     MenuItem(Icons.History, "Clear playback history") {
                         val paths = picked.map { it.path }
                         val count = if (paths.size == 1) "1 song" else "${paths.size} songs"

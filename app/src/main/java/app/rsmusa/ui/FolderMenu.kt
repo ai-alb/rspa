@@ -81,17 +81,18 @@ fun FolderMenu(
                 onClose()
                 openInFileManager(context, folder.path)
             }
-            MenuItem(Icons.FolderMove, "Move to a folder", start) {
+            // Only the folder's own files: moving those of subfolders would mix them all together.
+            fun toFolder(copy: Boolean) {
                 onClose()
-                // Only the folder's own files: moving those of subfolders would mix them all together.
                 val own = folder.songs.filter { it.path.substringBeforeLast('/') == folder.path }
                 if (own.isEmpty()) {
                     Toast.makeText(context, "No songs directly in this folder", Toast.LENGTH_SHORT).show()
                 } else {
-                    ToMove.ask(own)
+                    ToMove.ask(own, copy)
                 }
             }
-            MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
+            MenuItem(Icons.FolderMove, "Move to a folder", start) { toFolder(copy = false) }
+            MenuItem(Icons.FolderCopy, "Copy to a folder", start) { toFolder(copy = true) }
             MenuItem(Icons.Delete, "Delete permanently", start) {
                 onClose()
                 askDelete(context, folder.songs)

@@ -55,15 +55,15 @@ import java.util.Date
 private val PathBlue = Color(0xFF8AB4F8)
 private val AudioRed = Color(0xFFE5483F)
 
-/** "Move to a folder": the songs waiting for a folder to be picked for them. */
+/** "Move to a folder" and "Copy to a folder": the songs waiting for a folder to be picked. */
 object ToMove {
-    class Ask(val songs: List<Song>, val after: () -> Unit)
+    class Ask(val songs: List<Song>, val copy: Boolean, val after: () -> Unit)
 
     var asked by mutableStateOf<Ask?>(null)
         private set
 
-    fun ask(songs: List<Song>, after: () -> Unit = {}) {
-        if (songs.isNotEmpty()) asked = Ask(songs.toList(), after)
+    fun ask(songs: List<Song>, copy: Boolean = false, after: () -> Unit = {}) {
+        if (songs.isNotEmpty()) asked = Ask(songs.toList(), copy, after)
     }
 
     fun done() {
@@ -109,7 +109,7 @@ fun MoveBox() {
     var storage by remember(ask) { mutableStateOf<Storage?>(null) }
     val chosen = storage
     if (chosen == null) {
-        StorageBox("Move to a folder", all, onPick = { storage = it }, onClose = ToMove::done)
+        StorageBox(if (ask.copy) "Copy to a folder" else "Move to a folder", all, onPick = { storage = it }, onClose = ToMove::done)
     } else {
         key(chosen) {
             FolderList(
@@ -119,7 +119,11 @@ fun MoveBox() {
                 newFolder = true,
                 onUse = { dir ->
                     ToMove.done()
-                    move(context.applicationContext, ask, dir)
+                    if (ask.copy) {
+                        copySongs(context.applicationContext, ask, dir)
+                    } else {
+                        move(context.applicationContext, ask, dir)
+                    }
                 },
                 onLeave = { storage = null },
             )
@@ -403,6 +407,14 @@ private fun rename(app: Context, path: String, name: String) {
             }
         }
         val said = if (result.failed == 0) "Done" else "Folder not renamed"
+        Toast.makeText(app, said, Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun copySongs(app: Context, ask: ToMove.Ask, dir: File) {
+    Library.copy(ask.songs, dir) { failed ->
+        ask.after()
+        val said = if (failed == 0) "Done" else "$failed not copied"
         Toast.makeText(app, said, Toast.LENGTH_SHORT).show()
     }
 }

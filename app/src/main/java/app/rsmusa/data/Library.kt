@@ -229,6 +229,37 @@ object Library {
     }
 
     /**
+     * Copies the files of [songs] into [dir]; the copies are new songs to the library. [onDone] runs
+     * on the main thread with the number of files that were not copied.
+     */
+    fun copy(songs: List<Song>, dir: File, onDone: (Int) -> Unit) {
+        val wanted = songs.distinctBy { it.id }
+        _moving.value = "Copying\u2026"
+        scope.launch {
+            val made = ArrayList<String>()
+            scanLock.lock()
+            try {
+                wanted.forEachIndexed { i, song ->
+                    _moving.value = "Copying ${i + 1} / ${wanted.size}"
+                    Mover.copy(song, dir)?.let { made.add(it) }
+                }
+                if (made.isNotEmpty()) {
+                    index(made)
+                    scan()
+                }
+            } catch (e: Exception) {
+                ErrorLog.add("copy not finished", e)
+            } finally {
+                _scanning.value = null
+                scanLock.unlock()
+                _moving.value = null
+            }
+            val failed = wanted.size - made.size
+            withContext(Dispatchers.Main) { onDone(failed) }
+        }
+    }
+
+    /**
      * Renames the folder at [path] to [name]. Nothing is overwritten. Everything kept by path
      * follows. [onDone] runs on the main thread; [Moved.failed] is 1 if the folder kept its name.
      */

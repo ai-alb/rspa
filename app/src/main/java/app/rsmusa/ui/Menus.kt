@@ -227,7 +227,6 @@ private fun SongMenu(
     onDrop: ((Song) -> Unit)?,
 ) {
     val context = LocalContext.current
-    val soon = { later(context) }
     val close = { menus.row = null }
     val one = longArrayOf(song.id)
     val start = 77f
@@ -304,7 +303,10 @@ private fun SongMenu(
                     share(context, listOf(song))
                 }
             } else {
-                MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
+                MenuItem(Icons.FolderCopy, "Copy to a folder", start) {
+                    close()
+                    ToMove.ask(listOf(song), copy = true)
+                }
             }
             MenuItem(Icons.Delete, "Delete permanently", start) {
                 close()
@@ -349,7 +351,6 @@ val LocalOpenMost = staticCompositionLocalOf<() -> Unit> { {} }
 fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val openMost = LocalOpenMost.current
-    val soon = { later(context) }
     Popup(onClose) {
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = shot(25f)),
@@ -382,7 +383,10 @@ fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
                 onClose()
                 if (song != null) ToMove.ask(listOf(song))
             }
-            MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
+            MenuItem(Icons.FolderCopy, "Copy to a folder", start) {
+                onClose()
+                if (song != null) ToMove.ask(listOf(song), copy = true)
+            }
             MenuItem(Icons.Delete, "Delete permanently", start) {
                 onClose()
                 if (song != null) askDelete(context, listOf(song))
