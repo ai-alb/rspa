@@ -155,7 +155,8 @@ fun FolderTreePage(
     tree: FolderTree?,
     onBack: (() -> Unit)?,
     onOpen: (String) -> Unit,
-    onOwnSongs: () -> Unit,
+    /** Opens the page of the songs directly in the folder at a path. */
+    onOwnSongs: (String) -> Unit,
     onSettings: () -> Unit,
     onPlayer: () -> Unit,
     bar: @Composable () -> Unit,
@@ -249,7 +250,7 @@ fun FolderTreePage(
                         if (ownRow) {
                             item(key = "") {
                                 val words = if (songs == 1) "1 song in this folder" else "$songs songs in this folder"
-                                TreeLine(words, null, Modifier, onLongClick = null, onClick = onOwnSongs)
+                                TreeLine(words, null, Modifier, onLongClick = null) { folder?.let { onOwnSongs(it.path) } }
                             }
                         }
                     }
@@ -287,7 +288,8 @@ fun FolderTreePage(
                     onOpen("")
                 }
             }
-            FolderMenu(menuFolder, onPlayer, onSetMain = setMain) { held = null }
+            val select: (() -> Unit)? = if (it.own.isEmpty()) null else ({ onOwnSongs(it.path) })
+            FolderMenu(menuFolder, onPlayer, onOpen = select, onSetMain = setMain) { held = null }
         }
     }
 }

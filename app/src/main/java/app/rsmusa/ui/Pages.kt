@@ -323,9 +323,11 @@ fun Pages() {
                                         target = 0L
                                         from = -1
                                     },
-                                    onOwnSongs = {
-                                        folder = node?.path.orEmpty()
-                                        ownSongs = folder
+                                    onOwnSongs = { path ->
+                                        folder = path
+                                        // With folders below it, Back returns to its own tree page.
+                                        ownSongs = if (tree?.folder(path)?.dirs?.isNotEmpty() == true) path else ""
+                                        target = 0L
                                         from = -1
                                     },
                                     onSettings = {

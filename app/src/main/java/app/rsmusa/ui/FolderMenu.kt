@@ -24,14 +24,13 @@ private val sorting = MainScope()
 fun FolderMenu(
     folder: MusicFolder,
     onPlayer: () -> Unit,
-    /** Opens the folder's page, for picking its songs there; null where that is not built. */
+    /** Opens the folder's page, for picking its songs there; null where it has none. */
     onOpen: (() -> Unit)? = null,
     /** Set on the hierarchical view, where this row takes the place of renaming. */
     onSetMain: (() -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
-    val soon = { later(context) }
     val start = 77f
     // Its songs in the order its pages show them. Sorted aside: a top folder can hold thousands.
     fun ordered(action: (List<Song>) -> Unit) {
@@ -117,13 +116,15 @@ fun FolderMenu(
             }
             MenuDivider(inset = 76f)
             MenuItem(Icons.SelectAll, "Select all songs in this folder", start) {
-                if (onOpen == null) {
-                    soon()
+                onClose()
+                // The folder's page lists its own songs, not those of folders below it.
+                val own = folder.songs.filter { it.path.substringBeforeLast('/') == folder.path }
+                if (onOpen == null || own.isEmpty()) {
+                    Toast.makeText(context, "No songs directly in this folder", Toast.LENGTH_SHORT).show()
                 } else {
-                    onClose()
                     val selection = selectionOf("folder:${folder.path}")
                     selection.begin()
-                    selection.pick(folder.songs.mapTo(HashSet()) { it.id })
+                    selection.pick(own.mapTo(HashSet()) { it.id })
                     onOpen()
                 }
             }

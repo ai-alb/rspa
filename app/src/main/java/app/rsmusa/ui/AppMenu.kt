@@ -115,7 +115,6 @@ internal fun ScanBox(
     onExcluded: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val context = LocalContext.current
     val library by Library.songs.collectAsStateWithLifecycle()
     val scanning by Library.scanning.collectAsStateWithLifecycle()
     val error by Library.scanError.collectAsStateWithLifecycle()
@@ -125,6 +124,8 @@ internal fun ScanBox(
     }
     val total = library?.all?.size ?: 0
     val shown = library?.list?.size ?: 0
+    var advanced by remember { mutableStateOf(false) }
+    var reload by remember { mutableStateOf(false) }
     Popup(onClose) {
         Row(
             Modifier.fillMaxWidth().padding(start = shot(63f), end = shot(32f), top = shot(32f)),
@@ -133,19 +134,20 @@ internal fun ScanBox(
             Label("Scan", Modifier.weight(1f), size = shotText(52f), bold = true)
             ShotButton(Icons.Gear, "Settings", 54f, onSettings)
         }
+        if (advanced) Check(reload, "Reload metadata tags of all songs") { reload = !reload }
         Box(
             Modifier
                 .padding(horizontal = shot(63f), vertical = shot(20f))
                 .fillMaxWidth()
                 .height(shot(155f))
                 .background(Green, RoundedCornerShape(shot(12f)))
-                .clickable { Library.rescan() },
+                .clickable { Library.rescan(reload = advanced && reload) },
             contentAlignment = Alignment.Center,
         ) {
             Label("SCAN NOW", color = Color.Black, size = shotText(38f), bold = true)
         }
         error?.let { Label("Scan failed: $it", Modifier.padding(horizontal = shot(63f)), color = Color(0xFFFF8080), lines = 4) }
-        ScanLine("Advanced scan") { later(context) }
+        ScanLine(if (advanced) "Normal scan" else "Advanced scan") { advanced = !advanced }
         Box(Modifier.height(shot(30f)))
         ScanLine("Total songs in library: $total")
         ScanLine("Total accessible songs in library: $shown")

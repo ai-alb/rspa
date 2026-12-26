@@ -112,8 +112,11 @@ object Library {
         }
     }
 
-    /** Looks for added, changed and removed files. Call once file access is granted. */
-    fun rescan(onOpen: Boolean = false) {
+    /**
+     * Looks for added, changed and removed files. Call once file access is granted. With [reload]
+     * what is read from the files themselves is read again, unchanged files too.
+     */
+    fun rescan(onOpen: Boolean = false, reload: Boolean = false) {
         scans.launch {
             scanLock.lock()
             try {
@@ -121,7 +124,7 @@ object Library {
                 if (onOpen && !TagRules.autoScan && !_songs.value?.all.isNullOrEmpty()) return@launch
                 val start = SystemClock.elapsedRealtime()
                 _scanning.value = ScanProgress()
-                scan()
+                scan(reload)
                 // A scan with nothing new ends at once; its box stays long enough to be seen.
                 delay(MIN_SCAN_MS - (SystemClock.elapsedRealtime() - start))
             } catch (e: CancellationException) {
@@ -463,7 +466,7 @@ object Library {
         }
     }
 
-    private suspend fun scan() {
+    private suspend fun scan(reload: Boolean = false) {
         val old = _songs.value?.byId.orEmpty()
         val listed = Scanner.list(context) { n, all, at -> _scanning.value = ScanProgress(n, all, at.substringBeforeLast('/')) }
         currentCoroutineContext().ensureActive()
@@ -471,7 +474,7 @@ object Library {
         val unread = ArrayList<String>()
         val merged = listed.map { new ->
             val was = old[new.id]?.takeIf { it.modified == new.modified }
-            if (new.year == 0 && (was == null || (!yearsRead && was.year == 0))) unread += new.path
+            if (new.year == 0 && (reload || was == null || (!yearsRead && was.year == 0))) unread += new.path
             if (new.year == 0 && was != null) new.copy(year = was.year) else new
         }.associateBy { it.id }
         val changed = merged.values.filter { old[it.id]?.asTagged() != it }
