@@ -158,7 +158,9 @@ fun FolderPage(
                             song,
                             fade,
                             selected = song.id in selection.ids,
-                            end = if (strip) 40f + STRIP_PIXELS else 40f,
+                            // With the handle away, the words take its room.
+                            end = if (strip) 40f + STRIP_PIXELS - 44f + handleRoom(reveal) else 40f,
+                            gap = if (strip) handleRoom(reveal) else 44f,
                             onMenu = { menus.row = song },
                             onLongClick = { selection.start(song.id) },
                         ) {

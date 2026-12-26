@@ -23,12 +23,15 @@ private const val HIDE_AFTER_MS = 1500L
 /** How near the right edge a finger must move to bring the controls up, in screenshot pixels. */
 private const val EDGE_PIXELS = 150f
 
-/** Whether the scroll handle and letter strip of one list are up. They start hidden. */
+/** Whether the scroll handle of one list is up. It starts hidden. */
 class Reveal {
     var shown by mutableStateOf(false)
         private set
     private var busy by mutableStateOf(false)
     private var lifts by mutableIntStateOf(0)
+
+    /** The list has a letter strip; a finger on it does not bring the handle up. */
+    var strip = false
 
     /** A finger is on the edge: show, and stay while it is down. */
     fun press() {
@@ -74,6 +77,12 @@ fun Modifier.revealAtEdge(reveal: Reveal): Modifier = pointerInput(reveal) {
         // The list is as wide as the screen the pixels were measured on.
         val edge = size.width * EDGE_PIXELS / 1080f
         if (down.position.x < size.width - edge) return@awaitEachGesture
+        if (reveal.strip) {
+            val pixel = size.width / 1080f
+            val right = size.width - handleRoom(reveal) * pixel
+            val left = right - STRIP_PIXELS * pixel
+            if (down.position.x >= left && down.position.x < right) return@awaitEachGesture
+        }
         var moving = false
         try {
             while (true) {

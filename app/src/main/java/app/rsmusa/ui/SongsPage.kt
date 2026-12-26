@@ -208,6 +208,8 @@ fun SongRow(
     tint: Color? = null,
     start: Float = 26f,
     end: Float = 40f,
+    /** Room at the right that the selected green leaves free, for the scroll handle. */
+    gap: Float = 44f,
     /** A number shown over the duration: how often the song was played. */
     badge: Int? = null,
     onMenu: () -> Unit,
@@ -228,7 +230,7 @@ fun SongRow(
         modifier
             .fillMaxWidth()
             .height(shot(195f))
-            .then(if (selected) Modifier.selectedBack(shot(44f)) else Modifier)
+            .then(if (selected) Modifier.selectedBack(shot(gap)) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = shot(start), end = shot(end)),
         verticalAlignment = Alignment.CenterVertically,

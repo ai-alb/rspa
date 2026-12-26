@@ -72,7 +72,9 @@ object Id3Art {
         }
         val metadata = decoder.decode(tag, tag.size) ?: return null
         val pictures = (0 until metadata.length()).mapNotNull { metadata.get(it) as? ApicFrame }
-        val best = pictures.firstOrNull { it.pictureType == FRONT_COVER } ?: pictures.firstOrNull()
+        // A tag can hold an empty picture next to a good one.
+        val full = pictures.filter { it.pictureData.isNotEmpty() }.ifEmpty { pictures }
+        val best = full.firstOrNull { it.pictureType == FRONT_COVER } ?: full.firstOrNull()
         return best?.pictureData
     }
 }

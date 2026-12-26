@@ -174,7 +174,8 @@ fun FoldersPage(
                         val folder = list[index]
                         FolderLine(
                             folder,
-                            if (strip) STRIP_PIXELS else 0f,
+                            // With the handle away, the words take its room.
+                            if (strip) STRIP_PIXELS - 44f + handleRoom(reveal) else 0f,
                             onLongClick = { held = folder },
                         ) { onOpen(folder.path) }
                     }
