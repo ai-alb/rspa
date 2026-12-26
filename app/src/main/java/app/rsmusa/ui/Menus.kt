@@ -1,5 +1,6 @@
 package app.rsmusa.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -156,8 +157,8 @@ fun MenuLayer(
     ids: LongArray,
     onPlayer: () -> Unit,
     onFolder: (String, Long) -> Unit,
-    /** What the song menu's "Play" does, when it is not to play that song alone. */
-    onPlaySong: ((Song) -> Unit)? = null,
+    /** Set on the queue page, whose song menu takes the song out of the queue and has no "Play". */
+    onRemove: ((Song) -> Unit)? = null,
 ) {
     if (menus.list) {
         val close = { menus.list = false }
@@ -190,7 +191,7 @@ fun MenuLayer(
             }
         }
     }
-    menus.row?.let { song -> SongMenu(song, menus, onPlayer, onPlaySong) }
+    menus.row?.let { song -> SongMenu(song, menus, onPlayer, onRemove) }
     menus.info?.let { song ->
         SongInfo(
             song,
@@ -204,48 +205,87 @@ fun MenuLayer(
 
 /** The menu of one song in a list. */
 @Composable
-private fun SongMenu(song: Song, menus: Menus, onPlayer: () -> Unit, onPlaySong: ((Song) -> Unit)?) {
+private fun SongMenu(song: Song, menus: Menus, onPlayer: () -> Unit, onRemove: ((Song) -> Unit)?) {
     val context = LocalContext.current
     val soon = { later(context) }
     val close = { menus.row = null }
     val one = longArrayOf(song.id)
+    val start = 77f
     Popup(close) {
+        SongHeader(song)
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = shot(24f)),
+        ) {
+            MenuItem(Icons.Info, "Song info", start) {
+                close()
+                menus.info = song
+            }
+            if (onRemove != null) {
+                MenuItem(Icons.Remove, "Remove from this queue", start) {
+                    close()
+                    onRemove(song)
+                }
+            } else {
+                MenuItem(Icons.Play, "Play", start) {
+                    close()
+                    Playback.play(one, 0)
+                    onPlayer()
+                }
+            }
+            MenuDivider(inset = 76f)
+            MenuItem(Icons.Next, "Play after current song", start) {
+                close()
+                Playback.playNext(one)
+            }
+            if (onRemove == null) {
+                MenuItem(Icons.QueuePlay, "Add to currently playing queue", start) {
+                    close()
+                    Playback.addToQueue(one)
+                }
+            }
+            MenuItem(Icons.Queue, "Add to a queue", start, soon)
+            MenuItem(Icons.PlaylistAdd, "Add to playlists", start, soon)
+            MenuDivider(inset = 76f)
+            if (onRemove != null) {
+                MenuItem(Icons.Preview, "Preview", start, soon)
+                MenuItem(Icons.StopAfter, "Stop after this song", start) {
+                    close()
+                    val set = Playback.toggleStopAfter(song.id)
+                    val said = if (set) "Will stop after this song" else "Will not stop after this song"
+                    Toast.makeText(context, said, Toast.LENGTH_SHORT).show()
+                }
+            }
+            MenuItem(Icons.Edit, "Edit tags", start, soon)
+            MenuItem(Icons.FolderMove, "Move to a folder", start, soon)
+            MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
+            MenuItem(Icons.Delete, "Delete permanently", start, soon)
+        }
+    }
+}
+
+/** A song menu's top: the song's name, a short upright line, and its favourite heart. */
+@Composable
+private fun SongHeader(song: Song) {
+    val stats by Stats.all.collectAsStateWithLifecycle()
+    val favorite = stats[song.path]?.favorite == true
+    Row(
+        Modifier.fillMaxWidth().padding(top = shot(30f), bottom = shot(6f), end = shot(10f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Label(
             song.shownTitle,
-            Modifier.padding(start = shot(63f), top = shot(70f), end = shot(40f), bottom = shot(35f)),
+            Modifier.weight(1f).padding(start = shot(27f), end = shot(20f)),
             size = shotText(52f),
             bold = true,
             lines = 2,
         )
-        MenuDivider()
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            MenuItem(Icons.Info, "Song info") {
-                close()
-                menus.info = song
-            }
-            MenuItem(Icons.Play, "Play") {
-                close()
-                if (onPlaySong != null) onPlaySong(song) else Playback.play(one, 0)
-                onPlayer()
-            }
-            MenuDivider(inset = 76f)
-            MenuItem(Icons.Next, "Play after current song") {
-                close()
-                Playback.playNext(one)
-            }
-            MenuItem(Icons.QueuePlay, "Add to currently playing queue") {
-                close()
-                Playback.addToQueue(one)
-            }
-            MenuItem(Icons.Queue, "Add to a queue", onClick = soon)
-            MenuItem(Icons.PlaylistAdd, "Add to playlists", onClick = soon)
-            MenuDivider(inset = 76f)
-            FavoriteItem(song, onDone = close)
-            MenuDivider(inset = 76f)
-            MenuItem(Icons.Edit, "Edit tags", onClick = soon)
-            MenuItem(Icons.FolderMove, "Move to a folder", onClick = soon)
-            MenuItem(Icons.FolderCopy, "Copy to a folder", onClick = soon)
-            MenuItem(Icons.Delete, "Delete permanently", onClick = soon)
+        Box(Modifier.size(shot(2f), shot(63f)).background(Edge))
+        TipBox("Favourite", { Stats.toggleFavorite(song.path) }, Modifier.size(shot(143f), shot(115f))) {
+            Image(
+                if (favorite) Icons.HeartFull else Icons.Heart,
+                "Favourite",
+                Modifier.size(shot(66f)),
+            )
         }
     }
 }

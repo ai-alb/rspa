@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -27,22 +26,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-data class PlayState(
-    val song: Song? = null,
-    val playing: Boolean = false,
-    val shuffle: Boolean = false,
-    val rules: EndRules = EndRules(),
-    val offload: Boolean = true,
-    val message: String? = null,
-    /** The songs on each side, so that their covers can be loaded ahead. */
-    val previous: Song? = null,
-    val next: Song? = null,
-    /** Counts the changes to the queue, so that its page knows when to read it again. */
-    val queueVersion: Int = 0,
-    /** The current song's place in the play order. */
-    val place: Int = 0,
-)
-
 /**
  * The one player. The player only ever holds the previous, current and next song;
  * the whole queue stays in [PlayQueue]. Use from the main thread only.
@@ -55,17 +38,7 @@ object Playback {
         private set
 
     /** The player as the notification and headset buttons see it, so they obey [next] and [previous]. */
-    val sessionPlayer: Player by lazy {
-        object : ForwardingPlayer(player) {
-            override fun seekToNext() = Playback.next()
-
-            override fun seekToNextMediaItem() = Playback.next()
-
-            override fun seekToPrevious() = Playback.previous()
-
-            override fun seekToPreviousMediaItem() = Playback.previous()
-        }
-    }
+    val sessionPlayer: Player by lazy { skipsThroughPlayback(player) }
 
     private val main = MainScope()
     private val disk = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
@@ -76,6 +49,8 @@ object Playback {
     private var message: String? = null
     private var failures = 0
     private var queueVersion = 0
+    /** The song after which playing stops, once. Not saved. */
+    private var stopAfter: Long? = null
 
     private val _state = MutableStateFlow(PlayState())
     val state: StateFlow<PlayState> = _state
@@ -224,6 +199,49 @@ object Playback {
         saveQueue()
     }
 
+    /** Takes song [id], at [place] of the play order, out of the queue. The file stays. */
+    fun remove(place: Int, id: Long) {
+        val q = queue ?: return
+        if (place !in 0 until q.size || q.id(place) != id) return
+        val current = place == q.at
+        val wasLast = place == q.size - 1
+        val playing = player.playWhenReady &&
+            player.playbackState != Player.STATE_IDLE &&
+            player.playbackState != Player.STATE_ENDED
+        if (stopAfter == id) stopAfter = null
+        val new = q.without(place)
+        queue = new
+        if (new == null) {
+            clear()
+            return
+        }
+        if (!current) {
+            rewindow()
+        } else {
+            if (!exists(new.id(new.at))) new.at = new.neighbour(1, true, ::exists) ?: new.at
+            player.pause()
+            // Removing the last song does not go round to the first by itself.
+            load(0, playing && !wasLast)
+        }
+        saveQueue()
+    }
+
+    private fun clear() {
+        player.stop()
+        player.clearMediaItems()
+        disk.launch { store.write(LongArray(0), IntArray(0)) }
+        prefs.edit().remove("at").remove("position").apply()
+        queueVersion++
+        publish()
+    }
+
+    /** Stops once song [id] has played to its end; asked again, takes that back. True if now set. */
+    fun toggleStopAfter(id: Long): Boolean {
+        stopAfter = if (stopAfter == id) null else id
+        applyRules()
+        return stopAfter != null
+    }
+
     fun toggle() {
         if (queue == null) return
         val stopped = player.playbackState == Player.STATE_IDLE ||
@@ -304,11 +322,14 @@ object Playback {
 
     /** The player has paused itself at the end of a song. */
     private fun songEnded() {
-        if (rules.songEnd == SongEnd.STOP) {
+        val marked = stopAfter != null && current()?.id == stopAfter
+        if (marked) stopAfter = null
+        if (rules.songEnd == SongEnd.STOP || rules.songEnd == SongEnd.ONE) {
             player.seekTo(0)
-        } else if (rules.songEnd == SongEnd.PAUSE_NEXT) {
+        } else if (rules.songEnd == SongEnd.PAUSE_NEXT || marked) {
             if (player.hasNextMediaItem()) player.seekToNextMediaItem() else queueEnded(false)
         }
+        applyRules()
         savePlace()
     }
 
@@ -345,7 +366,8 @@ object Playback {
 
     private fun applyRules() {
         player.pauseAtEndOfMediaItems =
-            rules.songEnd == SongEnd.STOP || rules.songEnd == SongEnd.PAUSE_NEXT
+            rules.songEnd == SongEnd.STOP || rules.songEnd == SongEnd.PAUSE_NEXT ||
+            (stopAfter != null && current()?.id == stopAfter)
     }
 
     fun setOffload(on: Boolean) {
@@ -395,6 +417,7 @@ object Playback {
         val previous = previousItem(q)
         val items = listOfNotNull(previous, current, nextItem(q))
         playerRepeat(q)
+        applyRules()
         player.setMediaItems(items, if (previous == null) 0 else 1, positionMs)
         if (start) {
             player.prepare()
@@ -412,6 +435,7 @@ object Playback {
         if (player.mediaItemCount > index + 1) player.removeMediaItems(index + 1, player.mediaItemCount)
         if (index > 0) player.removeMediaItems(0, index)
         playerRepeat(q)
+        applyRules()
         previousItem(q)?.let { player.addMediaItem(0, it) }
         nextItem(q)?.let { player.addMediaItem(it) }
     }

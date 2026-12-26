@@ -2,8 +2,10 @@
 
 package app.rsmusa.play
 
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.util.UnstableApi
 import app.rsmusa.data.Song
@@ -34,3 +36,15 @@ fun offloadPreferences(on: Boolean): AudioOffloadPreferences =
         )
         .setIsGaplessSupportRequired(true)
         .build()
+
+/** [player] with the skip commands of the notification and headset sent through [Playback]. */
+fun skipsThroughPlayback(player: Player): Player =
+    object : ForwardingPlayer(player) {
+        override fun seekToNext() = Playback.next()
+
+        override fun seekToNextMediaItem() = Playback.next()
+
+        override fun seekToPrevious() = Playback.previous()
+
+        override fun seekToPreviousMediaItem() = Playback.previous()
+    }

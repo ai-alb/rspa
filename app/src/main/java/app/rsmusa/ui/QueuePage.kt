@@ -177,7 +177,7 @@ fun QueuePage(
             LongArray(0),
             onPlayer,
             onFolder,
-            onPlaySong = { Playback.jump(menuPlace) },
+            onRemove = { Playback.remove(menuPlace, it.id) },
         )
     }
 }
