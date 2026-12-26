@@ -25,6 +25,8 @@ object Behaviour {
     private const val RANDOMIZE_BELOW = "randomize_below"
     private const val MERGE_QUEUES = "merge_queues"
     private const val SHUFFLE_SORT = "shuffle_sort_"
+    private const val PLAY_PERCENT = "play_percent"
+    private const val PLAY_ON_START = "play_on_start"
 
     private lateinit var prefs: SharedPreferences
 
@@ -77,6 +79,12 @@ object Behaviour {
     var mergeQueues by mutableStateOf(false)
         private set
 
+    /** How much of a song, in percent of its length, has to be heard for it to count as played. */
+    var playPercent by mutableStateOf(30)
+        private set
+    var playOnStart by mutableStateOf(false)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("behaviour", Context.MODE_PRIVATE)
         pauseOnDisconnect = prefs.getBoolean(PAUSE_ON_DISCONNECT, true)
@@ -95,6 +103,18 @@ object Behaviour {
         shuffleBelow = prefs.getBoolean(SHUFFLE_BELOW, false)
         randomizeBelow = prefs.getBoolean(RANDOMIZE_BELOW, false)
         mergeQueues = prefs.getBoolean(MERGE_QUEUES, false)
+        playPercent = prefs.getInt(PLAY_PERCENT, 30)
+        playOnStart = prefs.getBoolean(PLAY_ON_START, false)
+    }
+
+    fun usePlayPercent(percent: Int) {
+        playPercent = percent
+        prefs.edit().putInt(PLAY_PERCENT, percent).apply()
+    }
+
+    fun usePlayOnStart(on: Boolean) {
+        playOnStart = on
+        prefs.edit().putBoolean(PLAY_ON_START, on).apply()
     }
 
     fun useNoPlayAtZero(on: Boolean) {

@@ -58,7 +58,7 @@ enum class SettingsAt(val title: String) {
 }
 
 /** The box open over the Advanced page. */
-private enum class AdvancedBox { PREVIOUS, BACK, SHUFFLE, RANDOMIZE, SAME_NAME, NUMBERS }
+private enum class AdvancedBox { PREVIOUS, BACK, SHUFFLE, RANDOMIZE, SAME_NAME, NUMBERS, PLAY_PERCENT }
 
 private const val PREVIOUS_TITLE = "Previous-song button behaviour"
 private const val PREVIOUS_ABOUT =
@@ -73,6 +73,11 @@ private val BACK_CHOICES = listOf(
     "Remember history of tab switching and Always go to previous tabs",
     "If not in 'Now playing' tab then go there, otherwise exit the app",
 )
+
+private const val PERCENT_TITLE = "Minimum duration for considering a playback"
+private const val PERCENT_ABOUT = "Minimum duration of playback required before a song is considered as played"
+private val PERCENTS = listOf(10, 30, 50, 90)
+private val PERCENT_CHOICES = PERCENTS.map { "$it% of its duration" }
 
 private const val SHUFFLE_TITLE = "When I turn on the 'Shuffle mode'..."
 private val SHUFFLE_CHOICES = listOf("Shuffle all songs in each queue", "Only shuffle songs below the currently playing song")
@@ -266,6 +271,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 CheckRow("Instead of showing title of the songs, Show their file-names everywhere", SongNames.files) {
                     SongNames.show(context, it)
                 }
+                SettingRow(PERCENT_TITLE, PERCENT_ABOUT) { box = AdvancedBox.PLAY_PERCENT }
                 SettingRow(PREVIOUS_TITLE, PREVIOUS_ABOUT) { box = AdvancedBox.PREVIOUS }
                 SettingRow(BACK_TITLE, BACK_CHOICES[backChosen]) { box = AdvancedBox.BACK }
                 CheckRow(
@@ -276,6 +282,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 SettingRow(SHUFFLE_TITLE, SHUFFLE_CHOICES[shuffleChosen]) { box = AdvancedBox.SHUFFLE }
                 SettingRow(RANDOMIZE_TITLE, RANDOMIZE_CHOICES[randomizeChosen]) { box = AdvancedBox.RANDOMIZE }
                 SettingRow(SAME_NAME_TITLE, SAME_NAME_CHOICES[sameNameChosen]) { box = AdvancedBox.SAME_NAME }
+                OptionRow("Start playback when app is started", null, Behaviour.playOnStart, Behaviour::usePlayOnStart)
                 Divider()
                 Section("Sort")
                 SettingRow("Advanced shuffle") { at = SettingsAt.SHUFFLE }
@@ -303,6 +310,13 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 AdvancedBox.SAME_NAME -> ChoiceBox(SAME_NAME_TITLE, SAME_NAME_CHOICES, sameNameChosen, {
                     Behaviour.useMergeQueues(it == 1)
                 }, onClose = close)
+                AdvancedBox.PLAY_PERCENT -> ChoiceBox(
+                    PERCENT_TITLE,
+                    PERCENT_CHOICES,
+                    PERCENTS.indexOf(Behaviour.playPercent),
+                    { Behaviour.usePlayPercent(PERCENTS[it]) },
+                    onClose = close,
+                )
                 AdvancedBox.NUMBERS -> TagsBox(
                     "Alphanumeric sorting",
                     ALPHANUMERIC_ABOUT,

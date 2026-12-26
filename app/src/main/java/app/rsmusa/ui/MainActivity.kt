@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.rsmusa.data.Library
+import app.rsmusa.play.StartOnOpen
 
 class MainActivity : ComponentActivity() {
     private var granted by mutableStateOf(false)
@@ -44,6 +45,8 @@ class MainActivity : ComponentActivity() {
         // Not again when the screen is only rebuilt.
         if (savedInstanceState == null) ShowPlaylist.from(intent)
         welcome = Welcome.due(this)
+        // Only from the launcher: other ways in, such as opening one song, say themselves what plays.
+        if (savedInstanceState == null && !welcome && intent.action == Intent.ACTION_MAIN) StartOnOpen.run()
         // A fresh install is asked after its welcome pages.
         if (savedInstanceState == null && !welcome) askForNotifications()
         enableEdgeToEdge(SystemBarStyle.dark(TRANSPARENT), SystemBarStyle.dark(TRANSPARENT))

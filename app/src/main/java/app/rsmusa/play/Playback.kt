@@ -116,6 +116,9 @@ object Playback : QueueEdits() {
         override fun onEvents(player: Player, events: Player.Events) = publish()
     }
 
+    /** Returns when the saved queue has been loaded, or found missing. */
+    suspend fun awaitRestore() = restored.join()
+
     /** Stops once song [id] has played to its end; asked again, takes that back. True if now set. */
     fun toggleStopAfter(id: Long): Boolean {
         stopAfter = if (stopAfter == id) null else id
