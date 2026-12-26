@@ -104,9 +104,15 @@ fun AlbumSettings(onClose: () -> Unit) {
         }) { mode = false }
     }
     if (sizes) {
-        ChoiceBox("Grid size", GRID_SIZES.map { it.first }, size, {
-            TabSettings.useAlbumColumns(GRID_SIZES[it].second)
-        }) { sizes = false }
+        val medium = GRID_SIZES.indexOfFirst { it.first == "Medium" }
+        ChoiceBox(
+            "Grid size",
+            GRID_SIZES.map { it.first },
+            size,
+            { TabSettings.useAlbumColumns(GRID_SIZES[it].second) },
+            // Only when there is something to go back from.
+            onReset = if (size == medium) null else ({ TabSettings.useAlbumColumns(GRID_SIZES[medium].second) }),
+        ) { sizes = false }
     }
 }
 
@@ -208,7 +214,14 @@ private fun SwitchRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
 
 /** One choice out of a few; picking one closes the box. */
 @Composable
-private fun ChoiceBox(heading: String, choices: List<String>, chosen: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
+private fun ChoiceBox(
+    heading: String,
+    choices: List<String>,
+    chosen: Int,
+    onPick: (Int) -> Unit,
+    onReset: (() -> Unit)? = null,
+    onClose: () -> Unit,
+) {
     Popup(onClose) {
         Label(
             heading,
@@ -238,6 +251,19 @@ private fun ChoiceBox(heading: String, choices: List<String>, chosen: Int, onPic
             }
         }
         Box(Modifier.fillMaxWidth().height(shot(150f)), contentAlignment = Alignment.CenterEnd) {
+            if (onReset != null) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .clickable {
+                            onReset()
+                            onClose()
+                        }
+                        .padding(horizontal = shot(52f), vertical = shot(30f)),
+                ) {
+                    Label("RESET", color = Green, size = shotText(38f), bold = true)
+                }
+            }
             Box(Modifier.clickable(onClick = onClose).padding(horizontal = shot(52f), vertical = shot(30f))) {
                 Label("CANCEL", color = Green, size = shotText(38f), bold = true)
             }
