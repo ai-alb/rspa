@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -15,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -23,11 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import java.text.Normalizer
 
 private const val LETTERS = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-private val BigLetter = Color(0xFF1ED760)
+private val SpotifyGreen = Color(0xFF1ED760)
 
 /** How much room the strip takes, in screenshot pixels; rows move left by this. */
 const val STRIP_PIXELS = 56f
@@ -50,7 +54,8 @@ private fun initial(name: String): Char {
 
 /**
  * Letters down the right side of a list that is sorted by [name]. Pressing or sliding over them
- * jumps to the first entry of the letter, or of the next letter that has one, and shows it large.
+ * jumps to the first entry of the letter, or of the next letter that has one, and shows it large
+ * in a box beside the strip that moves with the finger.
  */
 @Composable
 fun LetterStrip(
@@ -73,8 +78,13 @@ fun LetterStrip(
         }
     }
     var held by remember { mutableStateOf<Char?>(null) }
-    val pick by rememberUpdatedState { fraction: Float ->
-        val slot = (fraction * letters.length).toInt().coerceIn(0, letters.lastIndex)
+    // Where the finger is, and how tall the strip is, both in real pixels.
+    var fingerY by remember { mutableFloatStateOf(0f) }
+    var stripHeight by remember { mutableFloatStateOf(0f) }
+    val pick by rememberUpdatedState { y: Float, height: Int ->
+        fingerY = y
+        stripHeight = height.toFloat()
+        val slot = (y / height * letters.length).toInt().coerceIn(0, letters.lastIndex)
         held = letters[slot]
         val place = (slot..letters.lastIndex).firstNotNullOfOrNull { firsts.value[letters[it]] }
         listState.requestScrollToItem(place ?: (count - 1).coerceAtLeast(0))
@@ -92,13 +102,13 @@ fun LetterStrip(
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         down.consume()
-                        pick(down.position.y / size.height)
+                        pick(down.position.y, size.height)
                         try {
                             while (true) {
                                 val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                                 change.consume()
                                 if (!change.pressed) break
-                                pick(change.position.y / size.height)
+                                pick(change.position.y, size.height)
                             }
                         } finally {
                             held = null
@@ -109,19 +119,28 @@ fun LetterStrip(
         ) {
             for (letter in letters) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Label(letter.toString(), size = shotText(28f), color = if (letter == held) BigLetter else Grey)
+                    Label(letter.toString(), size = shotText(28f), color = if (letter == held) SpotifyGreen else Grey)
                 }
             }
         }
         held?.let { letter ->
+            val box = shot(280f)
+            val boxPixels = with(LocalDensity.current) { box.toPx() }
             Box(
                 Modifier
-                    .align(Alignment.Center)
-                    .size(shot(280f))
-                    .background(Color(0xE6222222), RoundedCornerShape(shot(40f))),
+                    .align(Alignment.TopEnd)
+                    // Just left of the strip, which ends 44 in from the edge.
+                    .padding(end = shot(44f + STRIP_PIXELS + 12f))
+                    // Centred on the finger, but kept inside the list.
+                    .offset {
+                        val lowest = (stripHeight - boxPixels).coerceAtLeast(0f)
+                        IntOffset(0, (fingerY - boxPixels / 2).coerceIn(0f, lowest).toInt())
+                    }
+                    .size(box)
+                    .background(SpotifyGreen, RoundedCornerShape(shot(40f))),
                 contentAlignment = Alignment.Center,
             ) {
-                Label(letter.toString(), size = shotText(180f), color = BigLetter, bold = true)
+                Label(letter.toString(), size = shotText(180f), color = Color.Black, bold = true)
             }
         }
     }
