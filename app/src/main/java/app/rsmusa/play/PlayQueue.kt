@@ -59,9 +59,17 @@ class PlayQueue(val ids: LongArray, var order: IntArray, var at: Int) {
     fun moved(from: Int, to: Int, shuffled: Boolean): PlayQueue {
         val places = order.toMutableList()
         places.add(to, places.removeAt(from))
+        return arranged(places.toIntArray(), shuffled)
+    }
+
+    /**
+     * A copy that plays in the order of [places], which holds every value of [order] once.
+     * With shuffle on only the play order changes; otherwise the list itself does.
+     */
+    fun arranged(places: IntArray, shuffled: Boolean): PlayQueue {
         val newAt = places.indexOf(order[at])
         return if (shuffled) {
-            PlayQueue(ids, places.toIntArray(), newAt)
+            PlayQueue(ids, places, newAt)
         } else {
             PlayQueue(LongArray(size) { ids[places[it]] }, IntArray(size) { it }, newAt)
         }

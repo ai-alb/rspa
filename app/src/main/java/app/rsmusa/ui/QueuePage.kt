@@ -28,6 +28,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,9 @@ import app.rsmusa.data.Library
 import app.rsmusa.data.Song
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val CurrentEdge = Color(0xFF2F7A50)
 
@@ -82,6 +86,8 @@ fun QueuePage(
     val menus = remember { Menus() }
     var menuPlace by remember { mutableIntStateOf(0) }
     val selection = remember { Selection() }
+    var sorting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     // While a row is dragged, the place the current song would have if it were dropped now.
     var draggedPlace by remember { mutableStateOf<Int?>(null) }
 
@@ -122,7 +128,7 @@ fun QueuePage(
                     if (state.playing) "Pause" else "Play",
                     72f,
                 ) { Playback.toggle() }
-                ShotButton(Icons.Sort, "Sort", 69f, soon)
+                ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row {
                         val at = if (all.isEmpty()) 0 else (draggedPlace ?: state.place) + 1
@@ -180,6 +186,17 @@ fun QueuePage(
             onFolder,
             onRemove = { Playback.remove(menuPlace, it.id) },
         )
+        if (sorting) {
+            // Nothing is marked: each pick reorders the queue once.
+            SortBox("Sort songs in selected queue", QUEUE_SORTS, -1, { choice ->
+                val before = Playback.queued()
+                val byId = library?.byId.orEmpty()
+                scope.launch {
+                    val places = withContext(Dispatchers.Default) { queueOrder(before, byId, choice) }
+                    Playback.arrange(before, places)
+                }
+            }) { sorting = false }
+        }
     }
 }
 

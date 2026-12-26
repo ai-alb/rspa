@@ -199,6 +199,18 @@ object Playback {
         saveQueue()
     }
 
+    /**
+     * Puts the queue in a new order: [places] are the old places, each once. Does nothing if the
+     * queue is no longer [before], the one the order was made from.
+     */
+    fun arrange(before: LongArray, places: IntArray) {
+        val q = queue ?: return
+        if (places.size != q.size || !queued().contentEquals(before)) return
+        queue = q.arranged(IntArray(q.size) { q.order[places[it]] }, shuffle)
+        rewindow()
+        saveQueue()
+    }
+
     /** Takes song [id], at [place] of the play order, out of the queue. The file stays. */
     fun remove(place: Int, id: Long) {
         val q = queue ?: return

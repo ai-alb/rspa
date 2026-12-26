@@ -70,7 +70,7 @@ fun rememberSorted(page: String, songs: List<Song>?, choice: Int): Sorted {
     return sorted
 }
 
-private fun sortSongs(list: List<Song>, choice: Int): List<Song> {
+fun sortSongs(list: List<Song>, choice: Int): List<Song> {
     val field = SongSort.entries.getOrElse(choice / 2) { SongSort.TITLE }
     val up = when (field) {
         SongSort.TITLE -> list
@@ -87,7 +87,7 @@ private fun sortSongs(list: List<Song>, choice: Int): List<Song> {
 }
 
 /** Sorted by the words [text] gives, as the phone's language orders them. Equal ones stay in title order. */
-private fun byText(list: List<Song>, text: (Song) -> String): List<Song> {
+fun byText(list: List<Song>, text: (Song) -> String): List<Song> {
     val collator = nameOrder()
     return list.map { collator.getCollationKey(text(it)) to it }.sortedBy { it.first }.map { it.second }
 }
