@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +81,8 @@ private const val PRESS_SIDE = 190f / 170f
 @Composable
 fun PlayerPage(
     state: PlayState,
+    /** True while this page is the one in view. */
+    shown: Boolean,
     onFolder: (String, Long) -> Unit,
     bar: @Composable () -> Unit,
     top: @Composable () -> Unit,
@@ -133,6 +137,12 @@ fun PlayerPage(
     // The song whose words are being edited; the next song does not change it.
     var editing by remember { mutableStateOf<Song?>(null) }
     val presses = rememberCoverPresses()
+    val view = LocalView.current
+    val awake = shown && (if (lyrics) NowPlayingLook.screenLyrics else NowPlayingLook.screenTab).on
+    DisposableEffect(view, awake) {
+        view.keepScreenOn = awake
+        onDispose { view.keepScreenOn = false }
+    }
 
     Box(
         Modifier
@@ -144,7 +154,7 @@ fun PlayerPage(
             top()
             // Repeating one song restarts it, so there is no change to be gentle about.
             val repeatsOne = state.rules.songEnd == SongEnd.ONE
-            SongDrag(!lyrics, Modifier.weight(1f).fillMaxWidth(), onChange = { dragChange = !repeatsOne }) {
+            SongDrag(!lyrics && NowPlayingLook.swipe.on, Modifier.weight(1f).fillMaxWidth(), onChange = { dragChange = !repeatsOne }) {
                 if (lyrics) {
                     BackHandler { lyrics = false }
                     LyricsView(
@@ -313,7 +323,9 @@ private fun Seek(song: Song?) {
         Modifier.fillMaxWidth().height(shot(126f)).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Label(time(shown ?: position), Modifier.width(48.dp), size = 12.sp)
+        val at = shown ?: position
+        val left = if (NowPlayingLook.remaining.on) "-" + time(duration - at) else time(at)
+        Label(left, Modifier.width(48.dp), size = 12.sp)
         Bar(
             fraction = if (duration > 0) position.toFloat() / duration else 0f,
             color = Color.White,

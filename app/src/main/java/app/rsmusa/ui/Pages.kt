@@ -249,7 +249,7 @@ fun Pages() {
                             FolderPage(state, genre, tagTarget, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre), "genre:$genre", kinds = if (TabSettings.genreSplit) CardKind.entries else emptyList(), jump = genreJump)
                         }
                     }
-                    PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar, top = if (onTop) tabBar else ({}))
+                    PLAYER -> PlayerPage(state, shown, onFolder = openFolder, bar = bar, top = if (onTop) tabBar else ({}))
                     ALL_SONGS -> if (playlist.isEmpty()) {
                         PlaylistsPage(
                             state,

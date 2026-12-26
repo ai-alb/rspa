@@ -28,6 +28,14 @@ object NowPlayingLook {
     val centred = Option("centred", "Center aligned song info", true)
     val scrolling = Option("scrolling", "Scrolling text", true)
 
+    val remaining = Option("remaining", "Show remaining time instead of current time", false)
+    val swipe = Option("swipe", "Swipe up / down for next / previous song", true)
+    val screenTab = Option("screen_tab", "Keep screen on in \u2018Now playing\u2019 tab", false)
+    val screenLyrics = Option("screen_lyrics", "Keep screen on while lyrics are shown", true)
+
+    /** The first rows of the settings page: how the tab behaves. */
+    val behaviour = listOf(remaining, swipe, screenTab, screenLyrics)
+
     /** In the order of the settings page. */
     val options = listOf(artist, album, icons, centred, scrolling)
 
@@ -35,6 +43,6 @@ object NowPlayingLook {
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("now_playing", Context.MODE_PRIVATE)
-        for (option in options) option.load(prefs)
+        for (option in behaviour + options) option.load(prefs)
     }
 }
