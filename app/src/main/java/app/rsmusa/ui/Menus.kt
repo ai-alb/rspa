@@ -301,7 +301,6 @@ private fun SongMenu(
             if (onDrop != null) {
                 MenuItem(Icons.Cutter, "Audio cutter", start, soon)
                 MenuItem(Icons.Ringtone, "Set as ringtone", start, soon)
-                MenuItem(Icons.Speed, "Play speed and Pitch", start, soon)
                 MenuItem(Icons.Share, "Share", start) {
                     close()
                     share(context, listOf(song))

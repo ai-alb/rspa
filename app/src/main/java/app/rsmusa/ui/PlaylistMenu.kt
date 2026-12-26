@@ -132,7 +132,6 @@ fun PlaylistMenuLayer(
                     MenuItem(Icons.PlaylistAdd, "Add to playlists", onClick = item { ToPlaylists.ask(songs.map { it.path }) })
                     MenuDivider(inset = 63f)
                     MenuItem(Icons.Edit, "Edit tags", onClick = item { later(context) })
-                    MenuItem(Icons.Speed, "Play speed and Pitch", onClick = item { later(context) })
                     MenuItem(Icons.Share, "Share", onClick = item { share(context, songs) })
                     MenuDivider(inset = 63f)
                     MenuItem(
