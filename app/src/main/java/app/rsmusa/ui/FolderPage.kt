@@ -116,11 +116,14 @@ fun FolderPage(
     val menus = remember(folder) { Menus() }
     val found = ids.indexOf(target)
     var pointed by rememberSaveable(folder, target) { mutableStateOf(false) }
+    val head = remember(folder) { HeadScroll() }
     val blink = remember(folder, target) { Animatable(1f) }
     LaunchedEffect(folder, target, found >= 0) {
         if (pointed || found < 0) return@LaunchedEffect
         listState.scrollToItem((found - 2).coerceAtLeast(0))
         delay(BLINK_DELAY_MS)
+        // Measured by now.
+        head.fold()
         withContext(FullMotion) {
             repeat(BLINK_LEGS) { leg ->
                 blink.animateTo(if (leg % 2 == 0) BLINK_DIM else 1f, tween(BLINK_MS, easing = LinearEasing))
@@ -138,7 +141,6 @@ fun FolderPage(
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         val total = remember(own) { own?.sumOf { it.durationMs } ?: 0L }
         val name = heading ?: title(folder)
-        val head = remember(folder) { HeadScroll() }
         head.keep = with(LocalDensity.current) { shot(138f).roundToPx() }
         Box {
             Column(Modifier.scrollsAway(head)) {

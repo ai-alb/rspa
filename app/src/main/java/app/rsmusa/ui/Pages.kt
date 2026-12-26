@@ -71,6 +71,8 @@ fun Pages() {
     var album by rememberSaveable { mutableStateOf("") }
     var artist by rememberSaveable { mutableStateOf("") }
     var genre by rememberSaveable { mutableStateOf("") }
+    // The song to point out on an album, artist or genre page reached from it, or 0.
+    var tagTarget by rememberSaveable { mutableStateOf(0L) }
     // Keeps a tab's place and search while something on it is open.
     val tabs = rememberSaveableStateHolder()
     var menu by remember { mutableStateOf(false) }
@@ -89,6 +91,7 @@ fun Pages() {
 
     val openTag: (TagLink, Song) -> Unit = { tag, song ->
         fun key(name: String) = "${tag.name}\n${name.ifEmpty { "<unknown>" }}"
+        tagTarget = song.id
         when (tag) {
             TagLink.ALBUM -> {
                 album = "${song.albumId}\n${song.album}"
@@ -139,30 +142,39 @@ fun Pages() {
                 when (BUILT[index]) {
                     QUEUE -> QueuePage(state, shown, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                     ALBUMS -> if (album.isEmpty()) {
-                        tabs.SaveableStateProvider("albums") { AlbumsPage(state, onOpen = { album = it }, bar = bar) }
+                        tabs.SaveableStateProvider("albums") { AlbumsPage(state, onOpen = {
+                                album = it
+                                tagTarget = 0L
+                            }, bar = bar) }
                     } else {
                         val back = { album = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(album) {
-                            FolderPage(state, album, 0L, back, toPlayer, openFolder, bar, albumName(album), albumMember(album), "album:$album", kinds = NAME_CARDS)
+                            FolderPage(state, album, tagTarget, back, toPlayer, openFolder, bar, albumName(album), albumMember(album), "album:$album", kinds = NAME_CARDS)
                         }
                     }
                     ARTISTS -> if (artist.isEmpty()) {
-                        tabs.SaveableStateProvider("artists") { ArtistsPage(state, onOpen = { artist = it }, bar = bar) }
+                        tabs.SaveableStateProvider("artists") { ArtistsPage(state, onOpen = {
+                                artist = it
+                                tagTarget = 0L
+                            }, bar = bar) }
                     } else {
                         val back = { artist = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(artist) {
-                            FolderPage(state, artist, 0L, back, toPlayer, openFolder, bar, groupName(artist), groupMember(artist), "artist:$artist", kinds = listOf(CardKind.ALBUMS))
+                            FolderPage(state, artist, tagTarget, back, toPlayer, openFolder, bar, groupName(artist), groupMember(artist), "artist:$artist", kinds = listOf(CardKind.ALBUMS))
                         }
                     }
                     GENRES -> if (genre.isEmpty()) {
-                        tabs.SaveableStateProvider("genres") { GenresPage(state, onOpen = { genre = it }, bar = bar) }
+                        tabs.SaveableStateProvider("genres") { GenresPage(state, onOpen = {
+                                genre = it
+                                tagTarget = 0L
+                            }, bar = bar) }
                     } else {
                         val back = { genre = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(genre) {
-                            FolderPage(state, genre, 0L, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre), "genre:$genre", kinds = CardKind.entries)
+                            FolderPage(state, genre, tagTarget, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre), "genre:$genre", kinds = CardKind.entries)
                         }
                     }
                     PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)

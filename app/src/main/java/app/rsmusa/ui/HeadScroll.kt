@@ -32,6 +32,11 @@ class HeadScroll : NestedScrollConnection {
     /** All that can go has gone, so the small bar shows. */
     val small by derivedStateOf { gone > 0f && gone >= most - 1f }
 
+    /** Puts away all of the head that can go, as when the list opens further down. */
+    fun fold() {
+        gone = most.toFloat()
+    }
+
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
         if (available.y < 0f) move(available.y) else Offset.Zero
 
