@@ -1,5 +1,6 @@
 package app.rsmusa.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,10 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,6 +62,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val CurrentEdge = Color(0xFF2F7A50)
+
+private const val SCROLLED = "Scrolled to currently active song's position in this queue."
 
 /** A song of the queue and its place in the play order. */
 private class Queued(val place: Int, val song: Song)
@@ -152,7 +157,20 @@ fun QueuePage(
                     72f,
                 ) { Playback.toggle() }
                 ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                // A tap on the count brings the playing song back into view.
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = "Show current song") {
+                        val playing = all.indexOfFirst { it.place == state.place }
+                        if (playing >= 0) {
+                            // The whole queue: a search could be hiding the song.
+                            query = ""
+                            scope.launch { listState.scrollToItem(playing) }
+                            Toast.makeText(context, SCROLLED, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
                     Row {
                         val at = if (all.isEmpty()) 0 else (draggedPlace ?: state.place) + 1
                         Label("$at", size = shotText(38f), bold = true)
