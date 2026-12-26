@@ -319,6 +319,7 @@ fun Pages() {
     AddToPlaylists()
     AddToQueue()
     ConfirmBox()
+    PreviewBox()
     if (folderSettings) {
         FolderSettings {
             folderSettings = false

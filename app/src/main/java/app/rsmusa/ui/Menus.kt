@@ -222,6 +222,10 @@ private fun SongMenu(
     val close = { menus.row = null }
     val one = longArrayOf(song.id)
     val start = 77f
+    val preview = {
+        close()
+        Previewing.song = song
+    }
     Popup(close) {
         SongHeader(song)
         Column(
@@ -263,7 +267,7 @@ private fun SongMenu(
             }
             MenuDivider(inset = 76f)
             if (onRemove != null) {
-                MenuItem(Icons.Preview, "Preview", start, soon)
+                MenuItem(Icons.Preview, "Preview", start, preview)
                 MenuItem(Icons.StopAfter, "Stop after this song", start) {
                     close()
                     val set = Playback.toggleStopAfter(song.id)
@@ -272,7 +276,7 @@ private fun SongMenu(
                 }
             }
             // In a queue it came above, with "Stop after this song".
-            if (onRemove == null) MenuItem(Icons.Preview, "Preview", start, soon)
+            if (onRemove == null) MenuItem(Icons.Preview, "Preview", start, preview)
             MenuItem(Icons.Edit, "Edit tags", start, soon)
             MenuItem(Icons.FolderMove, "Move to a folder", start, soon)
             if (onDrop != null) {
