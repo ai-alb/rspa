@@ -116,8 +116,10 @@ object TagWriter {
             val path = mark.readText()
             val file = File(path)
             if (backup.isFile && file.isFile) {
-                // Changed well after the write began: another app's file may be there now.
-                if (file.lastModified() > mark.lastModified() + WRITE_MS) keepNewer(dir, file)
+                // Dated well away from the write: another app's file may be there now. An
+                // older date counts too, a copied file can keep the date it had.
+                val apart = file.lastModified() - mark.lastModified()
+                if (apart !in -WRITE_MS..WRITE_MS && !sameBytes(file, backup)) keepNewer(dir, file)
                 restore(file, backup, mark, 0L)
             } else {
                 // The file has gone from there; the copy is kept, out of the way.
@@ -128,6 +130,18 @@ object TagWriter {
         } catch (e: SecurityException) {
         }
     }
+
+    private fun sameBytes(a: File, b: File): Boolean =
+        a.length() == b.length() && a.inputStream().buffered().use { first ->
+            b.inputStream().buffered().use { second ->
+                var same = true
+                while (same) {
+                    val byte = first.read()
+                    if (byte != second.read()) same = false else if (byte < 0) break
+                }
+                same
+            }
+        }
 
     /** A copy that stays: the put-back that follows writes over [file]. Throws if it cannot. */
     private fun keepNewer(dir: File, file: File) {
