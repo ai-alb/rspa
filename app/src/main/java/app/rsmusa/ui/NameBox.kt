@@ -76,7 +76,8 @@ fun BoxButton(name: String, onClick: () -> Unit) = BoxButton(name, true, onClick
 /** As above, dim and dead while [on] is false. */
 @Composable
 fun BoxButton(name: String, on: Boolean, onClick: () -> Unit) {
-    Box(Modifier.clickable(enabled = on, onClick = onClick).padding(horizontal = shot(50f), vertical = shot(36f))) {
+    val press = Modifier.clickable(interactionSource = null, indication = GreyPress, enabled = on, onClick = onClick)
+    Box(press.padding(horizontal = shot(50f), vertical = shot(36f))) {
         val color = if (on) Green else Green.copy(alpha = 0.4f)
         Label(name, size = shotText(36f), color = color, medium = true, spacing = shotText(2f))
     }
