@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
@@ -161,6 +162,17 @@ fun FolderPage(
                         onKinds = if (kinds.size > 1) ({ choosing = true }) else null,
                     )
                 }
+                // In the hierarchical view a folder's page says where it is, as the folder pages do.
+                val inTree = member == null && paths == null && TabSettings.folderTree
+                if (inTree) {
+                    Label(
+                        shownPath(folder),
+                        Modifier.padding(horizontal = shot(39f), vertical = shot(15f)),
+                        color = Grey,
+                        size = shotText(36f),
+                        overflow = TextOverflow.MiddleEllipsis,
+                    )
+                }
                 Summary(own?.size ?: 0, total)
                 Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
                 Row(
@@ -168,7 +180,17 @@ fun FolderPage(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ShotButton(Icons.Shuffle, "Shuffle", 68f) { Playback.shuffleAll(ids) }
+                    if (inTree) {
+                        val count = own?.size ?: 0
+                        Label(
+                            if (count == 1) "1 song in this folder" else "$count songs in this folder",
+                            Modifier.weight(1f).padding(start = shot(39f)),
+                            color = Grey,
+                            size = shotText(37f),
+                        )
+                    } else {
+                        ShotButton(Icons.Shuffle, "Shuffle", 68f) { Playback.shuffleAll(ids) }
+                    }
                     ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
                     ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
                 }

@@ -29,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
@@ -152,51 +154,75 @@ fun FolderTreePage(
     val found = rememberFound(dirs, query) { dir, words -> dir.name.contains(words, ignoreCase = true) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-            Row(
-                Modifier.fillMaxWidth().height(shot(136f)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (onBack == null) {
-                    Image(Icons.FolderOutline, null, Modifier.padding(start = shot(30f), end = shot(20f)).size(shot(60f)))
-                } else {
-                    ShotButton(Icons.Back, "Back", 80f, onBack)
+            val head = remember { HeadScroll() }
+            head.keep = with(LocalDensity.current) { shot(138f).roundToPx() }
+            Box {
+                Column(Modifier.scrollsAway(head)) {
+                    Row(
+                        Modifier.fillMaxWidth().height(shot(136f)),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (onBack == null) {
+                            Image(Icons.FolderOutline, null, Modifier.padding(start = shot(30f), end = shot(20f)).size(shot(60f)))
+                        } else {
+                            ShotButton(Icons.Back, "Back", 80f, onBack)
+                        }
+                        Label(folder?.name.orEmpty(), Modifier.weight(1f), size = shotText(47f), bold = true)
+                        ShotButton(Icons.Gear, "Settings", 54f, onSettings)
+                    }
+                    if (folder != null) {
+                        if (folder.path.isNotEmpty()) {
+                            Label(
+                                shownPath(folder.path),
+                                Modifier.padding(horizontal = shot(39f), vertical = shot(15f)),
+                                color = Grey,
+                                size = shotText(36f),
+                                overflow = TextOverflow.MiddleEllipsis,
+                            )
+                        }
+                        val total = remember(folder) { folder.all.sumOf { it.durationMs } }
+                        Row(
+                            Modifier.fillMaxWidth().height(shot(93f)).padding(start = shot(39f)),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val count = if (folder.below == 1) "1 subfolder" else "${folder.below} subfolders"
+                            Label("$count, ${folder.all.size} songs", color = Grey, size = shotText(37f))
+                            Spacer(Modifier.width(shot(33f)))
+                            Image(Icons.Stopwatch, "Total time", Modifier.size(shot(37f)), alpha = 0.7f)
+                            Spacer(Modifier.width(shot(9f)))
+                            Label(time(total), color = Grey, size = shotText(37f))
+                        }
+                        Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
+                        Row(
+                            Modifier.fillMaxWidth().height(shot(141f)),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ShotButton(Icons.MoreBox, "More", 73f) { held = folder }
+                        }
+                    }
                 }
-                Label(folder?.name.orEmpty(), Modifier.weight(1f), size = shotText(47f), bold = true)
-                ShotButton(Icons.Gear, "Settings", 54f, onSettings)
-            }
-            if (folder != null) {
-                if (folder.path.isNotEmpty()) {
-                    Label(
-                        shownPath(folder.path),
-                        Modifier.padding(horizontal = shot(39f), vertical = shot(15f)),
-                        color = Grey,
-                        size = shotText(36f),
-                        overflow = TextOverflow.MiddleEllipsis,
-                    )
-                }
-                val total = remember(folder) { folder.all.sumOf { it.durationMs } }
-                Row(
-                    Modifier.fillMaxWidth().height(shot(93f)).padding(start = shot(39f)),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val count = if (folder.below == 1) "1 subfolder" else "${folder.below} subfolders"
-                    Label("$count, ${folder.all.size} songs", color = Grey, size = shotText(37f))
-                    Spacer(Modifier.width(shot(33f)))
-                    Image(Icons.Stopwatch, "Total time", Modifier.size(shot(37f)), alpha = 0.7f)
-                    Spacer(Modifier.width(shot(9f)))
-                    Label(time(total), color = Grey, size = shotText(37f))
-                }
-                Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-                Row(
-                    Modifier.fillMaxWidth().height(shot(141f)),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ShotButton(Icons.MoreBox, "More", 73f) { held = folder }
+                // Covers what is left of the head once it has scrolled away.
+                if (head.small && folder != null) {
+                    Column(Modifier.fillMaxWidth().height(shot(138f)).background(Color.Black)) {
+                        Row(
+                            Modifier.fillMaxWidth().height(shot(136f)),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (onBack == null) {
+                                Spacer(Modifier.width(shot(39f)))
+                            } else {
+                                ShotButton(Icons.Back, "Back", 80f, onBack)
+                            }
+                            Label(folder.name, Modifier.weight(1f), size = shotText(37f), bold = true)
+                            ShotButton(Icons.MoreBox, "More", 73f) { held = folder }
+                        }
+                        Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
+                    }
                 }
             }
             val reveal = rememberReveal()
-            Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal)) {
+            Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal).nestedScroll(head)) {
                 val list = found
                 if (list == null) {
                     Label("Loading\u2026", Modifier.align(Alignment.Center), color = Grey)
