@@ -153,7 +153,9 @@ object Playback : QueueEdits() {
         if (rules.songEnd == SongEnd.ONE) {
             // Repeating one song: Next starts it again instead of leaving it.
             player.seekTo(0)
-        } else if (player.hasNextMediaItem() || !rules.again) {
+        } else if (!player.hasNextMediaItem() && queueBeside(1) != null) {
+            jumpQueue(1, player.playWhenReady, ended = false)
+        } else if (player.hasNextMediaItem() || !again()) {
             player.seekToNextMediaItem()
         } else if (reshuffles()) {
             // A queue that is reshuffled at its end has no next item loaded there.
@@ -168,15 +170,19 @@ object Playback : QueueEdits() {
     fun previous() {
         if (rules.songEnd == SongEnd.ONE) {
             player.seekTo(0)
-        } else if (rules.again && !player.hasPreviousMediaItem() &&
-            player.currentPosition <= player.maxSeekToPreviousPosition
-        ) {
+        } else if (atStart() && again()) {
             // A repeated queue goes round from its first song to its last.
             wrapBack()
+        } else if (atStart() && queueBeside(-1) != null) {
+            jumpQueue(-1, player.playWhenReady, ended = false)
         } else {
             player.seekToPrevious()
         }
     }
+
+    /** At the first song, and early enough in it that "previous" means the song before. */
+    private fun atStart() =
+        !player.hasPreviousMediaItem() && player.currentPosition <= player.maxSeekToPreviousPosition
 
     /**
      * To the neighbouring song, however far this one has played. False at an end of a queue that
@@ -185,9 +191,10 @@ object Playback : QueueEdits() {
     fun step(forward: Boolean): Boolean {
         when {
             rules.songEnd == SongEnd.ONE -> player.seekTo(0)
-            forward && (player.hasNextMediaItem() || rules.again) -> next()
+            forward && (player.hasNextMediaItem() || again() || queueBeside(1) != null) -> next()
             !forward && player.hasPreviousMediaItem() -> player.seekToPreviousMediaItem()
-            !forward && rules.again -> wrapBack()
+            !forward && again() -> wrapBack()
+            !forward && queueBeside(-1) != null -> jumpQueue(-1, player.playWhenReady, ended = false)
             else -> return false
         }
         return true
@@ -255,7 +262,11 @@ object Playback : QueueEdits() {
     private fun queueEnded(start: Boolean) {
         val q = queue ?: return
         if (rules.songEnd == SongEnd.ONE) return
-        val toStart = rules.again || rules.toFirst
+        if (queueBeside(1) != null) {
+            jumpQueue(1, start, ended = true)
+            return
+        }
+        val toStart = again() || rules.toFirst
         if (shuffle && rules.reshuffle) {
             q.reshuffle(toStart)
         } else if (toStart) {
@@ -263,17 +274,85 @@ object Playback : QueueEdits() {
         }
         // Skips songs that are gone from the phone.
         if (!exists(q.id(q.at))) q.at = q.neighbour(1, false, ::exists) ?: return
-        player.playWhenReady = start && rules.again
+        player.playWhenReady = start && again()
         if (toStart || shuffle && rules.reshuffle) {
             load(0, false)
             saveQueue()
         }
     }
 
+    /**
+     * The queue that "Jump to next queue" leads to, [step] = 1 after the current one and -1
+     * before it. Null if that rule is off or there is no other queue that way.
+     */
+    private fun queueBeside(step: Int): Long? {
+        if (rules.queueEnd != QueueEnd.NEXT_QUEUE || rules.songEnd == SongEnd.ONE) return null
+        val list = Queues.all.value
+        var place = list.indexOfFirst { it.id == Queues.current } + step
+        if (place !in list.indices) {
+            if (!rules.wrapQueues) return null
+            place = (place + list.size) % list.size
+        }
+        return list[place].id.takeIf { it != Queues.current }
+    }
+
+    /**
+     * Goes over to the queue beside this one. The player is not emptied while that queue is
+     * read, so that the playback service stays in the foreground. [ended] = this queue has
+     * played to its end, so it is left ready to start over.
+     */
+    private fun jumpQueue(step: Int, start: Boolean, ended: Boolean) {
+        val to = queueBeside(step) ?: return
+        val from = Queues.current
+        val store = Queues.store(to)
+        disk.launch {
+            val saved = store.read()
+            withContext(Dispatchers.Main) {
+                // Another queue was picked, or this one emptied, while that one was read.
+                val old = queue
+                if (Queues.current != from || old == null) return@withContext
+                val (at, position) = Queues.place(to)
+                val q = saved?.let {
+                    val first = if (step > 0) 0 else it.first.size - 1
+                    val place = if (rules.resumeNext) at.coerceIn(0, it.first.size - 1) else first
+                    PlayQueue(it.first, it.second, place)
+                }
+                if (q != null && !exists(q.id(q.at))) q.at = q.neighbour(step, true, ::exists) ?: q.at
+                if (q == null || !exists(q.id(q.at))) {
+                    // Nothing there to play: stay.
+                    if (ended) player.pause()
+                    return@withContext
+                }
+                if (ended) {
+                    if (reshuffles()) {
+                        old.reshuffle(rules.toFirst)
+                        saveQueue()
+                    } else if (rules.toFirst) {
+                        old.at = 0
+                    }
+                    Queues.keepPlace(from, old.at, 0)
+                } else {
+                    Queues.keepPlace(from, old.at, player.currentPosition)
+                }
+                stopAfter = null
+                failures = 0
+                Queues.choose(to)
+                queue = q
+                if (!start) player.pause()
+                load(if (rules.resumeNext) position else 0, start)
+                saveQueue()
+            }
+        }
+    }
+
+    /** Whether this queue goes round on itself. With other queues to jump to, it does not. */
+    private fun again() =
+        rules.again && !(rules.queueEnd == QueueEnd.NEXT_QUEUE && Queues.all.value.size > 1)
+
     private fun reshuffles() = shuffle && rules.reshuffle
 
     /** Whether the song after the last one is the first one, loaded ahead so it is gapless. */
-    private fun wraps() = rules.again && !reshuffles()
+    private fun wraps() = again() && !reshuffles()
 
     internal fun applyRules() {
         player.pauseAtEndOfMediaItems =

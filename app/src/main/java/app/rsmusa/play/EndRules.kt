@@ -22,7 +22,7 @@ data class EndRules(
     val simple: Boolean
         get() = songEnd == SongEnd.ONE || (songEnd == SongEnd.NEXT && queueEnd != QueueEnd.NEXT_QUEUE)
 
-    /** Whether the queue starts over. With only one queue, the "next queue" after it is itself. */
+    /** Whether the queue starts over, if it is the only one: its "next queue" is then itself. */
     val again: Boolean
         get() = queueEnd == QueueEnd.REPEAT || (queueEnd == QueueEnd.NEXT_QUEUE && wrapQueues)
 

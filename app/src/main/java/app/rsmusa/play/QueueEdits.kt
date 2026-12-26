@@ -22,7 +22,7 @@ abstract class QueueEdits {
     lateinit var player: ExoPlayer
         protected set
 
-    private val disk = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
+    protected val disk = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
     protected var queue: PlayQueue? = null
     protected var shuffle = false
     protected var failures = 0
@@ -132,6 +132,7 @@ abstract class QueueEdits {
         val store = Queues.store(id)
         Queues.remove(id)
         disk.launch { store.delete() }
+        rewindow()
     }
 
     /** Puts [ids] at the end of the queue [id], current or not. */
@@ -155,6 +156,8 @@ abstract class QueueEdits {
     fun newQueue(name: String, ids: LongArray) {
         val store = Queues.store(Queues.add(name))
         disk.launch { store.write(ids, IntArray(ids.size) { it }) }
+        // With a second queue the song after the last one may no longer be the first.
+        rewindow()
     }
 
     /** Puts [ids] after the current song. */
