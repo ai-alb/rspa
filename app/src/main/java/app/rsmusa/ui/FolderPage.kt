@@ -124,6 +124,9 @@ fun FolderPage(
     val listState = rememberSaveable(sorted.choice, saver = LazyListState.Saver) { LazyListState() }
     val menus = remember(folder) { Menus() }
     menus.queueName = heading ?: title(folder)
+    // The reference offers no tag editing for a whole genre.
+    menus.tags = !picking.startsWith("genre:")
+    menus.files = true
     val found = ids.indexOf(target)
     // The jump already pointed out. It is compared, not reset by keys: a page that comes back
     // restores this whatever the keys are then.

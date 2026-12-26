@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.Library
 import app.rsmusa.data.Song
 import app.rsmusa.data.Stats
 import app.rsmusa.play.Playback
@@ -156,6 +157,12 @@ class Menus {
     /** The menu of the whole list. */
     var list by mutableStateOf(false)
 
+    /** Whether that menu offers to edit the tags of all its songs. */
+    var tags = true
+
+    /** Whether it offers to move, copy and delete their files: on pages of one folder or group. */
+    var files = false
+
     /** The song whose own menu is open. */
     var row by mutableStateOf<Song?>(null)
 
@@ -178,9 +185,45 @@ fun MenuLayer(
     /** Set on a playlist's page, whose song menu takes the song out of the playlist. */
     onDrop: ((Song) -> Unit)? = null,
 ) {
-    if (menus.list) {
-        val close = { menus.list = false }
-        Popup(close) {
+    if (menus.list) ListMenu(menus, selection, ids, onPlayer)
+    menus.row?.let { song -> SongMenu(song, menus, onRemove, onDrop) }
+    menus.info?.let { song ->
+        SongInfo(
+            song,
+            onFolder = {
+                menus.info = null
+                onFolder(it, song.id)
+            },
+        ) { menus.info = null }
+    }
+}
+
+/** The menu of a whole list of songs. */
+@Composable
+private fun ListMenu(menus: Menus, selection: Selection, ids: LongArray, onPlayer: () -> Unit) {
+    val context = LocalContext.current
+    val close = { menus.list = false }
+    fun songs(): List<Song> {
+        val byId = Library.songs.value?.byId ?: return emptyList()
+        return ids.toList().mapNotNull { byId[it] }
+    }
+    // Closes the menu, then acts on the songs if the list has any.
+    fun act(action: (List<Song>) -> Unit) {
+        close()
+        val all = songs()
+        if (all.isNotEmpty()) action(all)
+    }
+    Popup(close) {
+        Label(
+            menus.queueName,
+            Modifier.padding(start = shot(63f), top = shot(50f), bottom = shot(25f), end = shot(30f)),
+            size = shotText(52f),
+            bold = true,
+            lines = 2,
+        )
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = shot(24f)),
+        ) {
             MenuItem(Icons.Play, "Play") {
                 close()
                 if (ids.isNotEmpty()) {
@@ -199,6 +242,7 @@ fun MenuLayer(
                 close()
                 ToAdvancedShuffle.ask(ids, menus.queueName)
             }
+            MenuDivider(inset = 76f)
             MenuItem(Icons.Next, "Play after current song") {
                 close()
                 Playback.playNext(ids)
@@ -206,6 +250,15 @@ fun MenuLayer(
             MenuItem(Icons.QueuePlay, "Add to currently playing queue") {
                 close()
                 Playback.addToQueue(ids)
+            }
+            MenuItem(Icons.Queue, "Add to a queue") { act { all -> ToQueue.ask(all.map { it.id }) } }
+            MenuItem(Icons.PlaylistAdd, "Add to playlists") { act { all -> ToPlaylists.ask(all.map { it.path }) } }
+            MenuDivider(inset = 76f)
+            if (menus.tags) MenuItem(Icons.Edit, "Edit tags") { act { ToEdit.ask(it) } }
+            if (menus.files) {
+                MenuItem(Icons.FolderMove, "Move to a folder") { act { ToMove.ask(it) } }
+                MenuItem(Icons.FolderCopy, "Copy to a folder") { act { ToMove.ask(it, copy = true) } }
+                MenuItem(Icons.Delete, "Delete permanently") { act { askDelete(context, it) } }
             }
             MenuItem(Icons.SelectAll, "Select multiple") {
                 close()
@@ -218,16 +271,6 @@ fun MenuLayer(
                 }
             }
         }
-    }
-    menus.row?.let { song -> SongMenu(song, menus, onRemove, onDrop) }
-    menus.info?.let { song ->
-        SongInfo(
-            song,
-            onFolder = {
-                menus.info = null
-                onFolder(it, song.id)
-            },
-        ) { menus.info = null }
     }
 }
 
