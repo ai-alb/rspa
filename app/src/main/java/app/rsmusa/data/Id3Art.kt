@@ -12,6 +12,7 @@ import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.util.concurrent.Semaphore
 
 /**
  * Reads the cover, comment, date and words in the ID3v2 tag at the start of a file (mostly MP3). The
@@ -20,6 +21,10 @@ import java.io.RandomAccessFile
 object Id3Art {
     private const val MAX_TAG = 16 * 1024 * 1024
     private const val FRONT_COVER = 3
+    private const val HEAD = 64 * 1024
+
+    /** A full read holds the whole tag in memory, so only a few run at once. */
+    private val fullReads = Semaphore(4)
 
     /** The encoded picture, or null if the file has no such tag or the tag has no picture. */
     fun picture(path: String): ByteArray? = try {
@@ -56,15 +61,36 @@ object Id3Art {
         0
     } catch (_: RuntimeException) {
         null
-    } ?: yearOf(text(path).date)
+    } ?: fullYear(path)
+
+    private fun fullYear(path: String): Int {
+        fullReads.acquireUninterruptibly()
+        try {
+            return yearOf(text(path).date)
+        } finally {
+            fullReads.release()
+        }
+    }
 
     private fun yearOf(date: String?): Int = date?.take(4)?.toIntOrNull() ?: 0
 
     /** Null when only a full read can tell. */
     private fun quickYear(file: RandomAccessFile): Int? {
         val header = ByteArray(Id3Decoder.ID3_HEADER_LENGTH)
-        if (file.length() < header.size) return 0
-        file.readFully(header)
+        val length = file.length()
+        if (length < header.size) return 0
+        // The start of the file in one read; most dates are in it.
+        val head = ByteArray(minOf(length, HEAD.toLong()).toInt())
+        file.readFully(head)
+        fun take(from: Long, into: ByteArray) {
+            if (from + into.size <= head.size) {
+                head.copyInto(into, 0, from.toInt(), from.toInt() + into.size)
+            } else {
+                file.seek(from)
+                file.readFully(into)
+            }
+        }
+        take(0L, header)
         if (String(header, 0, 3, Charsets.US_ASCII) != "ID3") return 0
         val version = header[3].toInt()
         // Unsynchronised tags and extended headers are left to the decoder.
@@ -74,9 +100,8 @@ object Id3Art {
         val frame = ByteArray(if (version == 2) 6 else 10)
         var at = header.size.toLong()
         var older = 0
-        while (at + frame.size <= minOf(end.toLong(), file.length())) {
-            file.seek(at)
-            file.readFully(frame)
+        while (at + frame.size <= minOf(end.toLong(), length)) {
+            take(at, frame)
             // Padding fills the rest of the tag.
             if (frame[0] == 0.toByte()) break
             val id = String(frame, 0, idLength, Charsets.US_ASCII)
@@ -88,8 +113,7 @@ object Id3Art {
                 // Compressed or encrypted, or too long to be a date.
                 if ((version != 2 && frame[9] != 0.toByte()) || size !in 2..64) return null
                 val body = ByteArray(size)
-                file.seek(at)
-                file.readFully(body)
+                take(at, body)
                 val year = yearOf(dateText(body))
                 if (id == "TDRC") return year
                 older = year

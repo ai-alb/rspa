@@ -15,7 +15,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * long, so it is done after the library is shown, never as a part of listing it.
  */
 object YearFill {
-    private const val READERS = 4
+    /** The readers wait on the disk, so there are more of them than processor cores. */
+    private val READERS = (Runtime.getRuntime().availableProcessors() * 2).coerceIn(8, 32)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var last: Job? = null
