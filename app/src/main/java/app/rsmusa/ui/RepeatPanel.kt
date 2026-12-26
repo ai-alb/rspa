@@ -185,7 +185,7 @@ private fun Option(on: Boolean, icon: ImageVector, text: String, onClick: () -> 
 }
 
 @Composable
-internal fun Check(on: Boolean, text: String, indent: Float = 0f, onClick: () -> Unit) {
+internal fun Check(on: Boolean, text: String, indent: Float = 0f, lines: Int = 2, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = shot(126f)).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
@@ -201,7 +201,7 @@ internal fun Check(on: Boolean, text: String, indent: Float = 0f, onClick: () ->
             }
         }
         Spacer(Modifier.width(shot(40f)))
-        Label(text, Modifier.weight(1f).padding(end = shot(40f)), size = shotText(40f), color = Grey, lines = 2)
+        Label(text, Modifier.weight(1f).padding(end = shot(40f)), size = shotText(40f), color = Grey, lines = lines)
     }
 }
 

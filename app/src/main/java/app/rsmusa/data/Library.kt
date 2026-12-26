@@ -474,7 +474,7 @@ object Library {
             if (new.year == 0 && (was == null || (!yearsRead && was.year == 0))) unread += new.path
             if (new.year == 0 && was != null) new.copy(year = was.year) else new
         }.associateBy { it.id }
-        val changed = merged.values.filter { old[it.id] != it }
+        val changed = merged.values.filter { old[it.id]?.asTagged() != it }
         val removed = old.keys.filter { it !in merged }
         _scanning.value = ScanProgress(merged.size, merged.size, listed.lastOrNull()?.path.orEmpty().substringBeforeLast('/'))
         if (removed.isNotEmpty() || changed.isNotEmpty() || _songs.value == null) {
@@ -488,7 +488,7 @@ object Library {
 
     private fun sorted(songs: Collection<Song>): List<Song> {
         val order = NameOrder(SortTag.TITLE)
-        val keyed = songs.map { order.key(it.title) to it }
+        val keyed = songs.map { it.tidied(TagRules.hideAll) }.map { order.key(it.title) to it }
         return keyed.sortedBy { it.first }.map { it.second }
     }
 

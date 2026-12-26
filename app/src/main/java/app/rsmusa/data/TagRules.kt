@@ -14,6 +14,8 @@ object TagRules {
 
     private const val FOLDER_PICTURES = "folder_pictures"
     private const val ALBUM_MERGE = "album_merge"
+    private const val HIDE_NOW = "hide_extra_now"
+    private const val HIDE_ALL = "hide_extra_all"
 
     /** When a picture file in the folder stands in for a missing cover: the place of the choice in its box. */
     const val NEVER = 0
@@ -41,12 +43,32 @@ object TagRules {
     var albumMerge by mutableIntStateOf(0)
         private set
 
+    /** Hide web addresses and the like from the tags of the song playing, or of every song. */
+    var hideNow by mutableStateOf(false)
+        private set
+
+    var hideAll by mutableStateOf(false)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
         autoScan = prefs.getBoolean(AUTO_SCAN, true)
         embeddedFirst = prefs.getBoolean(EMBEDDED_FIRST, true)
         folderPictures = prefs.getInt(FOLDER_PICTURES, ALWAYS)
         albumMerge = prefs.getInt(ALBUM_MERGE, 0)
+        hideNow = prefs.getBoolean(HIDE_NOW, false)
+        hideAll = prefs.getBoolean(HIDE_ALL, false)
+    }
+
+    fun useHideNow(on: Boolean) {
+        hideNow = on
+        prefs.edit().putBoolean(HIDE_NOW, on).apply()
+    }
+
+    fun useHideAll(on: Boolean) {
+        hideAll = on
+        prefs.edit().putBoolean(HIDE_ALL, on).apply()
+        Library.resort()
     }
 
     fun useAlbumMerge(bits: Int) {

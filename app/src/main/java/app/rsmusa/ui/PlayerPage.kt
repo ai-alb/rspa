@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Brush
 import app.rsmusa.data.Art
 import app.rsmusa.data.Details
 import app.rsmusa.data.Song
+import app.rsmusa.data.asPlaying
 import app.rsmusa.data.Stats
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
@@ -218,11 +219,13 @@ private fun Titles(song: Song?, message: String?, still: Boolean) {
         if (song != null) value = Details.year(song)
     }
     val cut = still || !NowPlayingLook.scrolling.on
+    // Words only: taps below look the song up by the names the library has.
+    val named = song?.asPlaying()
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalAlignment = if (NowPlayingLook.centred.on) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        Label(song?.shownTitle ?: "Nothing playing", scrollingLine(cut), size = 18.sp, bold = true)
+        Label(named?.shownTitle ?: "Nothing playing", scrollingLine(cut), size = 18.sp, bold = true)
         @Composable
         fun line(tag: TagLink, icon: ImageVector, text: String) {
             Row(
@@ -235,8 +238,8 @@ private fun Titles(song: Song?, message: String?, still: Boolean) {
                 Label(text, scrollingLine(cut), color = Grey)
             }
         }
-        if (NowPlayingLook.artist.on) line(TagLink.ARTIST, Icons.Person, song?.artist ?: "")
-        val album = song?.album ?: ""
+        if (NowPlayingLook.artist.on) line(TagLink.ARTIST, Icons.Person, named?.artist ?: "")
+        val album = named?.album ?: ""
         val withYear = if (album.isEmpty() || year.isEmpty()) album else "$album ($year)"
         if (NowPlayingLook.album.on) line(TagLink.ALBUM, Icons.Album, withYear)
         if (message != null) Label(message, color = Color(0xFFFF8080), lines = 2)

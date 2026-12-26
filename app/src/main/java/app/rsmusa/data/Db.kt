@@ -67,7 +67,8 @@ class Db(context: Context) : SQLiteOpenHelper(context, "library.db", null, 3) {
         db.beginTransaction()
         try {
             val v = ContentValues()
-            for (s in changed) {
+            for (shown in changed) {
+                val s = shown.asTagged()
                 v.put("id", s.id)
                 v.put("path", s.path)
                 v.put("title", s.title)

@@ -45,6 +45,7 @@ enum class SettingsAt(val title: String) {
     LIBRARY("Song library and tags"),
     HEADSET("Headset, Bluetooth and speakers"),
     ADVANCED("Advanced"),
+    HIDE_EXTRA("Hide extra things from tags"),
     QUEUES_TAB("Queues"),
     NOW_PLAYING("Now playing"),
     FOLDERS_TAB("Folders"),
@@ -119,7 +120,7 @@ private fun above(at: SettingsAt): SettingsAt? = when (at) {
     SettingsAt.QUEUES_TAB, SettingsAt.NOW_PLAYING, SettingsAt.FOLDERS_TAB, SettingsAt.ALBUMS_TAB, SettingsAt.ARTISTS_TAB, SettingsAt.GENRES_TAB,
     SettingsAt.PLAYLISTS_TAB,
     -> SettingsAt.INTERFACE
-    SettingsAt.TO_SCAN, SettingsAt.EXCLUDED -> SettingsAt.LIBRARY
+    SettingsAt.TO_SCAN, SettingsAt.EXCLUDED, SettingsAt.HIDE_EXTRA -> SettingsAt.LIBRARY
     SettingsAt.SHUFFLE, SettingsAt.IGNORE_WORDS -> SettingsAt.ADVANCED
 }
 
@@ -222,6 +223,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 SettingRow(MERGE_TITLE, mergeValue()) { merge = true }
                 SettingRow(PICTURES_TITLE, PICTURES_CHOICES[TagRules.folderPictures]) { pictures = true }
                 SettingRow("Preferred source of lyrics", LYRICS_CHOICES[lyricsChosen]) { lyrics = true }
+                SettingRow(SettingsAt.HIDE_EXTRA.title) { at = SettingsAt.HIDE_EXTRA }
                 Divider()
                 Section("Information")
                 SettingRow("Supported file types") { types = true }
@@ -421,6 +423,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
         SettingsAt.TO_SCAN -> FolderPicker(onClose = back)
         SettingsAt.EXCLUDED -> FolderPicker(excluded = true, onClose = back)
         SettingsAt.SHUFFLE -> ShuffleSettings(back)
+        SettingsAt.HIDE_EXTRA -> HideExtraSettings(at.title, back)
         SettingsAt.IGNORE_WORDS -> IgnoreWordsSettings(at.title, back)
     }
 }

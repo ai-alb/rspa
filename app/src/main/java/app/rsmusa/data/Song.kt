@@ -26,6 +26,10 @@ data class Song(
     val year: Int = 0,
     /** When the phone first listed the file, in seconds. */
     val added: Long = 0,
+    /** The file's own text, kept while the three above are shown with extra things hidden. */
+    val fileTitle: String? = null,
+    val fileArtist: String? = null,
+    val fileAlbum: String? = null,
 ) {
     val uri: Uri
         get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)

@@ -11,21 +11,24 @@ import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.util.UnstableApi
 import app.rsmusa.data.Song
 import app.rsmusa.data.Stats
+import app.rsmusa.data.asPlaying
 
 /** What the player is given for [song], at [place] of the play order. */
-fun mediaItem(song: Song, place: Int): MediaItem =
-    MediaItem.Builder()
+fun mediaItem(song: Song, place: Int): MediaItem {
+    val named = song.asPlaying()
+    return MediaItem.Builder()
         .setMediaId(place.toString())
         .setUri(song.uri)
         .setMediaMetadata(
             MediaMetadata.Builder()
-                .setTitle(song.title)
-                .setArtist(song.artist)
-                .setAlbumTitle(song.album)
+                .setTitle(named.title)
+                .setArtist(named.artist)
+                .setAlbumTitle(named.album)
                 .setUserRating(HeartRating(Stats.all.value[song.path]?.favorite == true))
                 .build(),
         )
         .build()
+}
 
 /** Offload only where the phone can also do it without gaps. */
 fun offloadPreferences(on: Boolean): AudioOffloadPreferences =
