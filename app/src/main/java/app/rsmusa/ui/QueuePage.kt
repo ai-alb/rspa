@@ -255,6 +255,17 @@ fun QueuePage(
         if (sorting) {
             // Nothing is marked: each pick reorders the queue once.
             SortBox("Sort songs in selected queue", QUEUE_SORTS, -1, { choice ->
+                if (choice == QUEUE_SORTS.lastIndex) {
+                    ToAdvancedShuffle.ask { by ->
+                        val now = Playback.queued()
+                        val byId = library?.byId.orEmpty()
+                        scope.launch {
+                            val places = withContext(Dispatchers.Default) { queueShuffled(now, byId, by) }
+                            Playback.arrange(now, places)
+                        }
+                    }
+                    return@SortBox
+                }
                 val before = Playback.queued()
                 val byId = library?.byId.orEmpty()
                 scope.launch {

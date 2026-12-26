@@ -319,7 +319,6 @@ private fun Options(
         if (closeAfter) selection.clear()
         if (showPlayer) onPlayer()
     }
-    val soon = { later(context) }
 
     Box(
         Modifier
@@ -356,7 +355,13 @@ private fun Options(
                     }
                     MenuItem(Icons.Play, "Play") { act({ Playback.play(it, 0, "Selected songs") }, true) }
                     MenuItem(Icons.Shuffle, "Shuffle and play") { act({ Playback.shuffleAll(it, "Selected songs") }, true) }
-                    MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", onClick = soon)
+                    MenuItem(Icons.AdvancedShuffle, "Advanced shuffle") {
+                        // The picks stay until a kind is chosen: leaving the box loses nothing.
+                        ToAdvancedShuffle.ask(LongArray(picked.size) { picked[it].id }, "Selected songs") {
+                            if (closeAfter) selection.clear()
+                        }
+                        onClose()
+                    }
                     MenuDivider()
                     Row(
                         Modifier

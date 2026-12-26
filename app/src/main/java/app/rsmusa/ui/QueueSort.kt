@@ -2,8 +2,8 @@ package app.rsmusa.ui
 
 import app.rsmusa.data.Song
 
-/** The choices of the queue's sort box, in choice order: two of its own, then the song sorts. */
-val QUEUE_SORTS: List<String> = listOf("Randomize", "Reverse") + SONG_SORTS
+/** The queue's sort box, in choice order: two of its own, the song sorts, advanced shuffle. */
+val QUEUE_SORTS: List<String> = listOf("Randomize", "Reverse") + SONG_SORTS + "Advanced shuffle"
 
 /**
  * The places of the queue [ids] (in play order) in the order [choice] asks for. Songs that are
@@ -24,4 +24,10 @@ fun queueOrder(ids: LongArray, byId: Map<Long, Song>, choice: Int): IntArray {
         }
     }
     return (ordered + gone).toIntArray()
+}
+
+/** As [queueOrder], shuffled by groups. */
+fun queueShuffled(ids: LongArray, byId: Map<Long, Song>, by: ShuffleBy): IntArray {
+    val (found, gone) = ids.indices.partition { byId[ids[it]] != null }
+    return (groupShuffled(found, by) { byId.getValue(ids[it]) } + gone).toIntArray()
 }

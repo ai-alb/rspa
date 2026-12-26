@@ -186,6 +186,10 @@ fun MenuLayer(
                     onPlayer()
                 }
             }
+            MenuItem(Icons.AdvancedShuffle, "Advanced shuffle") {
+                close()
+                ToAdvancedShuffle.ask(ids, menus.queueName)
+            }
             MenuItem(Icons.Next, "Play after current song") {
                 close()
                 Playback.playNext(ids)

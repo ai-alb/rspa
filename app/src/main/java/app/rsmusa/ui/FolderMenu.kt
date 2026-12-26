@@ -62,7 +62,9 @@ fun FolderMenu(
             }
             MenuDivider(inset = 76f)
             MenuItem(Icons.Shuffle, "Shuffle and play", start) { act(true) { Playback.shuffleAll(it, folder.name) } }
-            MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", start, soon)
+            MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", start) {
+                act(false) { ToAdvancedShuffle.ask(it, folder.name) }
+            }
             MenuItem(Icons.Play, "Play", start) { act(true) { Playback.play(it, 0, folder.name) } }
             MenuDivider(inset = 76f)
             MenuItem(Icons.Next, "Play after current song", start) { act(false, Playback::playNext) }

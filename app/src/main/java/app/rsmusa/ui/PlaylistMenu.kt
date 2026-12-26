@@ -118,7 +118,7 @@ fun PlaylistMenuLayer(
                             }
                         })
                     }
-                    MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", onClick = item { later(context) })
+                    MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", onClick = item { ToAdvancedShuffle.ask(ids, list.name) })
                     MenuItem(Icons.Play, "Play", onClick = item {
                         if (ids.isNotEmpty()) {
                             Playback.play(ids, 0, list.name)

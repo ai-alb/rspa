@@ -53,6 +53,14 @@ abstract class QueueEdits {
         saveQueue()
     }
 
+    /** Turns shuffle off and plays [ids] from the first, in the order given. */
+    fun playInOrder(ids: LongArray, name: String) {
+        if (ids.isEmpty()) return
+        shuffle = false
+        prefs.edit().putBoolean("shuffle", false).apply()
+        play(ids, 0, name)
+    }
+
     /** Turns shuffle on and plays [ids] from a random song. */
     fun shuffleAll(ids: LongArray, name: String = "Queue") {
         if (ids.isEmpty()) return
