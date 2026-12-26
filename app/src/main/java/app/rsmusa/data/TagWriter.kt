@@ -118,6 +118,8 @@ object TagWriter {
             val path = mark.readText()
             val file = File(path)
             if (backup.isFile && file.isFile) {
+                // Changed well after the write began: another app's file may be there now.
+                if (file.lastModified() > mark.lastModified() + WRITE_MS) keepNewer(dir, file)
                 restore(file, backup, mark, 0L)
             } else {
                 // The file has gone from there; the copy is kept, out of the way.
@@ -127,6 +129,14 @@ object TagWriter {
         } catch (e: IOException) {
         } catch (e: SecurityException) {
         }
+    }
+
+    /** A copy that stays: the put-back that follows writes over [file]. Throws if it cannot. */
+    private fun keepNewer(dir: File, file: File) {
+        val part = File(dir, "newer.part")
+        copy(file, part)
+        val kept = File(dir, "kept-${System.currentTimeMillis()}-${file.name.takeLast(60)}")
+        if (!part.renameTo(kept)) throw IOException("the newer file could not be kept")
     }
 
     private fun write(file: File, changes: Map<String, String>, cover: CoverEdit?): Map<String, String>? {
@@ -215,6 +225,7 @@ object TagWriter {
 
     private const val DIR = "tagedit"
     private const val WARN_GAP_MS = 10_000L
+    private const val WRITE_MS = 60_000L
     private var warnedAt = -WARN_GAP_MS
     private var problem: String? = null
 }
