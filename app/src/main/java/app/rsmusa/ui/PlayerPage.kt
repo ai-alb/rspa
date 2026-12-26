@@ -354,7 +354,8 @@ private fun BasicDuration(duration: Long) {
 @Composable
 private fun Transport(state: PlayState, onVolume: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(shot(210f)), contentAlignment = Alignment.CenterStart) {
-        // Each button is centred where the screenshot has it. The equalizer's place stays empty.
+        // Each button is centred where the screenshot has it. The file name button takes the
+        // equalizer's place.
         @Composable
         fun at(centre: Float) = Modifier.offset(x = shot(centre - 75f)).size(shot(150f), shot(170f))
 
@@ -367,6 +368,11 @@ private fun Transport(state: PlayState, onVolume: () -> Unit) {
             shot(146f),
         ) { Playback.toggle() }
         TransportButton(Icons.Next, "Next", at(778f), shot(110f)) { Playback.next() }
+        val context = LocalContext.current
+        TipBox("File names", { SongNames.show(context, !SongNames.files) }, at(963f)) {
+            val colour = if (SongNames.files) Green else Color.White
+            Image(Icons.MusicFile, "File names", Modifier.size(shot(64f)), colorFilter = ColorFilter.tint(colour))
+        }
     }
     Spacer(Modifier.height(shot(24f)))
 }
