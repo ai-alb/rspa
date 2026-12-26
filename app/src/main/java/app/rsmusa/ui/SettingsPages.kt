@@ -44,11 +44,20 @@ private val Disabled = Color(0xFF555555)
 // Names as the reference app; the value is the number of columns.
 private val GRID_SIZES = listOf("Smaller" to 5, "Small" to 4, "Medium" to 3, "Big" to 2, "Bigger" to 1)
 
+// In the order of the reference app; [TabSettings.folderInfo] is the place in this list.
+private val FOLDER_INFO = listOf(
+    "Decide automatically as per the sorting type",
+    "None",
+    "Number of songs",
+    "Duration",
+    "Date updated",
+)
+
 /** The settings of the Folders tab. */
 @Composable
 fun FolderSettings(onClose: () -> Unit) {
-    val context = LocalContext.current
     var structure by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf(false) }
     val linear = "Linear (all folders at once)"
     val tree = "Hierarchical (folders within folders)"
     val treeOn = TabSettings.folderTree
@@ -68,7 +77,7 @@ fun FolderSettings(onClose: () -> Unit) {
                 enabled = false,
             ) {}
         } else {
-            SettingRow("Show extra info in the list of folders") { later(context) }
+            SettingRow("Show extra info in the list of folders") { info = true }
             SettingRow("Reset main music folder", "Not available for linear folder structure", enabled = false) {}
         }
     }
@@ -76,6 +85,11 @@ fun FolderSettings(onClose: () -> Unit) {
         ChoiceBox("Folder tab's structure", listOf(linear, tree), if (treeOn) 1 else 0, {
             TabSettings.useFolderTree(it == 1)
         }) { structure = false }
+    }
+    if (info) {
+        ChoiceBox("Show extra info in the list of folders", FOLDER_INFO, TabSettings.folderInfo, {
+            TabSettings.useFolderInfo(it)
+        }) { info = false }
     }
 }
 

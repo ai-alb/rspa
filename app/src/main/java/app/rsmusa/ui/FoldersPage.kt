@@ -43,6 +43,9 @@ import app.rsmusa.data.Song
 import app.rsmusa.data.Songs
 import app.rsmusa.data.nameOrder
 import app.rsmusa.play.PlayState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -68,6 +71,24 @@ private enum class FolderSort(val title: String) {
 }
 
 private val FOLDER_SORTS: List<String> = FolderSort.entries.flatMap { directions(it.title) }
+
+/** The third line of a row, or null for none. [info] is the saved choice, [sort] the sort in use. */
+private fun extraInfo(folder: MusicFolder, info: Int, sort: Int): String? {
+    val shown = when (info) {
+        0 -> FolderSort.entries.getOrNull(sort / 2)
+        2 -> FolderSort.COUNT
+        3 -> FolderSort.DURATION
+        4 -> FolderSort.MODIFIED
+        else -> null
+    }
+    return when (shown) {
+        FolderSort.COUNT -> if (folder.count == 1) "1 song" else "${folder.count} songs"
+        FolderSort.DURATION -> time(folder.durationMs)
+        FolderSort.MODIFIED -> SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(folder.modified * 1000))
+        // By name or address there is nothing to add.
+        FolderSort.NAME, FolderSort.PATH, null -> null
+    }
+}
 
 /** The last list made, so that coming back to the tab does not start from an empty page. */
 private var made: Pair<Songs, List<MusicFolder>>? = null
@@ -182,6 +203,7 @@ fun FoldersPage(
                         val folder = list[index]
                         FolderLine(
                             folder,
+                            extraInfo(folder, TabSettings.folderInfo, choice),
                             // The strip is at the edge and the handle moves over it.
                             if (strip) STRIP_PIXELS - 44f else 0f,
                             onLongClick = { held = folder },
@@ -219,7 +241,7 @@ fun FoldersPage(
 }
 
 @Composable
-private fun FolderLine(folder: MusicFolder, room: Float, onLongClick: () -> Unit, onClick: () -> Unit) {
+private fun FolderLine(folder: MusicFolder, extra: String?, room: Float, onLongClick: () -> Unit, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -238,6 +260,7 @@ private fun FolderLine(folder: MusicFolder, room: Float, onLongClick: () -> Unit
                 lineHeight = shotText(40f),
                 overflow = TextOverflow.MiddleEllipsis,
             )
+            if (extra != null) Label(extra, color = Grey, size = shotText(32f), lineHeight = shotText(40f))
         }
     }
 }

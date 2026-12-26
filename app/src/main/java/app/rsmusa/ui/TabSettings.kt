@@ -12,6 +12,7 @@ object TabSettings {
     private const val FOLDER_SEARCH = "folder_search"
     private const val FOLDER_TREE = "folder_tree"
     private const val MAIN_FOLDER = "main_folder"
+    private const val FOLDER_INFO = "folder_info"
     private const val ALBUM_SEARCH = "album_search"
     private const val ALBUM_SPLIT = "album_split"
     private const val ALBUM_COLUMNS = "album_columns"
@@ -35,6 +36,10 @@ object TabSettings {
 
     /** The folder the hierarchical view starts at, or "" for the storage itself. */
     var mainFolder by mutableStateOf("")
+        private set
+
+    /** What a row of the folder list adds under the path: the place of the choice in its box. */
+    var folderInfo by mutableIntStateOf(0)
         private set
 
     /** Saved for the page of one album, which is not built yet. */
@@ -64,6 +69,7 @@ object TabSettings {
         albumSearch = prefs.getBoolean(ALBUM_SEARCH, true)
         folderTree = prefs.getBoolean(FOLDER_TREE, false)
         mainFolder = prefs.getString(MAIN_FOLDER, "").orEmpty()
+        folderInfo = prefs.getInt(FOLDER_INFO, 0)
         albumSplit = prefs.getBoolean(ALBUM_SPLIT, true)
         albumColumns = prefs.getInt(ALBUM_COLUMNS, 3)
         artistSearch = prefs.getBoolean(ARTIST_SEARCH, true)
@@ -86,6 +92,11 @@ object TabSettings {
     fun useMainFolder(path: String) {
         mainFolder = path
         prefs.edit().putString(MAIN_FOLDER, path).apply()
+    }
+
+    fun useFolderInfo(choice: Int) {
+        folderInfo = choice
+        prefs.edit().putInt(FOLDER_INFO, choice).apply()
     }
 
     fun showAlbumSearch(on: Boolean) {
