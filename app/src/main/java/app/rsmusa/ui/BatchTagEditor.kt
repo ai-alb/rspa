@@ -201,9 +201,8 @@ private fun BatchPage(songs: List<Song>, filled: Map<String, String>) {
                     break
                 }
             }
-            val current = held ?: Playback.state.value.song?.id
             Library.retag(songs, changed, picture) { done, failed ->
-                if (current != null) Playback.reread(current, held != null)
+                Playback.rereadWritten(songs.mapTo(HashSet()) { it.id }, held)
                 val notDone = songs.size - done - failed
                 val said = buildString {
                     append(if (failed == 0 && notDone == 0) "Done" else "$done saved")

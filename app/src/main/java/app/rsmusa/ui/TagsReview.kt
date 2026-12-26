@@ -61,9 +61,8 @@ internal fun writeTicked(app: Context, rows: List<TagChange>, ticked: List<Long>
                 break
             }
         }
-        val current = held ?: Playback.state.value.song?.id
         Library.retagEach(songs, changes) { written, failed ->
-            if (current != null) Playback.reread(current, held != null)
+            Playback.rereadWritten(songs.mapTo(HashSet()) { it.id }, held)
             val notDone = songs.size - written - failed
             val said = buildString {
                 append(if (failed == 0 && notDone == 0) "Done" else "$written saved")

@@ -25,6 +25,8 @@ class Removed(
     val playing: Boolean,
     /** The song that became current in its place. */
     val next: Long?,
+    /** How many other copies of the song stayed in the queue. */
+    val left: Int,
 )
 
 /**
@@ -298,7 +300,7 @@ abstract class QueueEdits {
         queue = new
         if (new == null) {
             clear()
-            return Removed(Queues.current, id, place, index, stopped, position, playing, null)
+            return Removed(Queues.current, id, place, index, stopped, position, playing, null, 0)
         }
         if (!current) {
             rewindow()
@@ -309,7 +311,9 @@ abstract class QueueEdits {
             load(0, playing && !wasLast)
         }
         saveQueue()
-        return Removed(Queues.current, id, place, index, stopped, position, playing, new.id(new.at).takeIf { current })
+        val next = new.id(new.at).takeIf { current }
+        val left = new.ids.count { it == id }
+        return Removed(Queues.current, id, place, index, stopped, position, playing, next, left)
     }
 
     /**
@@ -319,7 +323,8 @@ abstract class QueueEdits {
     fun putBack(removed: Removed) {
         if (removed.queue != Queues.current) return
         val old = queue
-        if (old != null && removed.id in old.ids) return
+        // Back already, say added again. Other copies of the song may stay queued.
+        if (old != null && old.ids.count { it == removed.id } > removed.left) return
         val new = old?.restored(removed.id, removed.index, removed.place)
             ?: PlayQueue(longArrayOf(removed.id), intArrayOf(0), 0)
         queue = new
@@ -398,6 +403,17 @@ abstract class QueueEdits {
         } else {
             rewindow()
         }
+    }
+
+    /**
+     * Several files have been written ([written]; [held] was paused for it). Only a playing song
+     * among them is loaded again, so that any other plays on without a break.
+     */
+    fun rereadWritten(written: Set<Long>, held: Long?) {
+        val q = queue ?: return
+        if (player.mediaItemCount == 0) return
+        val now = q.id(q.at)
+        if (now in written) reread(now, held == now) else rewindow()
     }
 
     /** Takes songs whose files are gone out of every queue. */

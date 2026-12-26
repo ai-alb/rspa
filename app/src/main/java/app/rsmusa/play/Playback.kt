@@ -429,12 +429,15 @@ object Playback : QueueEdits() {
     /** Fills the player afresh around the current song. */
     override fun load(positionMs: Long, start: Boolean) {
         val q = queue ?: return
+        // A saved song that another app deleted or moved: the next one there takes its turn.
+        val gone = !exists(q.id(q.at))
+        if (gone) q.at = q.neighbour(1, true, ::exists) ?: return publish()
         val current = item(q, q.at) ?: return
         val previous = previousItem(q)
         val items = listOfNotNull(previous, current, nextItem(q))
         playerRepeat(q)
         applyRules()
-        player.setMediaItems(items, if (previous == null) 0 else 1, positionMs)
+        player.setMediaItems(items, if (previous == null) 0 else 1, if (gone) 0 else positionMs)
         if (start) {
             player.prepare()
             player.play()
