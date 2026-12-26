@@ -322,7 +322,6 @@ private fun Actions(
 @Composable
 private fun Seek(song: Song?) {
     var position by remember(song?.id) { mutableLongStateOf(0L) }
-    var shown by remember(song?.id) { mutableStateOf<Long?>(null) }
     val owner = LocalLifecycleOwner.current
     val duration = song?.durationMs ?: 0L
     LaunchedEffect(song?.id, owner) {
@@ -337,17 +336,19 @@ private fun Seek(song: Song?) {
         Modifier.fillMaxWidth().height(shot(126f)).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val at = shown ?: position
-        val left = if (NowPlayingLook.remaining.on) "-" + time(duration - at) else time(at)
+        // The playing position, also while the thumb is held elsewhere: the bubble says where that is.
+        val left = if (NowPlayingLook.remaining.on) "-" + time(duration - position) else time(position)
         Label(left, Modifier.width(48.dp), size = 12.sp)
         Bar(
             fraction = if (duration > 0) position.toFloat() / duration else 0f,
             color = Color.White,
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             thumbOnly = NowPlayingLook.thumbOnly.on,
-            onChange = { shown = (it * duration).toLong() },
+            grab = true,
+            heldRadius = shot(26f),
+            halo = shot(48f),
+            bubble = { time((it * duration).toLong()) },
         ) {
-            shown = null
             if (duration > 0) {
                 position = (it * duration).toLong()
                 Playback.seekTo(position)

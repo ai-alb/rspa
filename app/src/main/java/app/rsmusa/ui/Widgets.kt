@@ -39,6 +39,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import kotlin.math.abs
 
 val Green = Color(0xFF65FFA0)
@@ -125,6 +130,8 @@ fun IconButton(
 /** How far from the middle of the thumb a finger still counts as on it. */
 private val THUMB_REACH = 24.dp
 
+private val BubbleText = Color(0xFF212121)
+
 /** A thin bar with a round handle. [onChange] follows the finger, [onDone] gets the last value. */
 @Composable
 fun Bar(
@@ -148,6 +155,8 @@ fun Bar(
     heldRadius: Dp = radius,
     halo: Dp = 0.dp,
     onHeld: (Boolean) -> Unit = {},
+    /** Words for a bubble over the thumb while it is held, from where the thumb is. */
+    bubble: ((Float) -> String)? = null,
     onDone: (Float) -> Unit,
 ) {
     var dragged by remember { mutableStateOf(false) }
@@ -156,6 +165,13 @@ fun Bar(
     val done by rememberUpdatedState(onDone)
     val held by rememberUpdatedState(onHeld)
     val current by rememberUpdatedState(fraction)
+    val measurer = rememberTextMeasurer()
+    val words = TextStyle(color = BubbleText, fontSize = shotText(36f))
+    val side = shot(56f)
+    val above = shot(20f)
+    val pointer = shot(22f)
+    val gap = shot(45f)
+    val corner = shot(8f)
     Canvas(
         modifier
             .fillMaxWidth()
@@ -246,6 +262,24 @@ fun Bar(
         }
         if (dragged && halo > 0.dp) drawCircle(Color.White, halo.toPx(), Offset(x, y), alpha = 0.16f)
         drawCircle(color, (if (dragged) heldRadius else radius).toPx(), Offset(x, y))
+        if (dragged && bubble != null) {
+            // Drawn past the top of the bar, over what stands above it.
+            val text = measurer.measure(bubble(at), words)
+            val wide = text.size.width + side.toPx() * 2
+            val high = text.size.height + above.toPx() * 2
+            val tip = y - gap.toPx()
+            val bottom = tip - pointer.toPx()
+            val left = x - wide / 2
+            drawRoundRect(Color.White, Offset(left, bottom - high), Size(wide, high), CornerRadius(corner.toPx()))
+            val arrow = Path().apply {
+                moveTo(x - pointer.toPx(), bottom)
+                lineTo(x + pointer.toPx(), bottom)
+                lineTo(x, tip)
+                close()
+            }
+            drawPath(arrow, Color.White)
+            drawText(text, topLeft = Offset(left + side.toPx(), bottom - high + above.toPx()))
+        }
     }
 }
 
