@@ -41,6 +41,9 @@ internal class OutsideModes(private val target: Player) : ForwardingPlayer(targe
             override fun onRepeatModeChanged(repeatMode: Int) = announceLater()
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = announceLater()
+
+            // These arrive without Next added: send the full set after them.
+            override fun onAvailableCommandsChanged(availableCommands: Player.Commands) = announceLater()
         })
         MainScope().launch {
             Playback.state.map { it.shuffle to it.rules }.distinctUntilChanged().collect { announce() }
@@ -65,6 +68,18 @@ internal class OutsideModes(private val target: Player) : ForwardingPlayer(targe
         super.removeListener(listener)
         listeners.remove(listener)
     }
+
+    // The player offers Next only with a song loaded after this one. At the end of a queue Next
+    // can still reshuffle it or go to the next queue, so it is offered whenever there is a song.
+    override fun getAvailableCommands(): Player.Commands {
+        val commands = super.getAvailableCommands()
+        if (target.mediaItemCount == 0) return commands
+        return commands.buildUpon()
+            .addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+            .build()
+    }
+
+    override fun isCommandAvailable(command: Int): Boolean = getAvailableCommands().contains(command)
 
     override fun getRepeatMode(): Int {
         val rules = Playback.state.value.rules
@@ -110,7 +125,9 @@ internal class OutsideModes(private val target: Player) : ForwardingPlayer(targe
     private fun announce() {
         val repeat = getRepeatMode()
         val shuffle = getShuffleModeEnabled()
+        val commands = getAvailableCommands()
         listeners.toList().forEach {
+            it.onAvailableCommandsChanged(commands)
             it.onRepeatModeChanged(repeat)
             it.onShuffleModeEnabledChanged(shuffle)
         }
