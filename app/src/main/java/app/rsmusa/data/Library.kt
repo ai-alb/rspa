@@ -112,10 +112,12 @@ object Library {
     }
 
     /** Looks for added, changed and removed files. Call once file access is granted. */
-    fun rescan() {
+    fun rescan(onOpen: Boolean = false) {
         scans.launch {
             scanLock.lock()
             try {
+                // With automatic scans off, opening the app only scans while there is no library.
+                if (onOpen && !TagRules.autoScan && !_songs.value?.all.isNullOrEmpty()) return@launch
                 val start = SystemClock.elapsedRealtime()
                 _scanning.value = ScanProgress()
                 scan()

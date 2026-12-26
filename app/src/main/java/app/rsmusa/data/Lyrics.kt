@@ -13,7 +13,8 @@ data class SongWords(val lines: List<LyricLine>, val fromFile: Boolean)
 data class LrcFile(val name: String, val text: String)
 
 /**
- * A song's words: the `.lrc` file lying next to it under the same name, else what its own tag holds.
+ * A song's words: what its own tag holds or the `.lrc` file lying next to it under the same name,
+ * in the order the settings say.
  * Reads the disk: not for the main thread.
  */
 object Lyrics {
@@ -24,8 +25,9 @@ object Lyrics {
 
     fun load(songPath: String): SongWords {
         val file = raw(songPath)
-        val text = file?.text ?: embedded(songPath)
-        return SongWords(text?.let { parse(it) }.orEmpty(), file != null)
+        val own = if (TagRules.embeddedFirst || file == null) embedded(songPath) else null
+        val text = own ?: file?.text
+        return SongWords(text?.let { parse(it) }.orEmpty(), own == null && file != null)
     }
 
     fun embedded(path: String): String? = when (path.substringAfterLast('.').lowercase()) {

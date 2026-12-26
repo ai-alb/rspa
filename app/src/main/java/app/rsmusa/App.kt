@@ -5,6 +5,7 @@ import app.rsmusa.data.Library
 import app.rsmusa.data.Playlists
 import app.rsmusa.data.SortRules
 import app.rsmusa.data.Stats
+import app.rsmusa.data.TagRules
 import app.rsmusa.play.Behaviour
 import app.rsmusa.play.Playback
 import app.rsmusa.ui.NowPlayingLook
@@ -18,6 +19,7 @@ class App : Application() {
         SongNames.init(this)
         TabSettings.init(this)
         TabBarSettings.init(this)
+        TagRules.init(this)
         NowPlayingLook.init(this)
         Behaviour.init(this)
         SortRules.init(this)

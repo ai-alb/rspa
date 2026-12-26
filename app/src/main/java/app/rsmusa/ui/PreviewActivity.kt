@@ -61,7 +61,7 @@ class PreviewActivity : ComponentActivity() {
             return
         }
         // For a file that has only just arrived, and so that there is a library to look in at all.
-        if (Environment.isExternalStorageManager()) Library.rescan()
+        if (Environment.isExternalStorageManager()) Library.rescan(onOpen = true)
         // Whether the queue was playing, to carry on with it once the box is closed.
         val resume = Playback.state.value.playing
         setContent {

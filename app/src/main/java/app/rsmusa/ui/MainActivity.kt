@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         granted = Environment.isExternalStorageManager()
         // The first scan waits for the folders to be chosen.
-        if (granted && !welcome) Library.rescan()
+        if (granted && !welcome) Library.rescan(onOpen = true)
     }
 
     private fun welcomed() {

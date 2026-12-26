@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import app.rsmusa.data.SortRules
+import app.rsmusa.data.TagRules
 import app.rsmusa.play.Behaviour
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
@@ -76,6 +77,8 @@ private val RANDOMIZE_CHOICES = listOf("Shuffle all songs in that queue", "Only 
 private const val SAME_NAME_TITLE =
     "When a queue with the same name as the source (playlist/album/artist/folder/genre) already exists..."
 private val SAME_NAME_CHOICES = listOf("Replace existing queue with the source", "Merge existing queue with the source")
+
+private val LYRICS_CHOICES = listOf("Embedded lyrics", ".LRC file")
 
 private const val ALPHANUMERIC_ABOUT =
     "While using this feature, app may take slightly more time while opening and sorting big lists. " +
@@ -165,6 +168,10 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
             // Boxes go beside the page: inside its scrolling column they get no height.
             var short by remember { mutableStateOf(false) }
             var scan by remember { mutableStateOf(false) }
+            var lyrics by remember { mutableStateOf(false) }
+            var types by remember { mutableStateOf(false) }
+            var devices by remember { mutableStateOf(false) }
+            val lyricsChosen = if (TagRules.embeddedFirst) 0 else 1
             SettingsPage(at.title, back) {
                 Section("Song library")
                 SettingRow("Folders to scan") { at = SettingsAt.TO_SCAN }
@@ -173,7 +180,22 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 Divider()
                 Section("Scan")
                 SettingRow("Scan") { scan = true }
+                CheckRow("Scan automatically when app starts", TagRules.autoScan, TagRules::useAutoScan)
+                Divider()
+                Section("Tags, AlbumArt, Lyrics")
+                SettingRow("Preferred source of lyrics", LYRICS_CHOICES[lyricsChosen]) { lyrics = true }
+                Divider()
+                Section("Information")
+                SettingRow("Supported file types") { types = true }
+                SettingRow("Storage Devices") { devices = true }
             }
+            if (lyrics) {
+                ChoiceBox("Preferred source of lyrics", LYRICS_CHOICES, lyricsChosen, {
+                    TagRules.useEmbeddedFirst(it == 0)
+                }, onClose = { lyrics = false })
+            }
+            if (types) FileTypesBox { types = false }
+            if (devices) StoragesBox { devices = false }
             if (short) ShortSongsBox { short = false }
             if (scan) {
                 ScanBox(
