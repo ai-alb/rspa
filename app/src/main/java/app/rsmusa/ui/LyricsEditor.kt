@@ -54,7 +54,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import app.rsmusa.data.LrcDraft
 import app.rsmusa.data.LrcEdit
+import app.rsmusa.data.Library
 import app.rsmusa.data.Song
+import app.rsmusa.play.Playback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,12 +68,15 @@ var lyricsSaves by mutableIntStateOf(0)
 private val FrameLine = Color(0xFF5E5E5E)
 private val Chosen = Color(0xFF0C1710)
 
-/** The words of [song] as text, over the whole screen. Nothing is written before the check mark. */
+/**
+ * The words of [song] as text, over the whole screen: those of its `.lrc` file, or with [inTag]
+ * those inside the song file. Nothing is written before the check mark.
+ */
 @Composable
-fun LyricsEditor(song: Song, onClose: () -> Unit) {
+fun LyricsEditor(song: Song, inTag: Boolean = false, onClose: () -> Unit) {
     val context = LocalContext.current
     val draft by produceState<LrcDraft?>(null, song.id) {
-        value = withContext(Dispatchers.IO) { LrcEdit.draft(song.path) }
+        value = withContext(Dispatchers.IO) { if (inTag) LrcEdit.embedded(song.path) else LrcEdit.draft(song.path) }
     }
     Box(
         Modifier
@@ -126,6 +131,22 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
         val words = text.text.toString()
         if (saving || words.isBlank()) return
         saving = true
+        val tag = draft.tag
+        if (tag != null) {
+            val app = context.applicationContext
+            val resume = Playback.hold(song.id)
+            Library.retag(song, mapOf(tag to words), null) { done ->
+                Playback.reread(song.id, resume)
+                saving = false
+                Toast.makeText(app, if (done) "Done" else "Not saved", Toast.LENGTH_SHORT).show()
+                // Kept open when refused, so that the typed words are not lost.
+                if (done) {
+                    lyricsSaves++
+                    onClose()
+                }
+            }
+            return
+        }
         scope.launch {
             val done = withContext(Dispatchers.IO) { LrcEdit.save(song.path, words) }
             saving = false

@@ -3,12 +3,27 @@ package app.rsmusa.data
 import java.io.File
 import java.io.IOException
 
-/** What the lyrics editor starts from; [problem] says why the file must be left alone. */
-data class LrcDraft(val name: String, val text: String, val problem: String? = null)
+/**
+ * What the lyrics editor starts from; [problem] says why the file must be left alone. With a [tag]
+ * the words are that property of the song's own tags, not a `.lrc` file.
+ */
+data class LrcDraft(val name: String, val text: String, val problem: String? = null, val tag: String? = null)
 
 /** Editing the `.lrc` file next to a song. Reads and writes the disk: not for the main thread. */
 object LrcEdit {
     private const val MAX_CHARS = 100_000
+
+    /** The words kept inside the song file. */
+    fun embedded(songPath: String): LrcDraft {
+        val name = "Embedded lyrics"
+        val tags = TagWriter.read(songPath)
+            ?: return LrcDraft(name, "", "The tags of this file cannot be edited")
+        // Written back where they were found: files name this tag in more than one way.
+        val key = tags.keys.firstOrNull { it == "LYRICS" }
+            ?: tags.keys.firstOrNull { it == "UNSYNCEDLYRICS" || it.startsWith("LYRICS:") }
+            ?: "LYRICS"
+        return LrcDraft(name, tags[key].orEmpty(), tag = key)
+    }
 
     fun draft(songPath: String): LrcDraft {
         val file = target(songPath)

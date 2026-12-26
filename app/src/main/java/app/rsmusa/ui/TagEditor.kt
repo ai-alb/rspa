@@ -131,6 +131,7 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
     var newCover by remember { mutableStateOf<CoverEdit?>(null) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var changing by remember { mutableStateOf(false) }
+    var words by remember { mutableStateOf(false) }
 
     /** Only the fields typed in: the others are left exactly as the file has them. */
     fun changes(): Map<String, String> = buildMap {
@@ -200,7 +201,7 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
                 Modifier
                     .align(Alignment.CenterHorizontally)
                     .padding(vertical = shot(45f))
-                    .clickable { later(context) }
+                    .clickable { words = true }
                     .padding(horizontal = shot(30f), vertical = shot(20f)),
             ) {
                 Label(
@@ -222,6 +223,7 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
         }
         CoverChangeBox(take) { changing = false }
     }
+    if (words) LyricsEditor(song, inTag = true) { words = false }
 }
 
 @Composable
