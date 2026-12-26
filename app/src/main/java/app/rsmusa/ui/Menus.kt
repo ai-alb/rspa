@@ -105,7 +105,7 @@ fun SortBox(heading: String, choices: List<String>, chosen: Int, onPick: (Int) -
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(Icons.Sort, null, Modifier.size(shot(64f)))
-            Label(heading, Modifier.padding(start = shot(40f)), size = shotText(52f), bold = true)
+            Label(heading, Modifier.padding(start = shot(40f)), size = shotText(52f), medium = true)
         }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             choices.forEachIndexed { i, name ->
@@ -314,7 +314,7 @@ private fun SongHeader(song: Song) {
             song.shownTitle,
             Modifier.weight(1f).padding(start = shot(27f), end = shot(20f)),
             size = shotText(52f),
-            bold = true,
+            medium = true,
             lines = 2,
         )
         Box(Modifier.size(shot(2f), shot(63f)).background(Edge))
@@ -369,7 +369,7 @@ fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
                 Modifier.padding(start = shot(34f), top = shot(24f), bottom = shot(8f)),
                 size = shotText(38f),
                 color = Grey,
-                bold = true,
+                medium = true,
             )
             // No gap under this line: the next row starts at it.
             Box(Modifier.padding(horizontal = shot(13f)).fillMaxWidth().height(shot(5f)).background(ThickLine))

@@ -95,7 +95,7 @@ fun AddToPlaylists() {
             Modifier.padding(start = shot(52f), end = shot(52f), top = shot(48f), bottom = shot(44f)),
             size = shotText(34f),
             color = Color(0xFFD0D0D0),
-            bold = true,
+            medium = true,
             lines = 3,
         )
         // With no playlist yet there is nothing to take from, so no tabs.
@@ -128,7 +128,7 @@ fun AddToPlaylists() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Tick(on, minus = removing)
-                    Label(list.name, Modifier.padding(start = shot(38f)), size = shotText(38f), bold = true)
+                    Label(list.name, Modifier.padding(start = shot(38f)), size = shotText(38f), medium = true)
                 }
             }
         }
