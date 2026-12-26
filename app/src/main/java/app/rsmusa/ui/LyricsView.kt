@@ -1,10 +1,12 @@
 package app.rsmusa.ui
 
 import android.content.Context
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -19,9 +21,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,12 +46,15 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -55,10 +62,12 @@ import app.rsmusa.data.LyricLine
 import app.rsmusa.data.Lyrics
 import app.rsmusa.data.SongWords
 import app.rsmusa.data.Song
+import app.rsmusa.data.TagRules
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.window.Popup as FloatingBox
 
 private const val SCROLL_MS = 300
 private const val LOOK_MS = 200L
@@ -76,12 +85,15 @@ fun LyricsView(
     modifier: Modifier,
 ) {
     val context = LocalContext.current
-    val words by produceState<SongWords?>(null, song?.id, song?.modified, lyricsSaves) {
+    // The source picked for this song here; null follows the settings.
+    var pickedFile by remember(song?.id) { mutableStateOf<Boolean?>(null) }
+    val preferFile = pickedFile ?: !TagRules.embeddedFirst
+    val words by produceState<SongWords?>(null, song?.id, song?.modified, lyricsSaves, preferFile) {
         value = null
         value = if (song == null) {
             SongWords(emptyList(), false)
         } else {
-            withContext(Dispatchers.IO) { Lyrics.load(song.path) }
+            withContext(Dispatchers.IO) { Lyrics.load(song.path, preferFile) }
         }
     }
     // The places of the picked lines while picking them, else null. Other words drop it.
@@ -93,7 +105,7 @@ fun LyricsView(
             BackHandler { picked = null }
             PickBar(shown.lines, picks, { picked = it }) { picked = null }
         } else {
-            TopBar(context, words, { picked = emptySet() }, onStyle, onEdit, onClose)
+            TopBar(context, words, { pickedFile = it }, { picked = emptySet() }, onStyle, onEdit, onClose)
         }
         if (shown != null && shown.lines.isEmpty()) {
             val none = if (song == null || shown.fromFile) {
@@ -114,14 +126,47 @@ fun LyricsView(
 private fun TopBar(
     context: Context,
     words: SongWords?,
+    onSource: (Boolean) -> Unit,
     onPick: () -> Unit,
     onStyle: () -> Unit,
     onEdit: () -> Unit,
     onClose: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().height(shot(128f)), verticalAlignment = Alignment.CenterVertically) {
+        SourcePick(context, words, onSource)
+        Spacer(Modifier.weight(1f))
+        val button = Modifier.size(shot(127f))
+        IconButton(Icons.Edit, "Edit lyrics", button, shot(48f), onClick = onEdit)
+        // Nothing to pick lines from without words.
+        if (words?.lines?.isNotEmpty() == true) {
+            IconButton(Icons.CheckCircle, "Select lines", button, shot(52f), onClick = onPick)
+        }
+        IconButton(Icons.TextSize, "Lyrics appearance", button, shot(52f), onClick = onStyle)
+        IconButton(Icons.Close, "Close lyrics", button, shot(48f), onClick = onClose)
+    }
+}
+
+/** Where the words come from. Opens a choice when the song has both kinds. */
+@Composable
+private fun SourcePick(context: Context, words: SongWords?, onSource: (Boolean) -> Unit) {
+    var open by remember(words) { mutableStateOf(false) }
+    Box {
         Row(
-            Modifier.clickable { later(context) }.padding(horizontal = shot(44f), vertical = shot(30f)),
+            Modifier
+                .clickable {
+                    if (words == null) return@clickable
+                    if (words.both) {
+                        open = true
+                    } else {
+                        val only = when {
+                            words.lines.isEmpty() -> "No lyrics"
+                            words.fromFile -> "Only a .LRC file for this song"
+                            else -> "Only embedded lyrics for this song"
+                        }
+                        Toast.makeText(context, only, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .padding(horizontal = shot(44f), vertical = shot(30f)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val source = when {
@@ -132,15 +177,39 @@ private fun TopBar(
             Label(source, color = Grey, size = shotText(32f))
             Image(Icons.ExpandMore, null, Modifier.size(shot(34f)), colorFilter = ColorFilter.tint(Grey))
         }
-        Spacer(Modifier.weight(1f))
-        val button = Modifier.size(shot(127f))
-        IconButton(Icons.Edit, "Edit lyrics", button, shot(48f), onClick = onEdit)
-        // Nothing to pick lines from without words.
-        if (words?.lines?.isNotEmpty() == true) {
-            IconButton(Icons.CheckCircle, "Select lines", button, shot(52f), onClick = onPick)
+        if (open && words != null) {
+            val below = with(LocalDensity.current) { shot(110f).roundToPx() }
+            val left = with(LocalDensity.current) { shot(30f).roundToPx() }
+            FloatingBox(
+                offset = IntOffset(left, below),
+                onDismissRequest = { open = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                Column(
+                    Modifier
+                        .width(shot(520f))
+                        .background(Sheet, RoundedCornerShape(shot(20f)))
+                        .border(shot(3f), Edge, RoundedCornerShape(shot(20f)))
+                        .padding(vertical = shot(16f)),
+                ) {
+                    listOf("Embedded lyrics" to false, ".LRC file" to true).forEach { (name, file) ->
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(shot(127f))
+                                .clickable {
+                                    open = false
+                                    onSource(file)
+                                }
+                                .padding(horizontal = shot(44f)),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Label(name, color = if (words.fromFile == file) Green else Color.White, size = shotText(42f))
+                        }
+                    }
+                }
+            }
         }
-        IconButton(Icons.TextSize, "Lyrics appearance", button, shot(52f), onClick = onStyle)
-        IconButton(Icons.Close, "Close lyrics", button, shot(48f), onClick = onClose)
     }
 }
 

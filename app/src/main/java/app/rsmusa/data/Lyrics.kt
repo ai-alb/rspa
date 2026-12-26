@@ -6,15 +6,17 @@ import java.io.IOException
 /** One line of a song's words; [atMs] is null when the file has no times. */
 data class LyricLine(val atMs: Long?, val text: String)
 
-/** A song's words, none if it has none. [fromFile]: they are from a `.lrc` file, else from its tag. */
-data class SongWords(val lines: List<LyricLine>, val fromFile: Boolean)
+/**
+ * A song's words, none if it has none. [fromFile]: they are from a `.lrc` file, else from its tag.
+ * [both]: the song has a `.lrc` file and words in its tag, so there is a choice.
+ */
+data class SongWords(val lines: List<LyricLine>, val fromFile: Boolean, val both: Boolean = false)
 
 /** A `.lrc` file as it is written. */
 data class LrcFile(val name: String, val text: String)
 
 /**
- * A song's words: what its own tag holds or the `.lrc` file lying next to it under the same name,
- * in the order the settings say.
+ * A song's words: what its own tag holds or the `.lrc` file lying next to it under the same name.
  * Reads the disk: not for the main thread.
  */
 object Lyrics {
@@ -23,11 +25,13 @@ object Lyrics {
     private val offset = Regex("""^\[offset:\s*([+-]?\d{1,9})\s*\]""", RegexOption.IGNORE_CASE)
     private val about = Regex("""^\[[a-zA-Z#]+:.*\]$""")
 
-    fun load(songPath: String): SongWords {
+    /** [preferFile] picks the `.lrc` file when the song has that and words in its tag. */
+    fun load(songPath: String, preferFile: Boolean): SongWords {
         val file = raw(songPath)
-        val own = if (TagRules.embeddedFirst || file == null) embedded(songPath) else null
-        val text = own ?: file?.text
-        return SongWords(text?.let { parse(it) }.orEmpty(), own == null && file != null)
+        val own = embedded(songPath)
+        val fromFile = file != null && (preferFile || own == null)
+        val text = if (fromFile) file?.text else own
+        return SongWords(text?.let { parse(it) }.orEmpty(), fromFile, file != null && own != null)
     }
 
     fun embedded(path: String): String? = when (path.substringAfterLast('.').lowercase()) {
