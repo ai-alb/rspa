@@ -1,0 +1,193 @@
+package app.rsmusa.ui
+
+import android.content.Context
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import app.rsmusa.data.LyricLine
+import app.rsmusa.data.Lyrics
+import app.rsmusa.data.Song
+import app.rsmusa.play.Playback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+private const val SCROLL_MS = 300
+private const val LOOK_MS = 200L
+private val Band = Color(0x73000000)
+private val Other = Color(0xFFD0D0D0)
+
+/** Takes the cover's place: the words, the sung line kept in the middle. A tap on a timed line seeks. */
+@Composable
+fun LyricsView(song: Song?, style: LyricsStyle, onStyle: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    val lines by produceState<List<LyricLine>?>(null, song?.id, song?.modified) {
+        value = null
+        value = if (song == null) emptyList() else withContext(Dispatchers.IO) { Lyrics.load(song.path) }
+    }
+    Column(modifier) {
+        TopBar(context, onStyle, onClose)
+        val shown = lines
+        if (shown != null && shown.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Label("No lyrics", color = Grey, size = shotText(42f))
+            }
+        } else if (shown != null) {
+            Words(song, shown, style, Modifier.fillMaxWidth().weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun TopBar(context: Context, onStyle: () -> Unit, onClose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(shot(128f)), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.clickable { later(context) }.padding(horizontal = shot(44f), vertical = shot(30f)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Label(".LRC file", color = Grey, size = shotText(32f))
+            Image(Icons.ExpandMore, null, Modifier.size(shot(34f)), colorFilter = ColorFilter.tint(Grey))
+        }
+        Spacer(Modifier.weight(1f))
+        val button = Modifier.size(shot(127f))
+        IconButton(Icons.Edit, "Edit lyrics", button, shot(48f)) { later(context) }
+        IconButton(Icons.CheckCircle, "Select lines", button, shot(52f)) { later(context) }
+        IconButton(Icons.TextSize, "Lyrics appearance", button, shot(52f), onClick = onStyle)
+        IconButton(Icons.Close, "Close lyrics", button, shot(48f), onClick = onClose)
+    }
+}
+
+@Composable
+private fun Words(song: Song?, lines: List<LyricLine>, style: LyricsStyle, modifier: Modifier) {
+    val timed = lines.firstOrNull()?.atMs != null
+    val list = remember(lines) { LazyListState() }
+    val dragged by list.interactionSource.collectIsDraggedAsState()
+    var position by remember(song?.id) { mutableLongStateOf(0L) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(song?.id, owner, timed) {
+        if (timed) {
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    position = Playback.player.currentPosition
+                    delay(LOOK_MS)
+                }
+            }
+        }
+    }
+    val current = if (timed) lines.indexOfLast { (it.atMs ?: 0L) <= position } else -1
+    BoxWithConstraints(modifier) {
+        val height = maxHeight
+        // Follows on each new line. After a scroll by hand it comes back with the next one.
+        LaunchedEffect(list, current, height, style) {
+            if (!timed || dragged) return@LaunchedEffect
+            val target = current.coerceAtLeast(0)
+            withContext(FullMotion) {
+                // The bold line may be taller than it was; wait until it has been laid out.
+                withFrameNanos { }
+                if (list.layoutInfo.visibleItemsInfo.none { it.index == target }) list.scrollToItem(target)
+                val info = list.layoutInfo
+                val item = info.visibleItemsInfo.firstOrNull { it.index == target }
+                if (item != null) {
+                    val middle = (info.viewportStartOffset + info.viewportEndOffset) / 2
+                    list.animateScrollBy((item.offset + item.size / 2 - middle).toFloat(), tween(SCROLL_MS))
+                }
+            }
+        }
+        LazyColumn(
+            Modifier.fillMaxSize().fadedEnds(),
+            state = list,
+            // Room for the first and last line to reach the middle.
+            contentPadding = PaddingValues(vertical = if (timed) height / 2 else 16.dp),
+        ) {
+            itemsIndexed(lines) { index, line ->
+                Line(line, index == current, style)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Line(line: LyricLine, sung: Boolean, style: LyricsStyle) {
+    val pixels = style.pixels
+    val seek = line.atMs?.let { at -> Modifier.clickable { Playback.seekTo(at.coerceAtLeast(0)) } } ?: Modifier
+    BasicText(
+        line.text,
+        Modifier
+            .fillMaxWidth()
+            .background(if (sung) Band else Color.Transparent)
+            .then(seek)
+            .padding(horizontal = shot(30f), vertical = shot(17f)),
+        style = TextStyle(
+            color = if (sung) Color.White else Other,
+            fontSize = shotText(pixels),
+            lineHeight = shotText(pixels * 1.34f),
+            fontWeight = if (sung) FontWeight.Bold else FontWeight.Normal,
+            fontFamily = if (style.serif) FontFamily.Serif else FontFamily.SansSerif,
+            textAlign = when (style.align) {
+                0 -> TextAlign.Left
+                2 -> TextAlign.Right
+                else -> TextAlign.Center
+            },
+        ),
+    )
+}
+
+/** Text thins out at the top and bottom edges. */
+private fun Modifier.fadedEnds(): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val edge = (size.width * 0.065f / size.height).coerceIn(0f, 0.5f)
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color.Transparent,
+                edge to Color.Black,
+                1f - edge to Color.Black,
+                1f to Color.Transparent,
+            ),
+            blendMode = BlendMode.DstIn,
+        )
+    }

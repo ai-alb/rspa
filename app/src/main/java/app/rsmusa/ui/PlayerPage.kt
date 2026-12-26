@@ -3,6 +3,7 @@ package app.rsmusa.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.AudioManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -36,6 +37,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -146,6 +148,9 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
     var infoFor by remember { mutableStateOf<Song?>(null) }
 
     var moreOpen by remember { mutableStateOf(false) }
+    var lyrics by rememberSaveable { mutableStateOf(false) }
+    val (lyricsStyle, setLyricsStyle) = rememberLyricsStyle()
+    var styleOpen by remember { mutableStateOf(false) }
 
     Box(
         Modifier
@@ -158,9 +163,14 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
             .drawBehind { drawRect(Color.Black, alpha = black.value) },
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.weight(1f))
-            Cover(cover, missing, state.playing, shownId == song?.id)
-            Spacer(Modifier.weight(1f))
+            if (lyrics) {
+                BackHandler { lyrics = false }
+                LyricsView(song, lyricsStyle, { styleOpen = true }, { lyrics = false }, Modifier.weight(1f).fillMaxWidth())
+            } else {
+                Spacer(Modifier.weight(1f))
+                Cover(cover, missing, state.playing, shownId == song?.id) { lyrics = true }
+                Spacer(Modifier.weight(1f))
+            }
             Titles(song, state.message)
             Actions(state, onInfo = { infoFor = song }, onMore = { moreOpen = true }) { repeatOpen = true }
             Seek(song)
@@ -176,6 +186,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
                     .offset(x = shot(63f), y = -shot(341f)),
             ) { volumeOpen = false }
         }
+        if (styleOpen) LyricsStyleBox(lyricsStyle, setLyricsStyle) { styleOpen = false }
         if (repeatOpen) RepeatPanel(state.rules, Playback::setRules) { repeatOpen = false }
         if (moreOpen) PlayerMenu(song, onInfo = { infoFor = song }) { moreOpen = false }
         infoFor?.let { shown ->
@@ -185,8 +196,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
 }
 
 @Composable
-private fun Cover(cover: Bitmap?, missing: Boolean, playing: Boolean, visible: Boolean) {
-    val context = LocalContext.current
+private fun Cover(cover: Bitmap?, missing: Boolean, playing: Boolean, visible: Boolean, onClick: () -> Unit) {
     // A playing song's cover is a little larger than a paused one's.
     val grow by animateFloatAsState(if (playing) 1f else PAUSED_SCALE, tween(GROW_MS), label = "cover")
     Box(
@@ -200,7 +210,7 @@ private fun Cover(cover: Bitmap?, missing: Boolean, playing: Boolean, visible: B
                 alpha = if (visible) 1f else 0f
             }
             .background(Panel)
-            .clickable { later(context) },
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (cover != null) {

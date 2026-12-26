@@ -77,6 +77,11 @@ object Icons {
     /** The note of [Playlists], shown where a song has no cover. */
     val Note = icon("M16,9h-3v5.5c0,1.38 -1.12,2.5 -2.5,2.5S8,15.88 8,14.5s1.12,-2.5 2.5,-2.5c0.57,0 1.08,0.19 1.5,0.51V7h4z")
     val MoreVert = icon("M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2s-2,0.9 -2,2s0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2s2,-0.9 2,-2s-0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2s2,-0.9 2,-2s-0.9,-2 -2,-2z")
+    val CheckCircle = icon("M12,2a10,10 0,1 0,0 20a10,10 0,0 0,0 -20zM12,4a8,8 0,1 1,0 16a8,8 0,0 1,0 -16zM10.6,13.6L8,11l-1.4,1.4l4,4l7,-7L16.2,8z")
+    val TextSize = icon("M9,4v3h5v12h3V7h5V4zM2,12h3v7h3v-7h3V9H2z")
+    val AlignLeft = icon("M15,15H3v2h12zM15,7H3v2h12zM3,13h18v-2H3zM3,21h18v-2H3zM3,3v2h18V3z")
+    val AlignCenter = icon("M7,15v2h10v-2zM3,21h18v-2H3zM3,13h18v-2H3zM7,7v2h10V7zM3,3v2h18V3z")
+    val AlignRight = icon("M3,21h18v-2H3zM9,17h12v-2H9zM3,13h18v-2H3zM9,9h12V7H9zM3,3v2h18V3z")
     val Check = icon("M9,16.17L4.83,12l-1.42,1.41L9,19L21,7l-1.41,-1.41z")
     val Cancel = icon("M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10s10,-4.47 10,-10S17.53,2 12,2zM17,15.59L15.59,17L12,13.41L8.41,17L7,15.59L10.59,12L7,8.41L8.41,7L12,10.59L15.59,7L17,8.41L13.41,12z")
     val ExpandLess = icon("M12,8l-6,6l1.41,1.41L12,10.83l4.59,4.58L18,14z")
