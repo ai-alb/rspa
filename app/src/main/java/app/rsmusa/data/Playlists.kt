@@ -58,6 +58,12 @@ object Playlists {
         db.take(id, paths)
     }
 
+    /** Points every playlist at the new paths of moved files ([paths]: old to new). */
+    fun moved(paths: Map<String, String>) {
+        val kept = HashMap(paths)
+        change("playlists not moved") { db.moved(kept) }
+    }
+
     /**
      * Gives the playlist the order [paths]. [seen] are the songs that were on screen: one of them
      * missing from [paths] was taken out. The others, such as files not on the phone now, stay, at the end.
@@ -155,6 +161,16 @@ private class PlaylistDb(context: Context) : SQLiteOpenHelper(context, "playlist
         }
         db.delete("entries", "list = ?", arrayOf(id.toString()))
         insert(db, id, paths + kept)
+    }
+
+    fun moved(paths: Map<String, String>) = inOneGo { db ->
+        val v = ContentValues()
+        for ((old, new) in paths) {
+            v.put("path", new)
+            db.updateWithOnConflict("entries", v, "path = ?", arrayOf(old), SQLiteDatabase.CONFLICT_IGNORE)
+            // Left over only where the list already had the new path.
+            db.delete("entries", "path = ?", arrayOf(old))
+        }
     }
 
     fun add(ids: Set<Long>, paths: List<String>) = inOneGo { db ->

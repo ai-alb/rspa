@@ -1,5 +1,6 @@
 package app.rsmusa.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -66,7 +67,16 @@ fun FolderMenu(
             }
             MenuDivider(inset = 76f)
             MenuItem(Icons.Edit, "Edit tags", start, soon)
-            MenuItem(Icons.FolderMove, "Move to a folder", start, soon)
+            MenuItem(Icons.FolderMove, "Move to a folder", start) {
+                onClose()
+                // Only the folder's own files: moving those of subfolders would mix them all together.
+                val own = folder.songs.filter { it.path.substringBeforeLast('/') == folder.path }
+                if (own.isEmpty()) {
+                    Toast.makeText(context, "No songs directly in this folder", Toast.LENGTH_SHORT).show()
+                } else {
+                    ToMove.ask(own)
+                }
+            }
             MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
             MenuItem(Icons.Delete, "Delete permanently", start) {
                 onClose()

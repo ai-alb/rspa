@@ -390,7 +390,11 @@ private fun Options(
                     }
                     MenuDivider(inset = 63f)
                     MenuItem(Icons.Edit, "Edit tags", onClick = soon)
-                    MenuItem(Icons.FolderMove, "Move to a folder", onClick = soon)
+                    MenuItem(Icons.FolderMove, "Move to a folder") {
+                        // The picks stay until a folder is chosen: leaving the box loses nothing.
+                        ToMove.ask(picked) { selection.clear() }
+                        onClose()
+                    }
                     MenuItem(Icons.FolderCopy, "Copy to a folder", onClick = soon)
                     MenuItem(Icons.History, "Clear playback history") {
                         val paths = picked.map { it.path }

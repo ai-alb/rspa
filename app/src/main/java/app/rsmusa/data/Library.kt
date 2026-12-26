@@ -2,6 +2,7 @@ package app.rsmusa.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.media.MediaScannerConnection
 import android.os.SystemClock
 import android.provider.MediaStore
 import kotlinx.coroutines.CoroutineScope
@@ -14,10 +15,14 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.coroutines.resume
 
 /**
  * The library, sorted by title. [list] is what is shown: the songs in [folders] and below, or all of
@@ -52,6 +57,12 @@ data class Timings(
  */
 data class ScanProgress(val found: Int = 0, val total: Int = 0, val path: String = "")
 
+/**
+ * What a move did: [ids] maps the old id of a moved song to its new one where Android gave it
+ * another, [gone] are the ids of moved songs Android no longer lists, [failed] stayed put.
+ */
+class Moved(val ids: Map<Long, Long>, val gone: Set<Long>, val failed: Int)
+
 object Library {
     private lateinit var context: Context
     private lateinit var db: Db
@@ -70,6 +81,10 @@ object Library {
     private val _scanning = MutableStateFlow<ScanProgress?>(null)
     /** Null while no scan runs. */
     val scanning: StateFlow<ScanProgress?> = _scanning
+
+    private val _moving = MutableStateFlow<String?>(null)
+    /** How far a move of files is, in words; null while none runs. */
+    val moving: StateFlow<String?> = _moving
 
     private lateinit var prefs: SharedPreferences
     /** The chosen folders, or null for all. Guarded by this object's lock. */
@@ -170,6 +185,66 @@ object Library {
         false
     }
 
+    /**
+     * Moves the files of [songs] into [dir]. Play counts, hearts and playlists follow by path.
+     * [onDone] runs on the main thread.
+     */
+    fun move(songs: List<Song>, dir: File, onDone: (Moved) -> Unit) {
+        val wanted = songs.distinctBy { it.id }
+        _moving.value = "Moving…"
+        scope.launch {
+            val paths = LinkedHashMap<String, String>()
+            val ids = HashMap<Long, Long>()
+            val gone = HashSet<Long>()
+            scanLock.lock()
+            try {
+                // Songs of one folder and one name share one `.lrc` file.
+                val users = _songs.value?.all.orEmpty().groupingBy { it.path.substringBeforeLast('.') }.eachCount()
+                wanted.forEachIndexed { i, song ->
+                    _moving.value = "Moving ${i + 1} / ${wanted.size}"
+                    val shared = (users[song.path.substringBeforeLast('.')] ?: 0) > 1
+                    Mover.move(song, dir, shared)?.let { paths[song.path] = it }
+                }
+                if (paths.isNotEmpty()) {
+                    Stats.moved(paths)
+                    Playlists.moved(paths)
+                    val indexed = index(paths.keys + paths.values)
+                    scan()
+                    val now = _songs.value?.all.orEmpty().associateBy { it.path }
+                    for (song in wanted) {
+                        val new = paths[song.path] ?: continue
+                        val found = now[new]
+                        if (found == null) {
+                            // Not listed yet is not the same as not listed: only after a full answer.
+                            if (indexed) gone.add(song.id)
+                        } else if (found.id != song.id) {
+                            ids[song.id] = found.id
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                ErrorLog.add("move not finished", e)
+            } finally {
+                _scanning.value = null
+                scanLock.unlock()
+                _moving.value = null
+            }
+            val result = Moved(ids, gone, wanted.size - paths.size)
+            withContext(Dispatchers.Main) { onDone(result) }
+        }
+    }
+
+    /** Has Android list [paths] afresh, and waits for it. False if it did not answer in time. */
+    private suspend fun index(paths: Collection<String>): Boolean =
+        withTimeoutOrNull(INDEX_WAIT_MS + paths.size * INDEX_EACH_MS) {
+            suspendCancellableCoroutine { waiting ->
+                val left = AtomicInteger(paths.size)
+                MediaScannerConnection.scanFile(context, paths.toTypedArray(), null) { _, _ ->
+                    if (left.decrementAndGet() == 0) waiting.resume(Unit)
+                }
+            }
+        } != null
+
     /** Shows only the chosen folders ([only]) or all of them. No file is touched. */
     @Synchronized
     fun chooseFolders(only: Boolean, chosen: Set<String>) {
@@ -219,4 +294,6 @@ object Library {
     }
 
     private const val MIN_SCAN_MS = 1000L
+    private const val INDEX_WAIT_MS = 30_000L
+    private const val INDEX_EACH_MS = 100L
 }

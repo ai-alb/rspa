@@ -30,6 +30,7 @@ fun NameBox(
     title: String = "New Playlist",
     start: String = "",
     ok: String = "OK",
+    hint: String = "Name of playlist",
     onClose: () -> Unit,
 ) {
     val text = rememberTextFieldState(start)
@@ -50,7 +51,7 @@ fun NameBox(
             state = text,
             decorator = { field ->
                 Box {
-                    if (text.text.isEmpty()) Label("Name of playlist", color = Grey, size = shotText(44f))
+                    if (text.text.isEmpty()) Label(hint, color = Grey, size = shotText(44f))
                     field()
                 }
             },

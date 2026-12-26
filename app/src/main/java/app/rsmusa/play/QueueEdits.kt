@@ -271,6 +271,27 @@ abstract class QueueEdits {
         saveQueue()
     }
 
+    /** Gives moved songs their new ids ([changed]: old to new) in every queue. */
+    fun renumber(changed: Map<Long, Long>) {
+        fun renumbered(ids: LongArray) = LongArray(ids.size) { changed[ids[it]] ?: ids[it] }
+        stopAfter = stopAfter?.let { changed[it] ?: it }
+        queue?.let { q ->
+            queue = PlayQueue(renumbered(q.ids), q.order, q.at)
+            // Also shows the moved songs' new paths.
+            saveQueue()
+            rewindow()
+        }
+        if (changed.isEmpty()) return
+        for (other in Queues.all.value) {
+            if (other.id == Queues.current) continue
+            val store = Queues.store(other.id)
+            disk.launch {
+                val saved = store.read() ?: return@launch
+                if (saved.first.any { it in changed }) store.write(renumbered(saved.first), saved.second)
+            }
+        }
+    }
+
     /** Takes songs whose files are gone out of every queue. */
     fun forget(gone: Set<Long>) {
         if (gone.isEmpty()) return

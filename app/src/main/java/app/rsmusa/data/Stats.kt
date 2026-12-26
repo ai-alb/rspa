@@ -64,6 +64,19 @@ object Stats {
         }
     }
 
+    /** Carries hearts and plays over to the new paths of moved files ([paths]: old to new). */
+    fun moved(paths: Map<String, String>) {
+        val kept = HashMap(paths)
+        scope.launch {
+            try {
+                db.moved(kept)
+                _all.value = db.all()
+            } catch (e: Exception) {
+                ErrorLog.add("stats not moved", e)
+            }
+        }
+    }
+
     fun started(path: String) = change(path) { it.copy(lastPlayed = System.currentTimeMillis()) }
 
     fun finished(path: String) {
@@ -166,6 +179,22 @@ private class StatsDb(context: Context) : SQLiteOpenHelper(context, "stats.db", 
                 db.delete("plays", "path IN ($marks)", batch.toTypedArray())
             }
             for ((path, stat) in changed) put(path, stat)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun moved(paths: Map<String, String>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val v = ContentValues()
+            for ((old, new) in paths) {
+                v.put("path", new)
+                db.updateWithOnConflict("stats", v, "path = ?", arrayOf(old), SQLiteDatabase.CONFLICT_REPLACE)
+                db.update("plays", v, "path = ?", arrayOf(old))
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
