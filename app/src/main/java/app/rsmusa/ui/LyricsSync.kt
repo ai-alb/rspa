@@ -21,12 +21,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -184,6 +187,12 @@ fun LyricsSync(song: Song, text: TextFieldState, modifier: Modifier) {
 
 @Composable
 private fun SyncLine(row: SyncRow, onWords: (String) -> Unit, onTime: () -> Unit, onPlay: () -> Unit) {
+    val field = remember { TextFieldState(row.words) }
+    val changed by rememberUpdatedState(onWords)
+    // The words can also change under the row, from another tab or a paste.
+    LaunchedEffect(row.words) {
+        if (field.text.toString() != row.words) field.setTextAndPlaceCursorAtEnd(row.words)
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -200,9 +209,12 @@ private fun SyncLine(row: SyncRow, onWords: (String) -> Unit, onTime: () -> Unit
         }
         Box(Modifier.width(shot(3f)).height(shot(106f)).background(Frame))
         BasicTextField(
-            value = row.words,
+            state = field,
             // One row is one line of the file.
-            onValueChange = { onWords(it.replace('\n', ' ')) },
+            inputTransformation = InputTransformation {
+                for (i in 0 until length) if (asCharSequence()[i] == '\n') replace(i, i + 1, " ")
+                changed(asCharSequence().toString())
+            },
             modifier = Modifier.weight(1f).padding(horizontal = shot(22f), vertical = shot(20f)),
             textStyle = TextStyle(color = Color.White, fontSize = shotText(42f), lineHeight = shotText(49f)),
             cursorBrush = SolidColor(Green),
