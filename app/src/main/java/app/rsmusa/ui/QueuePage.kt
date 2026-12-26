@@ -63,7 +63,6 @@ private class Queued(val place: Int, val song: Song)
 fun QueuePage(
     state: PlayState,
     shown: Boolean,
-    onBack: () -> Unit,
     onPlayer: () -> Unit,
     onFolder: (String, Long) -> Unit,
     bar: @Composable () -> Unit,

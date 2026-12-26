@@ -11,11 +11,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,19 +67,37 @@ fun SearchField(
     onSearch: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
+    val text = remember { TextFieldState(query) }
+    // The words last passed between the field and [query]: any other [query] was set from outside.
+    var passed by remember { mutableStateOf(query) }
+    val report by rememberUpdatedState(onQuery)
+    // Right after composing, so that typing cannot slip in between and be overwritten.
+    SideEffect {
+        if (query != passed) {
+            passed = query
+            text.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+    LaunchedEffect(text) {
+        snapshotFlow { text.text.toString() }.collect {
+            if (it != passed) {
+                passed = it
+                report(it)
+            }
+        }
+    }
     BasicTextField(
-        query,
-        onQuery,
-        modifier,
+        state = text,
+        modifier = modifier,
         textStyle = TextStyle(color = Color.White, fontSize = size),
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(Green),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = {
+        onKeyboardAction = {
             focus.clearFocus()
             onSearch()
-        }),
-        decorationBox = { field ->
+        },
+        decorator = { field ->
             Box(contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) Label(hint, color = Grey, size = size)
                 field()

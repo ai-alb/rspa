@@ -83,7 +83,7 @@ fun Pages() {
         }
         Box(Modifier.fillMaxSize()) {
             when (BUILT[index]) {
-                QUEUE -> QueuePage(state, shown, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
+                QUEUE -> QueuePage(state, shown, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                 PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
                 ALL_SONGS -> SongsPage(state, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                 SEARCH -> SearchPage(state, shown, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
