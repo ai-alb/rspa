@@ -49,7 +49,7 @@ object SearchElsewhere {
     private lateinit var prefs: SharedPreferences
 
     /** Null: ask every time. */
-    var engine by mutableStateOf<SearchEngine?>(null)
+    var engine by mutableStateOf<SearchEngine?>(SearchEngine.GOOGLE)
         private set
     var artQuery by mutableStateOf(DEFAULT_ART)
         private set
@@ -58,7 +58,8 @@ object SearchElsewhere {
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
-        val name = prefs.getString(ENGINE, null)
+        // Nothing saved: never chosen. An empty name: ask every time.
+        val name = prefs.getString(ENGINE, null) ?: SearchEngine.GOOGLE.name
         engine = SearchEngine.entries.firstOrNull { it.name == name }
         artQuery = prefs.getString(ART_QUERY, null) ?: DEFAULT_ART
         lyricsQuery = prefs.getString(LYRICS_QUERY, null) ?: DEFAULT_LYRICS
@@ -66,7 +67,7 @@ object SearchElsewhere {
 
     fun useEngine(chosen: SearchEngine?) {
         engine = chosen
-        prefs.edit().putString(ENGINE, chosen?.name).apply()
+        prefs.edit().putString(ENGINE, chosen?.name.orEmpty()).apply()
     }
 
     fun useArtQuery(query: String) {
