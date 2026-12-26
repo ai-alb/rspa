@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,17 +36,27 @@ import app.rsmusa.data.Library
 
 class MainActivity : ComponentActivity() {
     private var granted by mutableStateOf(false)
+    private var welcome by mutableStateOf(false)
+    private var firstScan by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Not again when the screen is only rebuilt.
         if (savedInstanceState == null) ShowPlaylist.from(intent)
-        // For the playback notification. Android shows nothing once it has been answered for good.
-        if (savedInstanceState == null) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+        welcome = Welcome.due(this)
+        // A fresh install is asked after its welcome pages.
+        if (savedInstanceState == null && !welcome) askForNotifications()
         enableEdgeToEdge(SystemBarStyle.dark(TRANSPARENT), SystemBarStyle.dark(TRANSPARENT))
         setContent {
             CompositionLocalProvider(LocalIndication provides GreenPress) {
-                if (granted) Pages() else Permission(::askForFiles)
+                when {
+                    welcome -> WelcomePages(granted, ::askForFiles, ::welcomed)
+                    !granted -> Permission(::askForFiles)
+                    else -> {
+                        val library by Library.songs.collectAsState()
+                        if (firstScan && library == null) FirstScan() else Pages()
+                    }
+                }
             }
         }
     }
@@ -58,7 +69,21 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         granted = Environment.isExternalStorageManager()
-        if (granted) Library.rescan()
+        // The first scan waits for the folders to be chosen.
+        if (granted && !welcome) Library.rescan()
+    }
+
+    private fun welcomed() {
+        Welcome.finish(this)
+        firstScan = true
+        welcome = false
+        Library.rescan()
+        askForNotifications()
+    }
+
+    /** For the playback notification. Android shows nothing once it has been answered for good. */
+    private fun askForNotifications() {
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
     }
 
     private fun askForFiles() {

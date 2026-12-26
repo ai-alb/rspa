@@ -213,7 +213,7 @@ private fun BoxLine(text: String, onClick: () -> Unit) {
 
 /** A folder of the box: its name, where it is, and the cross that takes it off the list. */
 @Composable
-private fun FolderEntry(path: String, storage: Storage?, onClick: (() -> Unit)?, onRemove: () -> Unit) {
+fun FolderEntry(path: String, storage: Storage?, onClick: (() -> Unit)?, onRemove: () -> Unit) {
     val row = Modifier.fillMaxWidth()
     Row(
         (if (onClick == null) row else row.clickable(onClick = onClick))
