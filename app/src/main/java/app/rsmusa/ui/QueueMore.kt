@@ -10,16 +10,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.Library
+import app.rsmusa.data.Playlist
+import app.rsmusa.data.Playlists
 import app.rsmusa.data.Song
 
 /** More than this many addresses can be too much to hand to another app in one go. */
@@ -29,6 +35,51 @@ private const val SHARE_LIMIT = 500
 @Composable
 fun QueueMore(songs: List<Song>, onExport: () -> Unit, onSelect: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
+    QueueDrop(540f, onClose) {
+        val start = 54f
+        MenuItem(Icons.Share, "Share songs", start) {
+            onClose()
+            share(context, songs)
+        }
+        MenuItem(Icons.Save, "Export as .M3U file", start) {
+            onClose()
+            onExport()
+        }
+        MenuItem(Icons.Check, "Select multiple", start) {
+            onClose()
+            onSelect()
+        }
+    }
+}
+
+/** The menu of the save button, for a queue that has a playlist of its name. */
+@Composable
+fun QueueSave(playlist: Playlist, songs: List<Song>, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val library by Library.songs.collectAsStateWithLifecycle()
+    QueueDrop(670f, onClose) {
+        val start = 54f
+        MenuItem(Icons.Save, "Save changes to playlist \"${playlist.name}\"", start) {
+            onClose()
+            val app = context.applicationContext
+            val paths = songs.map { it.path }
+            // A file that is not on the phone cannot be in the queue, so it is not "taken out".
+            val onPhone = library?.byId.orEmpty().values.mapTo(HashSet()) { it.path }
+            ToConfirm.ask("Replace the songs of playlist \"${playlist.name}\" with this queue?") {
+                Playlists.order(playlist.id, paths, onPhone)
+                Toast.makeText(app, "Done", Toast.LENGTH_SHORT).show()
+            }
+        }
+        MenuItem(Icons.PlaylistAdd, "Add to playlists", start) {
+            onClose()
+            ToPlaylists.ask(songs.map { it.path })
+        }
+    }
+}
+
+/** A menu that hangs under the queue's header, at the right. */
+@Composable
+private fun QueueDrop(width: Float, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().noSwipe().pointerInput(Unit) { detectTapGestures { onClose() } }) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -36,25 +87,12 @@ fun QueueMore(songs: List<Song>, onExport: () -> Unit, onSelect: () -> Unit, onC
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = shot(200f), end = shot(40f))
-                    .width(shot(540f))
+                    .width(shot(width))
                     .background(Sheet, RoundedCornerShape(shot(12f)))
                     .pointerInput(Unit) { detectTapGestures {} }
                     .padding(vertical = shot(20f)),
-            ) {
-                val start = 54f
-                MenuItem(Icons.Share, "Share songs", start) {
-                    onClose()
-                    share(context, songs)
-                }
-                MenuItem(Icons.Save, "Export as .M3U file", start) {
-                    onClose()
-                    onExport()
-                }
-                MenuItem(Icons.Check, "Select multiple", start) {
-                    onClose()
-                    onSelect()
-                }
-            }
+                content = content,
+            )
         }
     }
 }

@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
+import app.rsmusa.data.Playlists
 import app.rsmusa.data.Song
 import app.rsmusa.play.Behaviour
 import app.rsmusa.play.PlayState
@@ -85,6 +86,7 @@ fun QueuePage(
     val pointer = rememberPointer(listState) { place -> list.indexOfFirst { it.place == place } }
     val menus = remember { Menus() }
     var more by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     var tip by remember { mutableStateOf(false) }
     var menuPlace by remember { mutableIntStateOf(0) }
     val selection = selectionOf("queue")
@@ -106,6 +108,9 @@ fun QueuePage(
     val current by Queues.currentId.collectAsStateWithLifecycle()
     var listing by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf<Long?>(null) }
+    val playlists by Playlists.all.collectAsStateWithLifecycle()
+    // The playlist of the queue's own name, if there is one.
+    val own = queues.firstOrNull { it.id == current }?.let { queue -> playlists.firstOrNull { it.name == queue.name } }
     // The picks belong to the queue they were made in.
     var picksOf by rememberSaveable { mutableStateOf(current) }
     LaunchedEffect(current) {
@@ -172,7 +177,9 @@ fun QueuePage(
                         Label(time(total), Modifier.padding(start = shot(9f)), size = shotText(38f))
                     }
                 }
-                ShotButton(Icons.Save, "Save queue", 64f) { ToPlaylists.ask(all.map { it.song.path }) }
+                ShotButton(Icons.Save, "Save queue", 64f) {
+                    if (own != null && all.isNotEmpty()) saving = true else ToPlaylists.ask(all.map { it.song.path })
+                }
                 ShotButton(Icons.MoreHoriz, "More", 64f) { more = true }
             }
             Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
@@ -245,6 +252,7 @@ fun QueuePage(
                 },
             ) { more = false }
         }
+        if (saving) own?.let { playlist -> QueueSave(playlist, all.map { it.song }) { saving = false } }
         if (tip) SelectTip(context) { tip = false }
         if (listing) QueuesBox { listing = false }
         closing?.let { id -> RemoveQueueBox(id) { closing = null } }
