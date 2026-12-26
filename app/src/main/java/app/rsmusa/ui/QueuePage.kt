@@ -85,6 +85,7 @@ fun QueuePage(
     val list = rememberFound(all, query) { entry, words -> matches(entry.song, words) }.orEmpty()
     val listState = rememberLazyListState()
     val menus = remember { Menus() }
+    var more by remember { mutableStateOf(false) }
     var menuPlace by remember { mutableIntStateOf(0) }
     val selection = selectionOf("queue")
     var sorting by remember { mutableStateOf(false) }
@@ -142,7 +143,7 @@ fun QueuePage(
                     }
                 }
                 ShotButton(Icons.Save, "Save queue", 64f, soon)
-                ShotButton(Icons.MoreHoriz, "More", 64f, soon)
+                ShotButton(Icons.MoreHoriz, "More", 64f) { more = true }
             }
             Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
             val reveal = rememberReveal()
@@ -193,6 +194,7 @@ fun QueuePage(
             onFolder,
             onRemove = { Playback.remove(menuPlace, it.id) },
         )
+        if (more) QueueMore(all.map { it.song }, selection::begin) { more = false }
         if (sorting) {
             // Nothing is marked: each pick reorders the queue once.
             SortBox("Sort songs in selected queue", QUEUE_SORTS, -1, { choice ->
