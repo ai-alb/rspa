@@ -95,7 +95,7 @@ object Behaviour {
         private set
 
     /** Minutes without playing after which the app closes itself; 0 is never. */
-    var idleCloseMinutes by mutableStateOf(0)
+    var idleCloseMinutes by mutableStateOf(5)
         private set
 
     /** Next and Previous outside the app move within the song. */
@@ -127,7 +127,7 @@ object Behaviour {
         playPercent = prefs.getInt(PLAY_PERCENT, 30)
         playOnStart = prefs.getBoolean(PLAY_ON_START, false)
         loadArt = prefs.getBoolean(LOAD_ART, true)
-        idleCloseMinutes = prefs.getInt(IDLE_CLOSE, 0)
+        idleCloseMinutes = prefs.getInt(IDLE_CLOSE, 5)
         buttonsSeek = prefs.getBoolean(BUTTONS_SEEK, false)
         forwardSeconds = prefs.getInt(FORWARD_SECONDS, 10)
         rewindSeconds = prefs.getInt(REWIND_SECONDS, 10)
