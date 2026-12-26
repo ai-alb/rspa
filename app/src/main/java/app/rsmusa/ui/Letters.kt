@@ -46,7 +46,7 @@ fun rememberScrolls(listState: LazyListState): Boolean {
 }
 
 /** The strip's letter for a name. Accents are dropped; anything outside A to Z is `#`. */
-private fun initial(name: String): Char {
+fun initial(name: String): Char {
     val first = name.firstOrNull() ?: return '#'
     val plain = Normalizer.normalize(first.toString(), Normalizer.Form.NFD).first().uppercaseChar()
     return if (plain in 'A'..'Z') plain else '#'
@@ -124,24 +124,37 @@ fun LetterStrip(
             }
         }
         held?.let { letter ->
-            val box = shot(280f)
-            val boxPixels = with(LocalDensity.current) { box.toPx() }
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    // Just left of the strip, which ends 44 in from the edge.
-                    .padding(end = shot(44f + STRIP_PIXELS + 12f))
-                    // Centred on the finger, but kept inside the list.
-                    .offset {
-                        val lowest = (stripHeight - boxPixels).coerceAtLeast(0f)
-                        IntOffset(0, (fingerY - boxPixels / 2).coerceIn(0f, lowest).toInt())
-                    }
-                    .size(box)
-                    .background(SpotifyGreen, RoundedCornerShape(shot(40f))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Label(letter.toString(), size = shotText(180f), color = Color.Black, bold = true)
-            }
+            LetterBox(
+                letter,
+                // Just left of the strip, which ends 44 in from the edge.
+                end = 44f + STRIP_PIXELS + 12f,
+                fingerY = { fingerY },
+                height = { stripHeight },
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
         }
+    }
+}
+
+/**
+ * The held letter, large on green, [end] screenshot pixels in from the right edge. It is centred on
+ * [fingerY] but kept inside [height]; both are in real pixels and read while placing only.
+ */
+@Composable
+fun LetterBox(letter: Char, end: Float, fingerY: () -> Float, height: () -> Float, modifier: Modifier = Modifier) {
+    val box = shot(280f)
+    val boxPixels = with(LocalDensity.current) { box.toPx() }
+    Box(
+        modifier
+            .offset {
+                val lowest = (height() - boxPixels).coerceAtLeast(0f)
+                IntOffset(0, (fingerY() - boxPixels / 2).coerceIn(0f, lowest).toInt())
+            }
+            .padding(end = shot(end))
+            .size(box)
+            .background(SpotifyGreen, RoundedCornerShape(shot(40f))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Label(letter.toString(), size = shotText(180f), color = Color.Black, bold = true)
     }
 }

@@ -171,9 +171,15 @@ fun FoldersPage(
                         FolderLine(folder, if (strip) STRIP_PIXELS else 0f) { onOpen(folder.path) }
                     }
                 }
-                Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
+                val name = remember(list) { { i: Int -> list[i].name } }
+                Scrollbar(
+                    listState,
+                    list.size,
+                    Modifier.align(Alignment.CenterEnd),
+                    name.takeIf { choice / 2 == 0 },
+                    boxEnd = 44f + STRIP_PIXELS + 12f,
+                )
                 if (strip) {
-                    val name = remember(list) { { i: Int -> list[i].name } }
                     LetterStrip(listState, list.size, choice % 2 == 1, name, 0.dp)
                 }
             }

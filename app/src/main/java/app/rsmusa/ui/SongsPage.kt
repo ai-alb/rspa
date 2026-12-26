@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -32,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -148,7 +150,9 @@ fun SongsPage(
                         }
                     }
                 }
-                Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
+                val byFile = sorted.choice / 2 == 1
+                val name = remember(list, byFile) { { i: Int -> if (byFile) list[i].fileName else list[i].title } }
+                Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd), name.takeIf { sorted.choice / 2 <= 1 })
             }
         }
         if (state.message != null) {
@@ -291,7 +295,15 @@ private fun Modifier.selectedBack(gap: Dp): Modifier = drawBehind {
 
 /** The draggable handle at the right edge, for moving through a long list. */
 @Composable
-fun Scrollbar(listState: LazyListState, count: Int, modifier: Modifier) {
+fun Scrollbar(
+    listState: LazyListState,
+    count: Int,
+    modifier: Modifier,
+    /** Names of the entries, when the list is in their order: the held handle then shows the letter. */
+    name: ((Int) -> String)? = null,
+    /** How far in from the right edge that letter's box sits, in screenshot pixels. */
+    boxEnd: Float = 56f,
+) {
     var height by remember { mutableIntStateOf(0) }
     var held by remember { mutableStateOf(false) }
     val length = shot(111f)
@@ -337,11 +349,29 @@ fun Scrollbar(listState: LazyListState, count: Int, modifier: Modifier) {
                 .height(length)
                 .background(if (held) HeldHandle else Color(0xFF555555), RoundedCornerShape(shot(11f))),
         )
+        if (held && name != null && count > 0) {
+            val letter by remember(name, count) {
+                derivedStateOf { initial(name(listState.firstVisibleItemIndex.coerceIn(0, count - 1))) }
+            }
+            LetterBox(
+                letter,
+                end = boxEnd,
+                // The middle of the handle.
+                fingerY = {
+                    val last = (count - listState.layoutInfo.visibleItemsInfo.size).coerceAtLeast(1)
+                    val fraction = (listState.firstVisibleItemIndex.toFloat() / last).coerceIn(0f, 1f)
+                    fraction * (height - thumb) + thumb / 2
+                },
+                height = { height.toFloat() },
+                // Wider than the handle's column, so it reaches out to the left of it.
+                modifier = Modifier.align(Alignment.TopEnd).wrapContentSize(Alignment.TopEnd, unbounded = true),
+            )
+        }
     }
 }
 
 @Composable
-private fun SettingsDialog(state: PlayState, library: Songs?, onPick: () -> Unit, onClose: () -> Unit) {
+fun SettingsDialog(state: PlayState, library: Songs?, onPick: () -> Unit, onClose: () -> Unit) {
     val timings by Library.timings.collectAsStateWithLifecycle()
     Dialog(onDismissRequest = onClose) {
         Column(

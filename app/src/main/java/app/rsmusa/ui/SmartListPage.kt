@@ -105,13 +105,15 @@ fun SmartListPage(
     LaunchedEffect(query) { if (query.isNotBlank()) listState.scrollToItem(0) }
     val selection = remember { Selection() }
     val menus = remember { Menus() }
+    var settings by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().height(shot(136f)), verticalAlignment = Alignment.CenterVertically) {
                 ShotButton(Icons.Back, "Back", 80f, onBack)
                 Label(kind.title, Modifier.weight(1f), size = shotText(47f), bold = true)
-                ShotButton(Icons.Gear, "Settings", 54f) { later(context) }
+                ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
             }
             if (ranges.isNotEmpty()) {
                 RangeCards(ranges, range, fromStart = kind == SmartList.MOST) {
@@ -170,7 +172,16 @@ fun SmartListPage(
                             }
                         }
                     }
-                    Scrollbar(listState, shown.size, Modifier.align(Alignment.CenterEnd))
+                    val byFile = sorted.choice / 2 == 1
+                    val name = remember(shown, byFile) {
+                        { i: Int -> if (byFile) shown[i].fileName else shown[i].title }
+                    }
+                    Scrollbar(
+                        listState,
+                        shown.size,
+                        Modifier.align(Alignment.CenterEnd),
+                        name.takeIf { sortable && sorted.choice / 2 <= 1 },
+                    )
                 }
                 if (kind == SmartList.MOST && !selection.active) {
                     ShareButtons(Modifier.align(Alignment.BottomStart)) { later(context) }
@@ -187,4 +198,8 @@ fun SmartListPage(
         MenuLayer(menus, selection, ids, onPlayer, onFolder)
         if (sorting) SortBox("Sort songs by\u2026", SONG_SORTS, choice, setChoice) { sorting = false }
     }
+    if (settings) {
+        SettingsDialog(state, library, onPick = { picking = true }) { settings = false }
+    }
+    if (picking) library?.let { songs -> FolderPicker(songs) { picking = false } }
 }

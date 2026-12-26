@@ -6,18 +6,17 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -93,21 +92,31 @@ fun FolderPage(
     }
 
     val selection = remember(folder) { Selection() }
+    var settings by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         Row(
-            Modifier.fillMaxWidth().height(shot(132f)),
+            Modifier.fillMaxWidth().height(shot(136f)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ShotButton(Icons.Back, "Back", 80f, onBack)
-            Label(title(folder), Modifier.weight(1f).padding(start = shot(13f)), size = shotText(39f), bold = true)
+            Label(title(folder), Modifier.weight(1f), size = shotText(47f), bold = true)
+            ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
+        }
+        val total = remember(own) { own?.sumOf { it.durationMs } ?: 0L }
+        Summary(own?.size ?: 0, total)
+        Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
+        Row(
+            Modifier.fillMaxWidth().height(shot(141f)).padding(bottom = shot(10f)),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             ShotButton(Icons.Shuffle, "Shuffle folder", 68f) { Playback.shuffleAll(ids) }
             ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
             ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
         }
-        Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-        Spacer(Modifier.height(shot(10f)))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (list == null || list.isEmpty()) {
                 Label(
@@ -150,9 +159,15 @@ fun FolderPage(
                         }
                     }
                 }
-                Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
+                val name = remember(list, byFile) { { i: Int -> if (byFile) list[i].fileName else list[i].title } }
+                Scrollbar(
+                    listState,
+                    list.size,
+                    Modifier.align(Alignment.CenterEnd),
+                    name.takeIf { sorted.choice / 2 <= 1 },
+                    boxEnd = 44f + STRIP_PIXELS + 12f,
+                )
                 if (strip) {
-                    val name = remember(list, byFile) { { i: Int -> if (byFile) list[i].fileName else list[i].title } }
                     LetterStrip(listState, list.size, sorted.choice % 2 == 1, name, selectionSpace(selection))
                 }
             }
@@ -168,6 +183,10 @@ fun FolderPage(
     MenuLayer(menus, selection, ids, onPlayer, onFolder)
     if (sorting) SortBox("Sort songs by\u2026", SONG_SORTS, choice, setChoice) { sorting = false }
     }
+    if (settings) {
+        SettingsDialog(state, library, onPick = { picking = true }) { settings = false }
+    }
+    if (picking) library?.let { songs -> FolderPicker(songs) { picking = false } }
 }
 
 /** The folder's own name; the top of a storage has a plain name instead. */
