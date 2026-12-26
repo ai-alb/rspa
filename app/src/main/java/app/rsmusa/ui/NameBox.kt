@@ -31,6 +31,7 @@ fun NameBox(
     start: String = "",
     ok: String = "OK",
     hint: String = "Name of playlist",
+    note: String? = null,
     onClose: () -> Unit,
 ) {
     val text = rememberTextFieldState(start)
@@ -47,6 +48,9 @@ fun NameBox(
             size = shotText(48f),
             medium = true,
         )
+        if (note != null) {
+            Label(note, Modifier.padding(horizontal = shot(63f), vertical = shot(20f)), size = shotText(32f), color = Grey, lines = 3)
+        }
         BasicTextField(
             state = text,
             decorator = { field ->

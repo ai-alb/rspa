@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,9 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,25 +45,12 @@ import kotlinx.coroutines.withContext
 /** A picture picked for a cover, and how it looks. */
 class PickedCover(val edit: CoverEdit, val preview: Bitmap)
 
-/** Where a picture can be looked for on the web: the engine's name and its picture search. */
-private enum class ArtEngine(val words: String, val address: String, val query: String) {
-    GOOGLE("Google", "https://www.google.com/search?tbm=isch", "q"),
-    DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?iax=images&ia=images", "q"),
-    BING("Bing", "https://www.bing.com/images/search", "q"),
-    YANDEX("Yandex", "https://yandex.com/images/search", "text"),
-    BAIDU("Baidu", "https://image.baidu.com/search/index?tn=baiduimage", "word"),
-    KAGI("Kagi", "https://kagi.com/images", "q"),
-}
-
-private const val ENGINE = "art_search_engine"
-
 /** "Change album art": pick a picture on the phone, or look for one on the web first. */
 @Composable
 fun CoverChangeBox(song: Song, onPicked: (PickedCover) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext
     val scope = rememberCoroutineScope()
-    val prefs = remember { context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
     var asking by remember { mutableStateOf(false) }
 
     fun take(uri: Uri?) {
@@ -97,17 +81,17 @@ fun CoverChangeBox(song: Song, onPicked: (PickedCover) -> Unit, onClose: () -> U
     }
 
     fun search() {
-        val remembered = prefs.getString(ENGINE, null)
-        val engine = ArtEngine.entries.firstOrNull { it.name == remembered }
-        if (engine == null) asking = true else open(context, engine, song)
+        val engine = SearchElsewhere.engine
+        if (engine == null) asking = true else SearchElsewhere.searchArt(context, engine, song)
     }
 
     if (asking) {
         EngineBox(
+            "Search album art with\u2026",
             onChosen = { engine, keep ->
-                prefs.edit().putString(ENGINE, if (keep) engine.name else null).apply()
+                SearchElsewhere.useEngine(engine.takeIf { keep })
                 asking = false
-                open(context, engine, song)
+                SearchElsewhere.searchArt(context, engine, song)
             },
             onClose = { asking = false },
         )
@@ -159,59 +143,6 @@ private fun ArtCard(
             Label(small, size = shotText(36f), medium = true)
             Label(large, size = shotText(42f), bold = true)
         }
-    }
-}
-
-@Composable
-private fun EngineBox(onChosen: (ArtEngine, Boolean) -> Unit, onClose: () -> Unit) {
-    var keep by remember { mutableStateOf(true) }
-    Popup(onClose) {
-        // Scrolls where the screen is too low for the whole list.
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            Label(
-                "Search album art with\u2026",
-                Modifier.padding(start = shot(63f), top = shot(65f), bottom = shot(50f)),
-                size = shotText(52f),
-                medium = true,
-            )
-            for (engine in ArtEngine.entries) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(shot(126f))
-                        .clickable { onChosen(engine, keep) }
-                        .padding(start = shot(63f)),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Label(engine.words, size = shotText(44f))
-                }
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(shot(126f))
-                    .clickable { keep = !keep }
-                    .padding(start = shot(63f)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CheckMark(keep)
-                Label("Remember my choice", Modifier.padding(start = shot(18f)), size = shotText(38f))
-            }
-            Row(Modifier.padding(start = shot(13f), top = shot(20f), bottom = shot(20f))) {
-                BoxButton("CANCEL", onClose)
-            }
-        }
-    }
-}
-
-/** A picture search for "album art <album> <title>", in the browser. */
-private fun open(context: Context, engine: ArtEngine, song: Song) {
-    val words = listOf("album art", song.album, song.title).filter { it.isNotBlank() }.joinToString(" ")
-    val web = Uri.parse(engine.address).buildUpon().appendQueryParameter(engine.query, words).build()
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, web))
-    } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, "No browser found", Toast.LENGTH_SHORT).show()
     }
 }
 

@@ -1,10 +1,7 @@
 package app.rsmusa.ui
 
-import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -108,6 +105,7 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
     var saving by remember { mutableStateOf(false) }
     var synced by rememberSaveable { mutableStateOf(false) }
     var online by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
 
     // Typed words are not thrown away without asking.
     fun leave() {
@@ -202,7 +200,10 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
                 Modifier.fillMaxWidth().padding(vertical = shot(36f)),
                 horizontalArrangement = Arrangement.spacedBy(shot(22f)),
             ) {
-                EditorButton(shot(278f), { search(context, song) }) {
+                EditorButton(shot(278f), {
+                    val engine = SearchElsewhere.engine
+                    if (engine == null) asking = true else SearchElsewhere.searchLyrics(context, engine, song)
+                }) {
                     Image(Icons.Search, null, Modifier.size(shot(46f)), colorFilter = ColorFilter.tint(Green))
                     Label("Search", Modifier.padding(start = shot(20f)), size = shotText(36f), medium = true)
                 }
@@ -223,6 +224,17 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
         }
     }
     if (online) LyricsOnline(song, { online = false }, ::take)
+    if (asking) {
+        EngineBox(
+            "Search lyrics with\u2026",
+            onChosen = { engine, keep ->
+                SearchElsewhere.useEngine(engine.takeIf { keep })
+                asking = false
+                SearchElsewhere.searchLyrics(context, engine, song)
+            },
+            onClose = { asking = false },
+        )
+    }
 }
 
 @Composable
@@ -263,17 +275,6 @@ private fun EditorButton(width: Dp, onClick: () -> Unit, content: @Composable ()
         verticalAlignment = Alignment.CenterVertically,
     ) {
         content()
-    }
-}
-
-/** A web search for the song's words, in the browser. */
-private fun search(context: Context, song: Song) {
-    val words = "lyrics ${song.title} ${song.album}"
-    val web = Uri.parse("https://www.google.com/search").buildUpon().appendQueryParameter("q", words).build()
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, web))
-    } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, "No browser found", Toast.LENGTH_SHORT).show()
     }
 }
 

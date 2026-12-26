@@ -59,7 +59,7 @@ enum class SettingsAt(val title: String) {
 }
 
 /** The box open over the Advanced page. */
-private enum class AdvancedBox { PREVIOUS, BACK, SHUFFLE, RANDOMIZE, SAME_NAME, NUMBERS, PLAY_PERCENT, IDLE_CLOSE, SEEK_BUTTONS, FORWARD, REWIND }
+private enum class AdvancedBox { PREVIOUS, BACK, SHUFFLE, RANDOMIZE, SAME_NAME, NUMBERS, PLAY_PERCENT, IDLE_CLOSE, SEEK_BUTTONS, FORWARD, REWIND, ENGINE, ART_QUERY, LYRICS_QUERY }
 
 private const val PREVIOUS_TITLE = "Previous-song button behaviour"
 private const val PREVIOUS_ABOUT =
@@ -86,6 +86,12 @@ private const val FORWARD_TITLE = "Fast-Forward duration"
 private const val REWIND_TITLE = "Rewind duration"
 private val IDLE_MINUTES = listOf(2, 5, 10, 30, 60, 120, 0)
 private val IDLE_CHOICES = listOf("2 minutes", "5 minutes", "10 minutes", "30 minutes", "1 hour", "2 hours", "Never")
+
+private const val ENGINE_TITLE = "Default search engine"
+private const val ART_QUERY_TITLE = "Query to search Album Art"
+private const val LYRICS_QUERY_TITLE = "Query to search Lyrics"
+private const val QUERY_NOTE = "<t>=Title, <al>=Album, <ar>=Artist"
+private val ENGINE_CHOICES = listOf("Ask every time") + SearchEngine.entries.map { it.words }
 
 private const val SHUFFLE_TITLE = "When I turn on the 'Shuffle mode'..."
 private val SHUFFLE_CHOICES = listOf("Shuffle all songs in each queue", "Only shuffle songs below the currently playing song")
@@ -269,6 +275,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
             val shuffleChosen = if (Behaviour.shuffleBelow) 1 else 0
             val randomizeChosen = if (Behaviour.randomizeBelow) 1 else 0
             val sameNameChosen = if (Behaviour.mergeQueues) 1 else 0
+            val engineChosen = SearchElsewhere.engine?.let { it.ordinal + 1 } ?: 0
             val idleChosen = IDLE_MINUTES.indexOf(Behaviour.idleCloseMinutes)
             SettingsPage(at.title, back) {
                 val context = LocalContext.current
@@ -302,6 +309,11 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 )
                 SettingRow(FORWARD_TITLE, "${Behaviour.forwardSeconds} seconds") { box = AdvancedBox.FORWARD }
                 SettingRow(REWIND_TITLE, "${Behaviour.rewindSeconds} seconds") { box = AdvancedBox.REWIND }
+                Divider()
+                Section("Search using other apps")
+                SettingRow(ENGINE_TITLE, "For searching album arts and lyrics") { box = AdvancedBox.ENGINE }
+                SettingRow(ART_QUERY_TITLE, SearchElsewhere.artQuery) { box = AdvancedBox.ART_QUERY }
+                SettingRow(LYRICS_QUERY_TITLE, SearchElsewhere.lyricsQuery) { box = AdvancedBox.LYRICS_QUERY }
                 Divider()
                 Section("Sort")
                 SettingRow("Advanced shuffle") { at = SettingsAt.SHUFFLE }
@@ -345,6 +357,31 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                     SecondsBox(FORWARD_TITLE, Behaviour.forwardSeconds, Behaviour::useForwardSeconds, close)
                 AdvancedBox.REWIND ->
                     SecondsBox(REWIND_TITLE, Behaviour.rewindSeconds, Behaviour::useRewindSeconds, close)
+                AdvancedBox.ENGINE -> ChoiceBox(ENGINE_TITLE, ENGINE_CHOICES, engineChosen, {
+                    SearchElsewhere.useEngine(SearchEngine.entries.getOrNull(it - 1))
+                }, onClose = close)
+                AdvancedBox.ART_QUERY -> NameBox(
+                    onName = {
+                        SearchElsewhere.useArtQuery(it)
+                        close()
+                    },
+                    title = ART_QUERY_TITLE,
+                    start = SearchElsewhere.artQuery,
+                    hint = SearchElsewhere.DEFAULT_ART,
+                    note = QUERY_NOTE,
+                    onClose = close,
+                )
+                AdvancedBox.LYRICS_QUERY -> NameBox(
+                    onName = {
+                        SearchElsewhere.useLyricsQuery(it)
+                        close()
+                    },
+                    title = LYRICS_QUERY_TITLE,
+                    start = SearchElsewhere.lyricsQuery,
+                    hint = SearchElsewhere.DEFAULT_LYRICS,
+                    note = QUERY_NOTE,
+                    onClose = close,
+                )
                 AdvancedBox.NUMBERS -> TagsBox(
                     "Alphanumeric sorting",
                     ALPHANUMERIC_ABOUT,

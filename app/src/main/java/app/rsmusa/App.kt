@@ -9,6 +9,7 @@ import app.rsmusa.data.TagRules
 import app.rsmusa.play.Behaviour
 import app.rsmusa.play.Playback
 import app.rsmusa.ui.NowPlayingLook
+import app.rsmusa.ui.SearchElsewhere
 import app.rsmusa.ui.SongNames
 import app.rsmusa.ui.TabBarSettings
 import app.rsmusa.ui.TabSettings
@@ -17,6 +18,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         SongNames.init(this)
+        SearchElsewhere.init(this)
         TabSettings.init(this)
         TabBarSettings.init(this)
         TagRules.init(this)
