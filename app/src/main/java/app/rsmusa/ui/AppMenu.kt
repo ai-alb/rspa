@@ -1,12 +1,12 @@
 package app.rsmusa.ui
 
 import android.content.Intent
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,9 +31,12 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
+import app.rsmusa.data.ScanProgress
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 import app.rsmusa.play.PlaybackService
+
+private val ScanBar = Color(0xFF3A5F46)
 
 private enum class Open { MENU, SLEEP, SCAN, SETTINGS, FOLDERS }
 
@@ -102,6 +105,11 @@ private fun MenuList(
 private fun ScanBox(onSettings: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val library by Library.songs.collectAsStateWithLifecycle()
+    val scanning by Library.scanning.collectAsStateWithLifecycle()
+    scanning?.let {
+        Popup(onClose) { ScanRunning(it, Library::cancelScan, onClose) }
+        return
+    }
     val total = library?.all?.size ?: 0
     val shown = library?.list?.size ?: 0
     Popup(onClose) {
@@ -118,10 +126,7 @@ private fun ScanBox(onSettings: () -> Unit, onClose: () -> Unit) {
                 .fillMaxWidth()
                 .height(shot(155f))
                 .background(Green, RoundedCornerShape(shot(12f)))
-                .clickable {
-                    Library.rescan()
-                    Toast.makeText(context, "Scanning", Toast.LENGTH_SHORT).show()
-                },
+                .clickable { Library.rescan() },
             contentAlignment = Alignment.Center,
         ) {
             Label("SCAN NOW", color = Color.Black, size = shotText(38f), bold = true)
@@ -138,6 +143,37 @@ private fun ScanBox(onSettings: () -> Unit, onClose: () -> Unit) {
                 Label("CLOSE", color = Green, size = shotText(38f), bold = true)
             }
         }
+    }
+}
+
+/** The scan box while a scan runs: what was found so far, to stop it or to leave it running. */
+@Composable
+private fun ScanRunning(progress: ScanProgress, onCancel: () -> Unit, onBackground: () -> Unit) {
+    val side = Modifier.padding(horizontal = shot(63f))
+    Label("Scan", side.padding(top = shot(32f)), size = shotText(52f), bold = true)
+    Box(side.padding(top = shot(45f)).fillMaxWidth().height(shot(10f)).background(ScanBar))
+    // Two lines are kept free for a long folder, so that the buttons do not move.
+    Column(side.padding(top = shot(18f)).fillMaxWidth().height(shot(140f))) {
+        if (progress.path.isEmpty()) {
+            Label("Preparing for the scan", color = Grey, size = shotText(32f))
+        } else {
+            Label("${progress.found} audio-files found", color = Grey, size = shotText(32f))
+            Label(shownPath(progress.path), color = Grey, size = shotText(32f), lines = 2)
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = shot(18f), end = shot(11f), bottom = shot(14f)),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        ScanButton("CANCEL", onCancel)
+        ScanButton("CONTINUE IN BACKGROUND", onBackground)
+    }
+}
+
+@Composable
+private fun ScanButton(text: String, onClick: () -> Unit) {
+    Box(Modifier.clickable(onClick = onClick).padding(horizontal = shot(52f), vertical = shot(30f))) {
+        Label(text, color = Green, size = shotText(38f), bold = true)
     }
 }
 

@@ -72,15 +72,23 @@ private val FOLDER_SORTS: List<String> = FolderSort.entries.flatMap { directions
 /** The last list made, so that coming back to the tab does not start from an empty page. */
 private var made: Pair<Songs, List<MusicFolder>>? = null
 
+/** The top of the storage that holds [path]; [phone] is the top of the phone's own. */
+private fun storageRoot(path: String, phone: String): String =
+    if (path == phone || path.startsWith("$phone/")) phone else path.split('/').take(3).joinToString("/")
+
+/** The folder [path] as shown to the user, from the top of its storage. */
+fun shownPath(path: String, phone: String = Environment.getExternalStorageDirectory().path): String {
+    val root = storageRoot(path, phone)
+    val card = if (root == phone) "Phone" else "SD card"
+    return card + path.removePrefix(root).replace("/", " \u203a ")
+}
+
 private fun musicFolders(songs: Songs): List<MusicFolder> {
     val phone = Environment.getExternalStorageDirectory().path
     val inside = songs.list.groupBy { it.path.substringBeforeLast('/') }
     return inside.map { (path, own) ->
-        val onPhone = path == phone || path.startsWith("$phone/")
-        val root = if (onPhone) phone else path.split('/').take(3).joinToString("/")
-        val card = if (onPhone) "Phone" else "SD card"
-        val name = if (path == root) card else path.substringAfterLast('/')
-        val shown = card + path.removePrefix(root).replace("/", " \u203a ")
+        val shown = shownPath(path, phone)
+        val name = if (path == storageRoot(path, phone)) shown else path.substringAfterLast('/')
         val stamp = own.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified }
         MusicFolder(path, name, shown, own, stamp, own.size, own.sumOf { it.durationMs }, own.maxOf { it.modified })
     }.sortedWith(compareBy<MusicFolder, Any>(nameOrder()) { it.name }.thenBy { it.path })

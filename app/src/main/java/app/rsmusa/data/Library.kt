@@ -9,11 +9,16 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The library, sorted by title. [list] is what is shown: the songs in [folders] and below, or all of
@@ -45,11 +50,16 @@ data class Timings(
     val error: String? = null,
 )
 
+/** What a running scan has found so far; [path] is the folder last read, empty before the first. */
+data class ScanProgress(val found: Int = 0, val path: String = "")
+
 @OptIn(ExperimentalCoroutinesApi::class)
 object Library {
     private lateinit var context: Context
     private lateinit var db: Db
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Scans only, so that they can be stopped without the rest. */
+    private val scans = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val scanLock = Mutex()
     private val tagThreads = Dispatchers.IO.limitedParallelism(TAG_THREADS)
 
@@ -59,6 +69,10 @@ object Library {
 
     private val _timings = MutableStateFlow(Timings())
     val timings: StateFlow<Timings> = _timings
+
+    private val _scanning = MutableStateFlow<ScanProgress?>(null)
+    /** Null while no scan runs. */
+    val scanning: StateFlow<ScanProgress?> = _scanning
 
     private lateinit var prefs: SharedPreferences
     /** The chosen folders, or null for all. Guarded by this object's lock. */
@@ -89,18 +103,31 @@ object Library {
 
     /** Looks for added, changed and removed files. Call once file access is granted. */
     fun rescan() {
-        scope.launch {
+        scans.launch {
             scanLock.lock()
             try {
+                val start = SystemClock.elapsedRealtime()
+                _scanning.value = ScanProgress()
                 scan()
+                // A scan with nothing new ends at once; its box stays long enough to be seen.
+                delay(MIN_SCAN_MS - (SystemClock.elapsedRealtime() - start))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ErrorLog.add("scan failed", e)
                 _timings.value = _timings.value.copy(error = e.message ?: e.javaClass.simpleName)
-                if (_songs.value == null) publish(emptyList())
             } finally {
+                // Lists wait for a first library, also after a scan that failed or was stopped.
+                if (_songs.value == null) publish(emptyList())
+                _scanning.value = null
                 scanLock.unlock()
             }
         }
+    }
+
+    /** Stops the running scan. Files whose tags were not read yet are read by the next one. */
+    fun cancelScan() {
+        scans.coroutineContext.cancelChildren()
     }
 
     /** Shows only the chosen folders ([only]) or all of them. No file is touched. */
@@ -122,7 +149,9 @@ object Library {
         val old = _songs.value?.byId.orEmpty()
         val merged = HashMap<Long, Song>()
         val pending = ArrayList<Song>()
-        for (found in Scanner.list(context)) {
+        val listed = Scanner.list(context)
+        currentCoroutineContext().ensureActive()
+        for (found in listed) {
             val before = old[found.id]
             val same = before != null && before.path == found.path &&
                 before.modified == found.modified && before.size == found.size
@@ -143,20 +172,29 @@ object Library {
         )
 
         val tagStart = SystemClock.elapsedRealtime()
+        // Files that need no reading count as found from the start.
+        val known = merged.size - pending.size
+        _scanning.value = ScanProgress(known, listed.lastOrNull()?.path.orEmpty().substringBeforeLast('/'))
         var done = 0
-        for (batch in pending.chunked(BATCH)) {
-            val read = coroutineScope {
-                batch.map { async(tagThreads) { Scanner.readTags(it) } }.awaitAll()
+        try {
+            for (batch in pending.chunked(BATCH)) {
+                val read = coroutineScope {
+                    batch.map { async(tagThreads) { Scanner.readTags(it) } }.awaitAll()
+                }
+                db.apply(read, emptyList())
+                for (song in read) merged[song.id] = song
+                done += read.size
+                _scanning.value = ScanProgress(known + done, read.last().path.substringBeforeLast('/'))
+                _timings.value = _timings.value.copy(
+                    tagged = done,
+                    tagMs = SystemClock.elapsedRealtime() - tagStart,
+                )
+                // Re-sorting is costly for a big library, so publish now and then.
+                if (done % PUBLISH_EVERY == 0 || done == pending.size) publish(sorted(merged.values))
             }
-            db.apply(read, emptyList())
-            for (song in read) merged[song.id] = song
-            done += read.size
-            _timings.value = _timings.value.copy(
-                tagged = done,
-                tagMs = SystemClock.elapsedRealtime() - tagStart,
-            )
-            // Re-sorting is costly for a big library, so publish now and then.
-            if (done % PUBLISH_EVERY == 0 || done == pending.size) publish(sorted(merged.values))
+        } finally {
+            // A stopped scan keeps what it has read.
+            if (done < pending.size && done % PUBLISH_EVERY != 0) publish(sorted(merged.values))
         }
     }
 
@@ -169,4 +207,5 @@ object Library {
     private const val TAG_THREADS = 8
     private const val BATCH = 200
     private const val PUBLISH_EVERY = 1000
+    private const val MIN_SCAN_MS = 1000L
 }
