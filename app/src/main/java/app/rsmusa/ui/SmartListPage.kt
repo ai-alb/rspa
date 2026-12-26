@@ -105,6 +105,9 @@ fun SmartListPage(
     val selection = selectionOf("smart:$kind")
     val menus = remember { Menus() }
     menus.queueName = kind.title
+    // Registered here, on the page, so that it is still there when the save box answers.
+    val toCsv = rememberCsvExport(list.orEmpty(), picked?.plays.orEmpty(), kind.title)
+    menus.csv = toCsv.takeIf { kind == SmartList.MOST }
     var settings by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     var artists by rememberSaveable { mutableStateOf(false) }

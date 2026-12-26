@@ -152,6 +152,9 @@ class Menus {
 
     /** The song whose info is shown. */
     var info by mutableStateOf<Song?>(null)
+
+    /** Saves the list as a .csv file; set on the list that offers it (Most played). */
+    var csv: (() -> Unit)? = null
 }
 
 @Composable
@@ -194,6 +197,12 @@ fun MenuLayer(
             MenuItem(Icons.SelectAll, "Select multiple") {
                 close()
                 selection.begin()
+            }
+            menus.csv?.let { export ->
+                MenuItem(Icons.Save, "Export to CSV file") {
+                    close()
+                    export()
+                }
             }
         }
     }
