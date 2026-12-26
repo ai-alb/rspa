@@ -9,10 +9,8 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
@@ -358,19 +356,9 @@ object Playback {
     }
 
     private fun applyOffload() {
-        val preferences = AudioOffloadPreferences.Builder()
-            .setAudioOffloadMode(
-                if (offload) {
-                    AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
-                } else {
-                    AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
-                },
-            )
-            .setIsGaplessSupportRequired(true)
-            .build()
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
-            .setAudioOffloadPreferences(preferences)
+            .setAudioOffloadPreferences(offloadPreferences(offload))
             .build()
     }
 
@@ -384,20 +372,8 @@ object Playback {
 
     private fun current(): Song? = queue?.let { song(it.id(it.at)) }
 
-    private fun item(q: PlayQueue, place: Int): MediaItem? {
-        val song = song(q.id(place)) ?: return null
-        return MediaItem.Builder()
-            .setMediaId(place.toString())
-            .setUri(song.uri)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(song.title)
-                    .setArtist(song.artist)
-                    .setAlbumTitle(song.album)
-                    .build(),
-            )
-            .build()
-    }
+    private fun item(q: PlayQueue, place: Int): MediaItem? =
+        song(q.id(place))?.let { mediaItem(it, place) }
 
     private fun previousItem(q: PlayQueue): MediaItem? =
         q.neighbour(-1, wraps(), ::exists)?.let { item(q, it) }
