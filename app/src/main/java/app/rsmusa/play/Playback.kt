@@ -16,6 +16,7 @@ import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,8 @@ object Playback : QueueEdits() {
     private var rules = EndRules()
     private var offload = true
     private var message: String? = null
+    /** The load of the saved queue. */
+    private lateinit var restored: Job
 
     private val _state = MutableStateFlow(PlayState())
     val state: StateFlow<PlayState> = _state
@@ -215,6 +218,28 @@ object Playback : QueueEdits() {
     fun seekTo(ms: Long) {
         player.seekTo(ms)
     }
+
+    /**
+     * Makes song [id] the current one, paused. Its place in the queue is used if it has one,
+     * else it is added after the current song. Already current, it keeps its position.
+     */
+    fun show(id: Long) {
+        main.launch {
+            // At a cold start the saved queue comes first, or this song would replace it.
+            restored.join()
+            player.pause()
+            if (current()?.id == id) return@launch
+            if (queue?.let { placeOf(it, id) } == null) playNext(longArrayOf(id))
+            val q = queue ?: return@launch
+            val place = placeOf(q, id) ?: return@launch
+            q.at = place
+            failures = 0
+            load(0, false)
+            savePlace()
+        }
+    }
+
+    private fun placeOf(q: PlayQueue, id: Long): Int? = (0 until q.size).firstOrNull { q.id(it) == id }
 
     fun toggleShuffle() {
         shuffle = !shuffle
@@ -450,7 +475,7 @@ object Playback : QueueEdits() {
     private fun restore() {
         val at = prefs.getInt("at", 0)
         val position = prefs.getLong("position", 0)
-        main.launch {
+        restored = main.launch {
             val store = Queues.store(Queues.current)
             val saved = withContext(Dispatchers.IO) { store.read() } ?: return@launch
             Library.songs.filterNotNull().first()

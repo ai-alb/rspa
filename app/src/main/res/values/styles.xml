@@ -3,5 +3,6 @@
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
     </style>
+    <style name="OverlayTheme" parent="android:Theme.Translucent.NoTitleBar" />
     <color name="launcher_green">#3DFF84</color>
 </resources>

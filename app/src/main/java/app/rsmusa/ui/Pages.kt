@@ -49,6 +49,11 @@ private const val ALL_SONGS = 6
 private const val SEARCH = 7
 private const val MENU = 8
 
+/** Set to have the player page shown, from outside the pages. */
+object ShowPlayer {
+    var asked by mutableStateOf(false)
+}
+
 /** The pages built so far, side by side in bar order. */
 private val BUILT = intArrayOf(QUEUE, PLAYER, FOLDERS, ALBUMS, ARTISTS, GENRES, ALL_SONGS, SEARCH)
 
@@ -92,6 +97,13 @@ fun Pages() {
         scope.launch { pager.scrollToPage(BUILT.indexOf(place)) }
     }
     val toPlayer = { go(PLAYER) }
+    LaunchedEffect(ShowPlayer.asked) {
+        if (ShowPlayer.asked) {
+            menu = false
+            toPlayer()
+            ShowPlayer.asked = false
+        }
+    }
     val openFolder: (String, Long) -> Unit = { path, id ->
         val place = BUILT[pager.currentPage]
         scope.fadeIn(fade)

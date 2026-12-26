@@ -28,6 +28,25 @@
             </intent-filter>
         </activity>
 
+        <!-- "Open with" of a file manager: a preview box over it. -->
+        <activity
+            android:name=".ui.PreviewActivity"
+            android:exported="true"
+            android:label="Play"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"
+            android:theme="@style/OverlayTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".play.PlaybackService"
             android:exported="true"
