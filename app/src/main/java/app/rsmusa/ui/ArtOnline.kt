@@ -73,6 +73,7 @@ fun ArtOnline(song: Song, onClose: () -> Unit, onPick: (PickedCover) -> Unit) {
         val name = album.text.toString().trim()
         found = emptyList()
         problems = emptyList()
+        waiting = 0
         if (by.isEmpty() && name.isEmpty()) return@LaunchedEffect
         waiting = ArtSite.entries.size
         ArtSite.entries.forEach { site ->

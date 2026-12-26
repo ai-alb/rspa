@@ -309,7 +309,19 @@ object Library {
      * time, then reads the library afresh. [onDone] runs on the main thread with the number of
      * files written and the number that did not take the change.
      */
-    fun retag(songs: List<Song>, changes: Map<String, String>, cover: CoverEdit?, onDone: (Int, Int) -> Unit) {
+    fun retag(songs: List<Song>, changes: Map<String, String>, cover: CoverEdit?, onDone: (Int, Int) -> Unit) =
+        write(songs, cover, { changes }, onDone)
+
+    /** As [retag], with changes of its own for each song, by song id. A song with none is left alone. */
+    fun retagEach(songs: List<Song>, changes: Map<Long, Map<String, String>>, onDone: (Int, Int) -> Unit) =
+        write(songs.filter { !changes[it.id].isNullOrEmpty() }, null, { changes.getValue(it.id) }, onDone)
+
+    private fun write(
+        songs: List<Song>,
+        cover: CoverEdit?,
+        changes: (Song) -> Map<String, String>,
+        onDone: (Int, Int) -> Unit,
+    ) {
         val wanted = songs.distinctBy { it.id }
         stopWriting = false
         _moving.value = "Saving\u2026"
@@ -321,7 +333,7 @@ object Library {
                 for ((i, song) in wanted.withIndex()) {
                     if (stopWriting) break
                     if (wanted.size > 1) _moving.value = "$SAVING_MANY${i + 1} / ${wanted.size}"
-                    val tags = TagWriter.save(context, song.path, changes, cover)
+                    val tags = TagWriter.save(context, song.path, changes(song), cover)
                     if (tags == null) failed++ else years[song.path] = yearIn(tags["DATE"])
                 }
                 if (years.isNotEmpty()) {

@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -166,6 +167,7 @@ private fun BatchPage(songs: List<Song>, filled: Map<String, String>) {
     var newCover by remember(songs) { mutableStateOf<CoverEdit?>(null) }
     var preview by remember(songs) { mutableStateOf<Bitmap?>(null) }
     var changing by remember(songs) { mutableStateOf(false) }
+    var finding by remember(songs) { mutableStateOf(false) }
 
     fun changes(): Map<String, String> = buildMap {
         SHARED_FIELDS.forEachIndexed { i, (name, _) ->
@@ -261,6 +263,21 @@ private fun BatchPage(songs: List<Song>, filled: Map<String, String>) {
                 lines = 3,
                 align = TextAlign.Center,
             )
+            // Ours, not in the reference app. It writes on its own, so typed fields are not mixed in.
+            Box(
+                centre
+                    .padding(top = shot(30f))
+                    .clickable {
+                        if (changes().isEmpty() && newCover == null) {
+                            finding = true
+                        } else {
+                            ToConfirm.ask("Discard changes?") { finding = true }
+                        }
+                    }
+                    .padding(horizontal = shot(30f), vertical = shot(20f)),
+            ) {
+                Label("FIND TAGS ONLINE", size = shotText(36f), color = Green, medium = true, spacing = shotText(3f))
+            }
             Label(
                 "For the following tags, some or all songs may have different values. If you write a value of a " +
                     "tag it will be applied to all songs. If you don\u2019t want to change a tag, then keep it blank.",
@@ -280,5 +297,6 @@ private fun BatchPage(songs: List<Song>, filled: Map<String, String>) {
         // No song's title in the web search for a picture of them all.
         CoverChangeBox(songs.first().copy(title = ""), take) { changing = false }
     }
+    if (finding) BatchTagsOnline(songs) { finding = false }
     if (!understood) Attention(songs.size) { understood = true }
 }

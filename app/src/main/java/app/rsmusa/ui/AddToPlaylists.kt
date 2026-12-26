@@ -195,7 +195,7 @@ private fun Tab(icon: ImageVector, name: String, on: Boolean, modifier: Modifier
 
 /** A square tick box; ticked it is green with a black + (to add) or - (to remove). */
 @Composable
-private fun Tick(on: Boolean, minus: Boolean) {
+internal fun Tick(on: Boolean, minus: Boolean) {
     val box = RoundedCornerShape(shot(6f))
     val look = if (on) Modifier.background(Green, box) else Modifier.border(shot(5f), Grey, box)
     Box(Modifier.size(shot(48f)).then(look), contentAlignment = Alignment.Center) {
