@@ -86,6 +86,12 @@ fun Pages() {
     var genre by rememberSaveable { mutableStateOf("") }
     // The song to point out on an album, artist or genre page reached from it, or 0.
     var tagTarget by rememberSaveable { mutableStateOf(0L) }
+    // Goes up with each jump from a song, so that the same jump made again blinks again. One for
+    // each page a jump can open, so that the others stay as they are.
+    var folderJump by rememberSaveable { mutableStateOf(0) }
+    var albumJump by rememberSaveable { mutableStateOf(0) }
+    var artistJump by rememberSaveable { mutableStateOf(0) }
+    var genreJump by rememberSaveable { mutableStateOf(0) }
     // Keeps a tab's place and search while something on it is open.
     val tabs = rememberSaveableStateHolder()
     var menu by remember { mutableStateOf(false) }
@@ -109,6 +115,7 @@ fun Pages() {
         folder = path
         ownSongs = ""
         target = id
+        folderJump++
         if (place != FOLDERS) from = place
         go(FOLDERS)
     }
@@ -120,22 +127,27 @@ fun Pages() {
         when (tag) {
             TagLink.ALBUM -> {
                 album = "${song.albumId}\n${song.album}"
+                albumJump++
                 go(ALBUMS)
             }
             TagLink.ARTIST -> {
                 artist = key(song.artist)
+                artistJump++
                 go(ARTISTS)
             }
             TagLink.ALBUM_ARTIST -> {
                 artist = key(song.albumArtist)
+                artistJump++
                 go(ARTISTS)
             }
             TagLink.COMPOSER -> {
                 artist = key(song.composer)
+                artistJump++
                 go(ARTISTS)
             }
             TagLink.GENRE -> {
                 genre = key(song.genre)
+                genreJump++
                 go(GENRES)
             }
         }
@@ -188,7 +200,7 @@ fun Pages() {
                         val back = { album = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(album) {
-                            FolderPage(state, album, tagTarget, back, toPlayer, openFolder, bar, albumName(album), albumMember(album), "album:$album", kinds = NAME_CARDS)
+                            FolderPage(state, album, tagTarget, back, toPlayer, openFolder, bar, albumName(album), albumMember(album), "album:$album", kinds = NAME_CARDS, jump = albumJump)
                         }
                     }
                     ARTISTS -> if (artist.isEmpty()) {
@@ -199,7 +211,7 @@ fun Pages() {
                         val back = { artist = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(artist) {
-                            FolderPage(state, artist, tagTarget, back, toPlayer, openFolder, bar, groupName(artist), groupMember(artist), "artist:$artist", kinds = listOf(CardKind.ALBUMS))
+                            FolderPage(state, artist, tagTarget, back, toPlayer, openFolder, bar, groupName(artist), groupMember(artist), "artist:$artist", kinds = listOf(CardKind.ALBUMS), jump = artistJump)
                         }
                     }
                     GENRES -> if (genre.isEmpty()) {
@@ -210,7 +222,7 @@ fun Pages() {
                         val back = { genre = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(genre) {
-                            FolderPage(state, genre, tagTarget, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre), "genre:$genre", kinds = CardKind.entries)
+                            FolderPage(state, genre, tagTarget, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre), "genre:$genre", kinds = CardKind.entries, jump = genreJump)
                         }
                     }
                     PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
@@ -315,7 +327,7 @@ fun Pages() {
                         } else {
                             BackHandler(enabled = shown, onBack = back)
                             key(folder) {
-                                FolderPage(state, folder, target, back, toPlayer, openFolder, bar)
+                                FolderPage(state, folder, target, back, toPlayer, openFolder, bar, jump = folderJump)
                             }
                         }
                     }

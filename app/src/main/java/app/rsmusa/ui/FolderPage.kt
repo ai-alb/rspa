@@ -78,6 +78,8 @@ fun FolderPage(
     kinds: List<CardKind> = emptyList(),
     /** Set on a playlist's page. */
     own: PlaylistActions? = null,
+    /** Counts the jumps made to [target]. */
+    jump: Int = 0,
 ) {
     val library by Library.songs.collectAsStateWithLifecycle()
     // Already sorted by title, like the whole library.
@@ -118,12 +120,15 @@ fun FolderPage(
     val menus = remember(folder) { Menus() }
     menus.queueName = heading ?: title(folder)
     val found = ids.indexOf(target)
-    var pointed by rememberSaveable(folder, target) { mutableStateOf(false) }
+    // The jump already pointed out. It is compared, not reset by keys: a page that comes back
+    // restores this whatever the keys are then.
+    val asked = "$folder\n$target\n$jump"
+    var pointed by rememberSaveable { mutableStateOf("") }
     val head = remember(folder) { HeadScroll() }
     val pointer = rememberPointer(listState, { head.fold() }) { id -> list?.indexOfFirst { it.id == id } ?: -1 }
-    val blink = remember(folder, target) { Animatable(1f) }
-    LaunchedEffect(folder, target, found >= 0) {
-        if (pointed || found < 0) return@LaunchedEffect
+    val blink = remember(asked) { Animatable(1f) }
+    LaunchedEffect(asked, found >= 0) {
+        if (pointed == asked || found < 0) return@LaunchedEffect
         listState.scrollToItem((found - 2).coerceAtLeast(0))
         delay(BLINK_DELAY_MS)
         // Measured by now.
@@ -134,7 +139,7 @@ fun FolderPage(
             }
         }
         blink.snapTo(1f)
-        pointed = true
+        pointed = asked
     }
 
     val selection = selectionOf(picking)
