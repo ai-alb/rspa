@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.TextStyle
 import app.rsmusa.data.Art
 import app.rsmusa.data.ArtInfo
 import app.rsmusa.data.CoverEdit
+import app.rsmusa.data.TagFound
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
 import app.rsmusa.data.TagWriter
@@ -159,6 +161,22 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var changing by remember { mutableStateOf(ToEdit.picture) }
     var words by remember { mutableStateOf(false) }
+    var finding by remember { mutableStateOf(false) }
+
+    fun field(name: String) = fields[FIELDS.indexOfFirst { it.first == name }]
+
+    /** Puts what the site knows into the boxes. The file is written by the check mark, as ever. */
+    fun fill(found: TagFound) {
+        listOf(
+            "TITLE" to found.title,
+            "ARTIST" to found.artist,
+            "ALBUM" to found.album,
+            "DATE" to found.year,
+            "TRACKNUMBER" to found.track,
+        ).forEach { (name, value) ->
+            if (value.isNotEmpty()) field(name).setTextAndPlaceCursorAtEnd(value)
+        }
+    }
 
     /** Only the fields typed in: the others are left exactly as the file has them. */
     fun changes(): Map<String, String> = buildMap {
@@ -248,6 +266,22 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
                     spacing = shotText(3f),
                 )
             }
+            // Ours, not in the reference app.
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = shot(45f))
+                    .clickable { finding = true }
+                    .padding(horizontal = shot(30f), vertical = shot(20f)),
+            ) {
+                Label(
+                    "FIND TAGS ONLINE",
+                    size = shotText(36f),
+                    color = Green,
+                    medium = true,
+                    spacing = shotText(3f),
+                )
+            }
             Spacer(Modifier.height(shot(10f)))
             FIELDS.forEachIndexed { i, (_, name) -> TagField(name, fields[i]) }
         }
@@ -260,6 +294,16 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
         CoverChangeBox(song, take) { changing = false }
     }
     if (words) LyricsEditor(song, inTag = true) { words = false }
+    if (finding) {
+        TagsOnline(
+            field("ARTIST").text.toString(),
+            field("TITLE").text.toString().ifEmpty { song.title },
+            onClose = { finding = false },
+        ) {
+            fill(it)
+            finding = false
+        }
+    }
 }
 
 @Composable

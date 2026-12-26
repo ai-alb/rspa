@@ -147,7 +147,7 @@ fun ArtOnline(song: Song, onClose: () -> Unit, onPick: (PickedCover) -> Unit) {
 }
 
 @Composable
-private fun ArtWords(hint: String, words: TextFieldState, onSearch: () -> Unit) {
+internal fun ArtWords(hint: String, words: TextFieldState, onSearch: () -> Unit) {
     BasicTextField(
         state = words,
         decorator = { field ->

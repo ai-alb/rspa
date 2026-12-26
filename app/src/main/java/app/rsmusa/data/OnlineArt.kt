@@ -30,7 +30,7 @@ object OnlineArt {
     private const val TIMEOUT_MS = 10_000
     private const val MAX_PICTURE = 10 * 1024 * 1024
     private const val REDIRECTS = 5
-    private const val AGENT = "rsmusa ( https://github.com/ai-alb/rspa )"
+    const val AGENT = "rsmusa ( https://github.com/ai-alb/rspa )"
     private const val NETEASE = "https://music.163.com/"
 
     /** A picture is only fetched from the sites asked and the hosts they keep pictures on. */
@@ -190,20 +190,20 @@ object OnlineArt {
         all.toByteArray().takeIf { it.size <= MAX_PICTURE }
     }
 
-    private fun json(address: String, headers: Map<String, String>): JSONObject {
+    internal fun json(address: String, headers: Map<String, String>): JSONObject {
         val reply = Web.ask(address, headers)
         if (reply.code != Web.OK) throw IOException("error ${reply.code}")
         return JSONObject(reply.body)
     }
 
-    private fun objects(from: JSONObject, name: String): List<JSONObject> {
+    internal fun objects(from: JSONObject, name: String): List<JSONObject> {
         val array = from.optJSONArray(name) ?: return emptyList()
         return (0 until array.length()).mapNotNull { array.optJSONObject(it) }
     }
 
     /** A JSON null would read as the word "null". */
-    private fun text(from: JSONObject, name: String): String =
+    internal fun text(from: JSONObject, name: String): String =
         if (from.isNull(name)) "" else from.optString(name).trim()
 
-    private fun encode(words: String): String = URLEncoder.encode(words, "UTF-8")
+    internal fun encode(words: String): String = URLEncoder.encode(words, "UTF-8")
 }
