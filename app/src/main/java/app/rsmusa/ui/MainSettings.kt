@@ -1,5 +1,7 @@
 package app.rsmusa.ui
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,10 +68,18 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
     }
     when (at) {
         SettingsAt.TOP -> SettingsPage(at.title, back) {
+            val context = LocalContext.current
             MenuRow(Icons.Palette, "Interface") { at = SettingsAt.INTERFACE }
             MenuRow(Icons.VolumeUp, "Audio") { at = SettingsAt.AUDIO }
             MenuRow(Icons.Genre, "Song library and tags") { at = SettingsAt.LIBRARY }
             MenuRow(Icons.Headphones, "Headset, Bluetooth and speakers") { at = SettingsAt.HEADSET }
+            // Android's own page: the only one that can give back a permission refused at the start.
+            MenuRow(Icons.Notifications, "Notifications") {
+                context.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                )
+            }
             MenuRow(Icons.AppSettings, "Advanced") { at = SettingsAt.ADVANCED }
         }
         SettingsAt.INTERFACE -> SettingsPage(at.title, back) {
