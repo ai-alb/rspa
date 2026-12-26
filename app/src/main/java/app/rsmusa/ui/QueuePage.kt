@@ -100,6 +100,9 @@ fun QueuePage(
     }
     LaunchedEffect(query) { if (query.isNotBlank()) listState.scrollToItem(0) }
 
+    // Held here, not in the More menu: the menu is gone while the save box is open.
+    val export = rememberM3uExport(remember(all) { all.map { it.song } })
+
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
             Row(
@@ -194,7 +197,7 @@ fun QueuePage(
             onFolder,
             onRemove = { Playback.remove(menuPlace, it.id) },
         )
-        if (more) QueueMore(all.map { it.song }, selection::begin) { more = false }
+        if (more) QueueMore(all.map { it.song }, export, selection::begin) { more = false }
         if (sorting) {
             // Nothing is marked: each pick reorders the queue once.
             SortBox("Sort songs in selected queue", QUEUE_SORTS, -1, { choice ->

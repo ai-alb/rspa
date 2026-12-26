@@ -28,7 +28,7 @@ private const val SHARE_LIMIT = 500
 
 /** The small menu of the queue's header. */
 @Composable
-fun QueueMore(songs: List<Song>, onSelect: () -> Unit, onClose: () -> Unit) {
+fun QueueMore(songs: List<Song>, onExport: () -> Unit, onSelect: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().noSwipe().pointerInput(Unit) { detectTapGestures { onClose() } }) {
@@ -47,7 +47,10 @@ fun QueueMore(songs: List<Song>, onSelect: () -> Unit, onClose: () -> Unit) {
                     onClose()
                     share(context, songs)
                 }
-                MenuItem(Icons.Save, "Export as .M3U file", start) { later(context) }
+                MenuItem(Icons.Save, "Export as .M3U file", start) {
+                    onClose()
+                    onExport()
+                }
                 MenuItem(Icons.Check, "Select multiple", start) {
                     onClose()
                     onSelect()
