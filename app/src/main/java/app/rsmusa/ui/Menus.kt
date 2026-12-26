@@ -64,13 +64,13 @@ fun Popup(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
 
 /** One line of a menu: icon, then words. */
 @Composable
-fun MenuItem(icon: ImageVector, name: String, onClick: () -> Unit) {
+fun MenuItem(icon: ImageVector, name: String, start: Float = 64f, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = shot(127f))
             .clickable(onClick = onClick)
-            .padding(start = shot(64f), end = shot(30f)),
+            .padding(start = shot(start), end = shot(30f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(icon, null, Modifier.size(shot(60f)), alpha = 0.75f)
@@ -78,13 +78,14 @@ fun MenuItem(icon: ImageVector, name: String, onClick: () -> Unit) {
     }
 }
 
+/** A line between two groups of a menu: thick from edge to edge, thin when drawn [inset] from both sides. */
 @Composable
-fun MenuDivider(inset: Float = 0f) {
+fun MenuDivider(inset: Float = 0f, thick: Boolean = inset == 0f) {
     Box(
         Modifier
-            .padding(horizontal = shot(inset), vertical = shot(2f))
+            .padding(horizontal = shot(inset), vertical = shot(if (thick) 11f else 12f))
             .fillMaxWidth()
-            .height(shot(if (inset == 0f) 4f else 2f))
+            .height(shot(if (thick) 4f else 2f))
             .background(Edge),
     )
 }
@@ -206,11 +207,13 @@ private fun SongMenu(song: Song, menus: Menus, onPlayer: () -> Unit, onPlaySong:
     val one = longArrayOf(song.id)
     Popup(close) {
         Label(
-            song.title,
-            Modifier.padding(start = shot(63f), top = shot(50f), end = shot(40f), bottom = shot(20f)),
-            size = shotText(47f),
+            song.shownTitle,
+            Modifier.padding(start = shot(63f), top = shot(70f), end = shot(40f), bottom = shot(35f)),
+            size = shotText(52f),
             bold = true,
+            lines = 2,
         )
+        MenuDivider()
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             MenuItem(Icons.Info, "Song info") {
                 close()
@@ -221,6 +224,7 @@ private fun SongMenu(song: Song, menus: Menus, onPlayer: () -> Unit, onPlaySong:
                 if (onPlaySong != null) onPlaySong(song) else Playback.play(one, 0)
                 onPlayer()
             }
+            MenuDivider()
             MenuItem(Icons.Next, "Play after current song") {
                 close()
                 Playback.playNext(one)
@@ -229,15 +233,15 @@ private fun SongMenu(song: Song, menus: Menus, onPlayer: () -> Unit, onPlaySong:
                 close()
                 Playback.addToQueue(one)
             }
+            MenuItem(Icons.Queue, "Add to a queue", onClick = soon)
+            MenuItem(Icons.PlaylistAdd, "Add to playlists", onClick = soon)
+            MenuDivider()
+            MenuItem(Icons.HeartFull, "Add to favorites", onClick = soon)
             MenuDivider(inset = 63f)
-            MenuItem(Icons.HeartFull, "Add to favorites", soon)
-            MenuItem(Icons.Queue, "Add to a queue", soon)
-            MenuItem(Icons.PlaylistAdd, "Add to playlists", soon)
-            MenuDivider(inset = 63f)
-            MenuItem(Icons.Edit, "Edit tags", soon)
-            MenuItem(Icons.FolderMove, "Move to a folder", soon)
-            MenuItem(Icons.FolderCopy, "Copy to a folder", soon)
-            MenuItem(Icons.Delete, "Delete permanently", soon)
+            MenuItem(Icons.Edit, "Edit tags", onClick = soon)
+            MenuItem(Icons.FolderMove, "Move to a folder", onClick = soon)
+            MenuItem(Icons.FolderCopy, "Copy to a folder", onClick = soon)
+            MenuItem(Icons.Delete, "Delete permanently", onClick = soon)
         }
     }
 }
@@ -248,23 +252,26 @@ fun PlayerMenu(onInfo: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val soon = { later(context) }
     Popup(onClose) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            MenuItem(Icons.Info, "Song info") {
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = shot(25f)),
+        ) {
+            val start = 77f
+            MenuItem(Icons.Info, "Song info", start) {
                 onClose()
                 onInfo()
             }
-            MenuItem(Icons.HeartFull, "Add to favorites", soon)
-            MenuDivider(inset = 63f)
-            MenuItem(Icons.QueuePlay, "Add to a queue", soon)
-            MenuItem(Icons.PlaylistAdd, "Add to playlists", soon)
-            MenuDivider(inset = 63f)
-            MenuItem(Icons.Edit, "Edit tags", soon)
-            MenuItem(Icons.FolderMove, "Move to a folder", soon)
-            MenuItem(Icons.FolderCopy, "Copy to a folder", soon)
-            MenuItem(Icons.Delete, "Delete permanently", soon)
-            MenuDivider()
-            MenuItem(Icons.Camera, "Share ScreenShot", soon)
-            MenuItem(Icons.Flame, "Most played", soon)
+            MenuItem(Icons.HeartFull, "Add to favorites", start, soon)
+            MenuDivider(inset = 76f)
+            MenuItem(Icons.QueuePlay, "Add to a queue", start, soon)
+            MenuItem(Icons.PlaylistAdd, "Add to playlists", start, soon)
+            MenuDivider(inset = 76f)
+            MenuItem(Icons.Edit, "Edit tags", start, soon)
+            MenuItem(Icons.FolderMove, "Move to a folder", start, soon)
+            MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
+            MenuItem(Icons.Delete, "Delete permanently", start, soon)
+            MenuDivider(inset = 13f, thick = true)
+            MenuItem(Icons.Camera, "Share ScreenShot", start, soon)
+            MenuItem(Icons.Flame, "Most played", start, soon)
         }
     }
 }

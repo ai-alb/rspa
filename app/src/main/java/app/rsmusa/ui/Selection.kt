@@ -227,21 +227,21 @@ private fun Options(picked: List<Song>, selection: Selection, onPlayer: () -> Un
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     MenuItem(Icons.Play, "Play") { act({ Playback.play(it, 0) }, true) }
                     MenuItem(Icons.Shuffle, "Shuffle and play") { act(Playback::shuffleAll, true) }
-                    MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", soon)
+                    MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", onClick = soon)
                     MenuDivider()
                     MenuItem(Icons.Next, "Play after current song") { act(Playback::playNext) }
                     MenuItem(Icons.QueuePlay, "Add to currently playing queue") { act(Playback::addToQueue) }
-                    MenuItem(Icons.Queue, "Add to a queue", soon)
-                    MenuItem(Icons.PlaylistAdd, "Add to playlists", soon)
+                    MenuItem(Icons.Queue, "Add to a queue", onClick = soon)
+                    MenuItem(Icons.PlaylistAdd, "Add to playlists", onClick = soon)
                     MenuDivider()
-                    MenuItem(Icons.HeartFull, "Add to favorites", soon)
-                    MenuItem(Icons.Heart, "Remove from favorites", soon)
+                    MenuItem(Icons.HeartFull, "Add to favorites", onClick = soon)
+                    MenuItem(Icons.Heart, "Remove from favorites", onClick = soon)
                     MenuDivider(inset = 63f)
-                    MenuItem(Icons.Edit, "Edit tags", soon)
-                    MenuItem(Icons.FolderMove, "Move to a folder", soon)
-                    MenuItem(Icons.FolderCopy, "Copy to a folder", soon)
-                    MenuItem(Icons.History, "Clear playback history", soon)
-                    MenuItem(Icons.Delete, "Delete permanently", soon)
+                    MenuItem(Icons.Edit, "Edit tags", onClick = soon)
+                    MenuItem(Icons.FolderMove, "Move to a folder", onClick = soon)
+                    MenuItem(Icons.FolderCopy, "Copy to a folder", onClick = soon)
+                    MenuItem(Icons.History, "Clear playback history", onClick = soon)
+                    MenuItem(Icons.Delete, "Delete permanently", onClick = soon)
                 }
                 Box(Modifier.fillMaxWidth().height(shot(2f)).background(Edge))
                 Row(
