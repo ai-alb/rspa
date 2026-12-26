@@ -23,6 +23,7 @@ object TabSettings {
     private const val ARTIST_KIND = "artist_kind"
     private const val ARTIST_INFO = "artist_info"
     private const val GENRE_INFO = "genre_info"
+    private const val ARTIST_ALBUM_SORT = "artist_album_sort"
     private const val GENRE_SEARCH = "genre_search"
     private const val GENRE_SPLIT = "genre_split"
 
@@ -72,6 +73,10 @@ object TabSettings {
     var genreInfo by mutableIntStateOf(0)
         private set
 
+    /** The order of an artist's album cards: the place of the choice in its box. */
+    var artistAlbumSort by mutableIntStateOf(0)
+        private set
+
     /** The chosen button of the Artists tab. */
     var artistKind by mutableIntStateOf(0)
         private set
@@ -93,6 +98,7 @@ object TabSettings {
         genreSplit = prefs.getBoolean(GENRE_SPLIT, true)
         artistInfo = prefs.getInt(ARTIST_INFO, 0)
         genreInfo = prefs.getInt(GENRE_INFO, 0)
+        artistAlbumSort = prefs.getInt(ARTIST_ALBUM_SORT, 0)
     }
 
     fun showFolderSearch(on: Boolean) {
@@ -158,6 +164,11 @@ object TabSettings {
     fun useArtistInfo(choice: Int) {
         artistInfo = choice
         prefs.edit().putInt(ARTIST_INFO, choice).apply()
+    }
+
+    fun useArtistAlbumSort(choice: Int) {
+        artistAlbumSort = choice
+        prefs.edit().putInt(ARTIST_ALBUM_SORT, choice).apply()
     }
 
     fun useGenreInfo(choice: Int) {

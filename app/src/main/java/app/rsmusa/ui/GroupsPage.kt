@@ -65,6 +65,8 @@ private class Group(
     val durationMs: Long,
     /** The date of its newest song. */
     val modified: Long,
+    /** The year of its newest song, or 0. */
+    val year: Int,
 )
 
 private enum class GroupSort(val title: String) {
@@ -78,6 +80,8 @@ private val GROUP_SORTS: List<String> = GroupSort.entries.flatMap { directions(i
 
 /** The second line of a row, or null for none. [info] is the saved choice, [sort] the sort in use. */
 private fun groupExtra(group: Group, info: Int, sort: Int): String? {
+    // The one choice with no sort of its own.
+    if (info == 5) return group.year.takeIf { it > 0 }?.toString()
     val shown = when (info) {
         0 -> GroupSort.entries.getOrNull(sort / 2)
         2 -> GroupSort.COUNT
@@ -101,7 +105,7 @@ private val madeGroups = HashMap<GroupField, MadeGroups>()
 
 private fun groupsOf(songs: Songs, field: GroupField): List<Group> =
     songs.list.groupBy { field.of(it).ifEmpty { "<unknown>" } }.map { (name, own) ->
-        Group(name, own.size, own.sumOf { it.durationMs }, own.maxOf { it.modified })
+        Group(name, own.size, own.sumOf { it.durationMs }, own.maxOf { it.modified }, own.maxOf { it.year })
     }.sortedWith(compareBy<Group, Any>(nameOrder()) { it.name })
 
 /** The name in an opened artist's or genre's key. */

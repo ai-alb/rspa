@@ -66,7 +66,7 @@ private val FOLDER_INFO = listOf(
 )
 
 /** The choices for the rows of artists and genres. */
-private val GROUP_INFO = FOLDER_INFO
+private val GROUP_INFO = FOLDER_INFO + "Year"
 
 /** The settings of the Folders tab. */
 @Composable
@@ -154,8 +154,8 @@ fun AlbumSettings(onClose: () -> Unit) {
 /** The settings of the Artists tab. */
 @Composable
 fun ArtistSettings(onClose: () -> Unit) {
-    val context = LocalContext.current
     var info by remember { mutableStateOf(false) }
+    var sorting by remember { mutableStateOf(false) }
     SettingsPage("Artists", onClose) {
         SettingRow("Show extra info in the list of artists") { info = true }
         SwitchRow(
@@ -163,13 +163,19 @@ fun ArtistSettings(onClose: () -> Unit) {
             TabSettings.artistSplit,
             TabSettings::splitArtists,
         )
-        SettingRow("Sort albums of an artist/album-artist/composer") { later(context) }
+        SettingRow("Sort albums of an artist/album-artist/composer") { sorting = true }
         SwitchRow("Quick search box", TabSettings.artistSearch, TabSettings::showArtistSearch)
     }
     if (info) {
         ChoiceBox("Show extra info in the list of artists", GROUP_INFO, TabSettings.artistInfo, {
             TabSettings.useArtistInfo(it)
         }) { info = false }
+    }
+    if (sorting) {
+        val sorts = directions("Name") + directions("Year")
+        ChoiceBox("Sort albums of an artist/album-artist/composer", sorts, TabSettings.artistAlbumSort, {
+            TabSettings.useArtistAlbumSort(it)
+        }) { sorting = false }
     }
 }
 

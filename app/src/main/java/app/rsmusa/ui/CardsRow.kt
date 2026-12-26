@@ -66,24 +66,35 @@ class Card(val key: String, val name: String, val songs: List<Song>)
 /** The pick that lets no song through. No card has this key. */
 private const val NO_CARD = "\u0000"
 
-/** The cards of [songs] by [kind], in name order. */
-fun cardsOf(songs: List<Song>, kind: CardKind): List<Card> {
+/**
+ * The cards of [songs] by [kind]. [sort] is 0 or 1 for name order up or down, 2 or 3 for the
+ * year of the newest song up or down.
+ */
+fun cardsOf(songs: List<Song>, kind: CardKind, sort: Int = 0): List<Card> {
     val collator = nameOrder()
     return songs.groupBy { kind.keyOf(it) }
         .map { (key, own) ->
             Card(key, if (kind == CardKind.ALBUMS) key.substringAfter('\n') else key, own)
         }
         .sortedWith { a, b -> collator.compare(a.name, b.name) }
+        .let { named ->
+            when (sort) {
+                1 -> named.asReversed()
+                2 -> named.sortedBy { card -> card.songs.maxOf { it.year } }
+                3 -> named.sortedByDescending { card -> card.songs.maxOf { it.year } }
+                else -> named
+            }
+        }
 }
 
 /** The cards of [songs], made off the main thread. Empty while there is nothing to split. */
 @Composable
-fun rememberCards(songs: List<Song>?, kind: CardKind?): List<Card> {
-    val cards by produceState(emptyList<Card>(), songs, kind) {
+fun rememberCards(songs: List<Song>?, kind: CardKind?, sort: Int = 0): List<Card> {
+    val cards by produceState(emptyList<Card>(), songs, kind, sort) {
         value = if (songs == null || kind == null) {
             emptyList()
         } else {
-            withContext(Dispatchers.Default) { cardsOf(songs, kind) }
+            withContext(Dispatchers.Default) { cardsOf(songs, kind, sort) }
         }
     }
     return cards

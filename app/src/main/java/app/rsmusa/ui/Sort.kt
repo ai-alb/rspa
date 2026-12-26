@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 // A sort choice is one number: the field's place times two, plus one when descending. It is saved, so
 // a field keeps its place in the enum; new ones go at the end.
 
-private enum class SongSort(val title: String) {
+enum class SongSort(val title: String) {
     TITLE("Title"),
     FILE_NAME("File name"),
     FILE_PATH("File address"),

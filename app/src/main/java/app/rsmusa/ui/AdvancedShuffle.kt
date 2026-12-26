@@ -14,35 +14,51 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
 import app.rsmusa.play.Playback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** What a song is grouped by in an advanced shuffle. */
-enum class ShuffleBy(val label: String, val key: (Song) -> Any) {
-    ALBUMS("Shuffle albums", { it.albumId }),
-    ARTISTS("Shuffle artists", { it.artist }),
-    ALBUM_ARTISTS("Shuffle album-artists", { it.albumArtist }),
-    COMPOSERS("Shuffle composers", { it.composer }),
-    GENRES("Shuffle genres", { it.genre }),
-    FOLDERS("Shuffle folders", { it.path.substringBeforeLast('/') }),
-}
+/** Album order, and track order inside one album. */
+private val BY_ALBUM = listOf(SongSort.TRACK, SongSort.ALBUM)
 
 /**
- * [items] with their groups in random order and the songs of a group together. An album plays in
- * disc and track order; the other groups keep the order of [items].
+ * What a song is grouped by in an advanced shuffle. [sorts] are the sorts of the songs inside a
+ * group, the last one counting most; none means a random order.
  */
-fun <T> groupShuffled(items: List<T>, by: ShuffleBy, song: (T) -> Song): List<T> =
-    items.groupBy { by.key(song(it)) }.values.shuffled().flatMap { group ->
-        if (by == ShuffleBy.ALBUMS) group.sortedBy { song(it).track } else group
+enum class ShuffleBy(val label: String, val sorts: List<SongSort>, val key: (Song) -> Any) {
+    ALBUMS("Shuffle albums", listOf(SongSort.TRACK), { it.albumId }),
+    ARTISTS("Shuffle artists", BY_ALBUM, { it.artist }),
+    ALBUM_ARTISTS("Shuffle album-artists", BY_ALBUM, { it.albumArtist }),
+    COMPOSERS("Shuffle composers", BY_ALBUM, { it.composer }),
+    GENRES("Shuffle genres", emptyList(), { it.genre }),
+    FOLDERS("Shuffle folders", listOf(SongSort.TITLE), { it.path.substringBeforeLast('/') }),
+}
+
+/** [items] with their groups in random order and the songs of a group together. */
+fun <T> groupShuffled(items: List<T>, by: ShuffleBy, song: (T) -> Song): List<T> {
+    val ordered = if (by.sorts.isEmpty()) {
+        items.shuffled()
+    } else {
+        // The whole list is sorted once; grouping keeps that order inside each group.
+        var songs = byText(items.map(song).distinctBy { it.id }) { it.title }
+        for (sort in by.sorts) if (sort != SongSort.TITLE) songs = sortSongs(songs, sort.ordinal * 2)
+        val rank = HashMap<Long, Int>(songs.size * 2)
+        songs.forEachIndexed { i, one -> rank[one.id] = i }
+        items.sortedBy { rank.getValue(song(it).id) }
     }
+    return ordered.groupBy { by.key(song(it)) }.values.shuffled().flatten()
+}
 
 /** The box asking what to shuffle by, open while [asked] is set. */
 object ToAdvancedShuffle {
-    class Asked(val onPick: (ShuffleBy, () -> Unit) -> Unit)
+    class Asked(val onPick: suspend (ShuffleBy, () -> Unit) -> Unit)
 
     var asked by mutableStateOf<Asked?>(null)
         private set
@@ -52,7 +68,9 @@ object ToAdvancedShuffle {
         if (ids.isEmpty()) return
         asked = Asked { by, toPlayer ->
             val byId = Library.songs.value?.byId.orEmpty()
-            val songs = groupShuffled(ids.toList().mapNotNull { byId[it] }, by) { it }
+            val songs = withContext(Dispatchers.Default) {
+                groupShuffled(ids.toList().mapNotNull { byId[it] }, by) { it }
+            }
             if (songs.isNotEmpty()) {
                 Playback.playInOrder(LongArray(songs.size) { songs[it].id }, name)
                 done()
@@ -73,6 +91,8 @@ object ToAdvancedShuffle {
 
 @Composable
 fun AdvancedShuffleBox(onPlayer: () -> Unit) {
+    // Kept while the box is shut, so that the sorting outlives it.
+    val scope = rememberCoroutineScope()
     val asked = ToAdvancedShuffle.asked ?: return
     Popup(ToAdvancedShuffle::done) {
         Row(
@@ -90,7 +110,7 @@ fun AdvancedShuffleBox(onPlayer: () -> Unit) {
                         .height(shot(127f))
                         .clickable {
                             ToAdvancedShuffle.done()
-                            asked.onPick(by, onPlayer)
+                            scope.launch { asked.onPick(by, onPlayer) }
                         }
                         .padding(start = shot(63f)),
                     contentAlignment = Alignment.CenterStart,

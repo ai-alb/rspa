@@ -102,7 +102,9 @@ fun FolderPage(
     var choosing by remember { mutableStateOf(false) }
     // The kept choice may be from before the tab's split switch was changed.
     val shownKind = kind?.takeIf { it in kinds } ?: first
-    val cards = rememberCards(all, shownKind)
+    // Only an artist's and composer's albums follow the sort picked in the Artists settings.
+    val cardSort = if (picking.startsWith("artist:")) TabSettings.artistAlbumSort else 0
+    val cards = rememberCards(all, shownKind, cardSort)
     // The songs of the cards that are in.
     val inCards = remember(all, shownKind, picked) {
         if (shownKind == null || picked == null) all else all?.filter { shownKind.keyOf(it) == picked }
