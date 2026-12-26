@@ -117,7 +117,12 @@ class Sorted(val choice: Int, val list: List<Song>?)
 private class Made(val from: List<Song>, val stats: Map<String, Stat>?, val to: Sorted)
 
 /** The last order made for each page, so that coming back to it does not sort again. */
-private val made = HashMap<String, Made>()
+private val made = object : LinkedHashMap<String, Made>(16, 0.75f, true) {
+    // Only the pages used last: each entry holds two lists of songs.
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Made>) = size > KEPT_SORTS
+}
+
+private const val KEPT_SORTS = 8
 
 /** [songs], already in title order, sorted as [choice] says, off the main thread. */
 @Composable
