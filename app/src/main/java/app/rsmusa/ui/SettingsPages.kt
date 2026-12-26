@@ -235,7 +235,7 @@ fun SettingRow(title: String, value: String? = null, enabled: Boolean = true, on
     ) {
         Label(title, size = shotText(42f), color = if (enabled) Color.White else Disabled, lines = 2)
         if (value != null) {
-            Label(value, size = shotText(37f), color = if (enabled) Grey else Disabled, lines = 2)
+            Label(value, size = shotText(37f), color = if (enabled) Grey else Disabled, lines = 4)
         }
     }
 }
@@ -272,7 +272,7 @@ fun Switch(on: Boolean) {
 
 /** One choice out of a few; picking one closes the box. */
 @Composable
-private fun ChoiceBox(
+fun ChoiceBox(
     heading: String,
     choices: List<String>,
     chosen: Int,
@@ -298,7 +298,7 @@ private fun ChoiceBox(
                             onPick(i)
                             onClose()
                         }
-                        .padding(start = shot(69f), end = shot(40f)),
+                        .padding(start = shot(69f), end = shot(40f), top = shot(16f), bottom = shot(16f)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -307,7 +307,7 @@ private fun ChoiceBox(
                     ) {
                         if (i == chosen) Box(Modifier.size(shot(28f)).background(Green, CircleShape))
                     }
-                    Label(name, Modifier.padding(start = shot(69f)), size = shotText(46f), lines = 2)
+                    Label(name, Modifier.padding(start = shot(69f)), size = shotText(46f), lines = 5)
                 }
             }
         }

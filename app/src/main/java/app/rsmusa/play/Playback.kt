@@ -159,23 +159,26 @@ object Playback : QueueEdits() {
         }
     }
 
-    /** Restarts the song, or goes back one if it has only just begun. */
+    /**
+     * Goes back a song. Unless the settings say to always do so, a song that has played for a
+     * while starts again instead.
+     */
     fun previous() {
         if (rules.songEnd == SongEnd.ONE) {
             player.seekTo(0)
-        } else if (atStart() && again()) {
+        } else if (!Behaviour.previousAlways && player.currentPosition > REPLAY_AFTER_MS) {
+            player.seekTo(0)
+        } else if (player.hasPreviousMediaItem()) {
+            player.seekToPreviousMediaItem()
+        } else if (again()) {
             // A repeated queue goes round from its first song to its last.
             wrapBack()
-        } else if (atStart() && queueBeside(-1) != null) {
+        } else if (queueBeside(-1) != null) {
             jumpQueue(-1, player.playWhenReady, ended = false)
         } else {
-            player.seekToPrevious()
+            player.seekTo(0)
         }
     }
-
-    /** At the first song, and early enough in it that "previous" means the song before. */
-    private fun atStart() =
-        !player.hasPreviousMediaItem() && player.currentPosition <= player.maxSeekToPreviousPosition
 
     /**
      * To the neighbouring song, however far this one has played. False at an end of a queue that
@@ -483,4 +486,5 @@ object Playback : QueueEdits() {
     }
 
     private const val MAX_FAILURES = 5
+    private const val REPLAY_AFTER_MS = 10_000L
 }

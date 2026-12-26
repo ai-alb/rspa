@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +45,14 @@ enum class SettingsAt(val title: String) {
     TO_SCAN("Folders to scan"),
     EXCLUDED("Excluded folders"),
 }
+
+private const val PREVIOUS_TITLE = "Previous-song button behaviour"
+private const val PREVIOUS_ABOUT =
+    "Decides what to do when you tap on previous song button either from player, notification, lockscreen or headset"
+private val PREVIOUS_CHOICES = listOf(
+    "Always play previous song",
+    "If current song is played for more than 10 seconds then Replay the song, else Play previous song",
+)
 
 /** Where Back leads from [at], or null out of the settings. */
 private fun above(at: SettingsAt): SettingsAt? = when (at) {
@@ -111,6 +120,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
         }
         SettingsAt.ADVANCED -> SettingsPage(at.title, back) {
             val context = LocalContext.current
+            var previous by remember { mutableStateOf(false) }
             CheckRow(
                 "Stop playing music and close the app when the app is swiped and removed from recent apps",
                 Behaviour.stopOnSwipe,
@@ -118,6 +128,13 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
             )
             CheckRow("Instead of showing title of the songs, Show their file-names everywhere", SongNames.files) {
                 SongNames.show(context, it)
+            }
+            SettingRow(PREVIOUS_TITLE, PREVIOUS_ABOUT) { previous = true }
+            if (previous) {
+                val chosen = if (Behaviour.previousAlways) 0 else 1
+                ChoiceBox(PREVIOUS_TITLE, PREVIOUS_CHOICES, chosen, { Behaviour.usePreviousAlways(it == 0) }) {
+                    previous = false
+                }
             }
         }
         SettingsAt.FOLDERS_TAB -> FolderSettings(back)
