@@ -76,7 +76,16 @@ import kotlinx.coroutines.delay
 
 private const val COVER_PX = 1080
 private const val TINT_GRID = 32
-private const val MAX_TINT = 0.45f
+private const val MAX_TINT = 0.5f
+
+/** How bright the background is next to the cover it takes its colours from. */
+private const val TINT_SHADE = 0.55f
+
+/** How far down the screen the colour of each quarter of the cover sits, top quarter first. */
+private val TINT_STOPS = floatArrayOf(0.08f, 0.36f, 0.64f, 0.92f)
+
+/** The background while there is no cover. */
+private val NoTint = listOf(0.6f, 0.45f, 0.5f, 0.8f).map { lerp(Color.DarkGray, Color.Black, it) }
 private val VolumePanel = Color(0xFF282828)
 
 // Measured on screen recordings of the screenshot app.
@@ -86,28 +95,35 @@ private const val FADE_MS = 300
 private const val PRESS_MS = 100L
 private const val PRESS_SIDE = 190f / 170f
 
-/** The cover's average colour, used to tint the background. Darkened if white text would be hard to read on it. */
-private fun tint(bitmap: Bitmap): Color {
+/**
+ * The background's colours, top first: the average of each quarter of the cover from its top to
+ * its bottom, shaded. A colour too light for white text to be read on is darkened further.
+ */
+private fun tint(bitmap: Bitmap): List<Color> {
     val soft = if (bitmap.config == Bitmap.Config.HARDWARE) {
-        bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return Color.DarkGray
+        bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return NoTint
     } else {
         bitmap
     }
-    // Scaling straight to one pixel would look at the middle of the cover only.
+    // Scaling straight to a few pixels would look at parts of the cover only.
     val small = Bitmap.createScaledBitmap(soft, TINT_GRID, TINT_GRID, true)
     val pixels = IntArray(TINT_GRID * TINT_GRID)
     small.getPixels(pixels, 0, TINT_GRID, 0, 0, TINT_GRID, TINT_GRID)
-    var red = 0
-    var green = 0
-    var blue = 0
-    for (pixel in pixels) {
-        red += pixel shr 16 and 0xFF
-        green += pixel shr 8 and 0xFF
-        blue += pixel and 0xFF
+    val band = pixels.size / TINT_STOPS.size
+    return List(TINT_STOPS.size) { quarter ->
+        var red = 0
+        var green = 0
+        var blue = 0
+        for (i in quarter * band until (quarter + 1) * band) {
+            val pixel = pixels[i]
+            red += pixel shr 16 and 0xFF
+            green += pixel shr 8 and 0xFF
+            blue += pixel and 0xFF
+        }
+        val colour = lerp(Color(red / band, green / band, blue / band), Color.Black, 1f - TINT_SHADE)
+        val light = 0.299f * colour.red + 0.587f * colour.green + 0.114f * colour.blue
+        if (light > MAX_TINT) lerp(colour, Color.Black, 1f - MAX_TINT / light) else colour
     }
-    val colour = Color(red / pixels.size, green / pixels.size, blue / pixels.size)
-    val light = 0.299f * colour.red + 0.587f * colour.green + 0.114f * colour.blue
-    return if (light > MAX_TINT) lerp(colour, Color.Black, 1f - MAX_TINT / light) else colour
 }
 
 @Composable
@@ -137,7 +153,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
             black.animateTo(0f, tween(FADE_MS))
         }
     }
-    val fresh = remember(cover) { cover?.let { tint(it) } ?: Color.DarkGray }
+    val fresh = remember(cover) { cover?.let { tint(it) } ?: NoTint }
     // Holds the old tint while it fades out.
     val held = remember { arrayOf(fresh) }
     if (shownId == song?.id) held[0] = fresh
@@ -156,9 +172,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
         Modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(
-                    listOf(lerp(base, Color.Black, 0.6f), lerp(base, Color.Black, 0.4f), lerp(base, Color.Black, 0.8f)),
-                ),
+                Brush.verticalGradient(*Array(TINT_STOPS.size) { TINT_STOPS[it] to base[it] }),
             )
             .drawBehind { drawRect(Color.Black, alpha = black.value) },
     ) {
