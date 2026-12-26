@@ -65,6 +65,12 @@ fun Pages() {
     // Kept here, so that the folder list is where it was on coming back.
     val folderList = rememberLazyListState()
     var folderQuery by rememberSaveable { mutableStateOf("") }
+    var folderSettings by rememberSaveable { mutableStateOf(false) }
+    // The structure as it was when the settings were opened.
+    var treeBefore by rememberSaveable { mutableStateOf(false) }
+    // The folder of the hierarchical view whose own songs are open, or "".
+    var ownSongs by rememberSaveable { mutableStateOf("") }
+    val tree = rememberFolderTree(TabSettings.folderTree)
     // The list open on the Playlists tab, or "" for the tab itself.
     var playlist by rememberSaveable { mutableStateOf("") }
     // The album, artist and genre open on their tabs, or "" for the tab itself.
@@ -84,6 +90,7 @@ fun Pages() {
     val openFolder: (String, Long) -> Unit = { path, id ->
         val place = BUILT[pager.currentPage]
         folder = path
+        ownSongs = ""
         target = id
         if (place != FOLDERS) from = place
         go(FOLDERS)
@@ -129,7 +136,12 @@ fun Pages() {
                     if (it == MENU) {
                         menu = true
                     } else {
-                        if (it == FOLDERS) folder = ""
+                        if (it == FOLDERS) {
+                            folder = ""
+                            ownSongs = ""
+                            target = 0L
+                            from = -1
+                        }
                         if (it == ALL_SONGS) playlist = ""
                         if (it == ALBUMS) album = ""
                         if (it == ARTISTS) artist = ""
@@ -192,29 +204,75 @@ fun Pages() {
                         }
                     }
                     SEARCH -> SearchPage(state, shown, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
-                    else -> if (folder.isEmpty()) {
-                        FoldersPage(
-                            state,
-                            folderList,
-                            folderQuery,
-                            onQuery = { folderQuery = it },
-                            onOpen = { path ->
-                                folder = path
-                                target = 0L
-                                from = -1
-                            },
-                            onPlayer = toPlayer,
-                            bar = bar,
-                        )
-                    } else {
-                        // Back goes to where the folder was opened from.
+                    else -> {
+                        // A folder reached from a song or another tab is shown with its songs.
+                        val inTree = TabSettings.folderTree && from < 0 && target == 0L
+                        val node = if (inTree) tree?.folder(folder) else null
+                        val treePage = inTree && (ownSongs.isEmpty() || ownSongs != folder) &&
+                            (folder.isEmpty() || node?.dirs?.isNotEmpty() == true)
+                        // Back goes up in the tree, else to where the folder was opened from.
                         val back: () -> Unit = {
-                            folder = ""
-                            if (from >= 0) go(from)
+                            if (ownSongs.isNotEmpty() && ownSongs == folder) {
+                                ownSongs = ""
+                                if (folder == tree?.top) folder = ""
+                            } else if (TabSettings.folderTree && from < 0) {
+                                folder = tree?.parent(folder).orEmpty()
+                                target = 0L
+                            } else {
+                                folder = ""
+                                target = 0L
+                                if (from >= 0) go(from)
+                                from = -1
+                            }
                         }
-                        BackHandler(enabled = shown, onBack = back)
-                        key(folder) {
-                            FolderPage(state, folder, target, back, toPlayer, openFolder, bar)
+                        if (treePage) {
+                            if (folder.isNotEmpty()) BackHandler(enabled = shown, onBack = back)
+                            tabs.SaveableStateProvider("tree:$folder") {
+                                FolderTreePage(
+                                    node,
+                                    tree,
+                                    onBack = if (folder.isEmpty()) null else back,
+                                    onOpen = { path ->
+                                        folder = path
+                                        target = 0L
+                                        from = -1
+                                    },
+                                    onOwnSongs = {
+                                        folder = node?.path.orEmpty()
+                                        ownSongs = folder
+                                        from = -1
+                                    },
+                                    onSettings = {
+                                        treeBefore = TabSettings.folderTree
+                                        folderSettings = true
+                                    },
+                                    onPlayer = toPlayer,
+                                    bar = bar,
+                                )
+                            }
+                        } else if (folder.isEmpty()) {
+                            FoldersPage(
+                                state,
+                                folderList,
+                                folderQuery,
+                                onQuery = { folderQuery = it },
+                                onOpen = { path ->
+                                    folder = path
+                                    target = 0L
+                                    from = -1
+                                },
+                                onPlayer = toPlayer,
+                                onSettings = {
+                                        treeBefore = TabSettings.folderTree
+                                        folderSettings = true
+                                    },
+                                bar = bar,
+                            )
+                        } else {
+                            BackHandler(enabled = shown, onBack = back)
+                            key(folder) {
+                                FolderPage(state, folder, target, back, toPlayer, openFolder, bar)
+                            }
                         }
                     }
                 }
@@ -223,6 +281,18 @@ fun Pages() {
     }
     // After the pages, so that Back closes it first.
     AddToPlaylists()
+    if (folderSettings) {
+        FolderSettings {
+            folderSettings = false
+            // A folder page of the other structure may have no place in this one.
+            if (TabSettings.folderTree != treeBefore) {
+                folder = ""
+                ownSongs = ""
+                target = 0L
+                from = -1
+            }
+        }
+    }
     if (menu) AppMenu(state) { menu = false }
 }
 

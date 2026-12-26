@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 /** What the gear of a tab changes. Saved. */
 object TabSettings {
     private const val FOLDER_SEARCH = "folder_search"
+    private const val FOLDER_TREE = "folder_tree"
     private const val ALBUM_SEARCH = "album_search"
     private const val ALBUM_SPLIT = "album_split"
     private const val ALBUM_COLUMNS = "album_columns"
@@ -25,6 +26,10 @@ object TabSettings {
     var folderSearch by mutableStateOf(true)
         private set
     var albumSearch by mutableStateOf(true)
+        private set
+
+    /** Folders within folders, instead of all folders in one list. */
+    var folderTree by mutableStateOf(false)
         private set
 
     /** Saved for the page of one album, which is not built yet. */
@@ -52,6 +57,7 @@ object TabSettings {
         prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
         folderSearch = prefs.getBoolean(FOLDER_SEARCH, true)
         albumSearch = prefs.getBoolean(ALBUM_SEARCH, true)
+        folderTree = prefs.getBoolean(FOLDER_TREE, false)
         albumSplit = prefs.getBoolean(ALBUM_SPLIT, true)
         albumColumns = prefs.getInt(ALBUM_COLUMNS, 3)
         artistSearch = prefs.getBoolean(ARTIST_SEARCH, true)
@@ -64,6 +70,11 @@ object TabSettings {
     fun showFolderSearch(on: Boolean) {
         folderSearch = on
         prefs.edit().putBoolean(FOLDER_SEARCH, on).apply()
+    }
+
+    fun useFolderTree(on: Boolean) {
+        folderTree = on
+        prefs.edit().putBoolean(FOLDER_TREE, on).apply()
     }
 
     fun showAlbumSearch(on: Boolean) {

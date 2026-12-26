@@ -73,7 +73,7 @@ private val FOLDER_SORTS: List<String> = FolderSort.entries.flatMap { directions
 private var made: Pair<Songs, List<MusicFolder>>? = null
 
 /** The top of the storage that holds [path]; [phone] is the top of the phone's own. */
-private fun storageRoot(path: String, phone: String): String =
+fun storageRoot(path: String, phone: String): String =
     if (path == phone || path.startsWith("$phone/")) phone else path.split('/').take(3).joinToString("/")
 
 /** The folder [path] as shown to the user, from the top of its storage. */
@@ -115,6 +115,7 @@ fun FoldersPage(
     onQuery: (String) -> Unit,
     onOpen: (String) -> Unit,
     onPlayer: () -> Unit,
+    onSettings: () -> Unit,
     bar: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -131,7 +132,6 @@ fun FoldersPage(
         value = list
     }
     var sorting by remember { mutableStateOf(false) }
-    var settings by rememberSaveable { mutableStateOf(false) }
     // The folder whose menu is open.
     var held by remember { mutableStateOf<MusicFolder?>(null) }
     val searching = TabSettings.folderSearch
@@ -161,7 +161,7 @@ fun FoldersPage(
                 Spacer(Modifier.weight(1f))
             }
             ShotButton(Icons.Sort, "Sort", 52f) { sorting = true }
-            ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
+            ShotButton(Icons.Gear, "Settings", 54f, onSettings)
         }
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
         val reveal = rememberReveal()
@@ -214,7 +214,6 @@ fun FoldersPage(
             listState.requestScrollToItem(0)
         }) { sorting = false }
     }
-    if (settings) FolderSettings { settings = false }
     held?.let { folder -> FolderMenu(folder, onPlayer) { held = null } }
     }
 }

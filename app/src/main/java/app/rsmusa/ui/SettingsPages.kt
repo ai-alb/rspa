@@ -49,15 +49,26 @@ fun FolderSettings(onClose: () -> Unit) {
     val context = LocalContext.current
     var structure by remember { mutableStateOf(false) }
     val linear = "Linear (all folders at once)"
+    val tree = "Hierarchical (folders within folders)"
+    val treeOn = TabSettings.folderTree
     SettingsPage("Folders", onClose) {
         SwitchRow("Quick search box", TabSettings.folderSearch, TabSettings::showFolderSearch)
-        SettingRow("Folder tab's structure", linear) { structure = true }
-        SettingRow("Show extra info in the list of folders") { later(context) }
-        SettingRow("Reset main music folder", "Not available for linear folder structure", enabled = false) {}
+        SettingRow("Folder tab's structure", if (treeOn) tree else linear) { structure = true }
+        if (treeOn) {
+            SettingRow("Reset main music folder", "Main music folder is not set yet.", enabled = false) {}
+            SettingRow(
+                "Show extra info in the list of folders",
+                "Not available for hierarchical folder structure",
+                enabled = false,
+            ) {}
+        } else {
+            SettingRow("Show extra info in the list of folders") { later(context) }
+            SettingRow("Reset main music folder", "Not available for linear folder structure", enabled = false) {}
+        }
     }
     if (structure) {
-        ChoiceBox("Folder tab's structure", listOf(linear, "Hierarchical (folders within folders)"), 0, {
-            if (it != 0) later(context)
+        ChoiceBox("Folder tab's structure", listOf(linear, tree), if (treeOn) 1 else 0, {
+            TabSettings.useFolderTree(it == 1)
         }) { structure = false }
     }
 }
