@@ -47,6 +47,7 @@ enum class SettingsAt(val title: String) {
     ADVANCED("Advanced"),
     HIDE_EXTRA("Hide extra things from tags"),
     LIBRARY_MORE("Advanced"),
+    MENUS("Options and menus"),
     QUEUES_TAB("Queues"),
     NOW_PLAYING("Now playing"),
     FOLDERS_TAB("Folders"),
@@ -119,7 +120,7 @@ private fun above(at: SettingsAt): SettingsAt? = when (at) {
     SettingsAt.TOP -> null
     SettingsAt.INTERFACE, SettingsAt.AUDIO, SettingsAt.LIBRARY, SettingsAt.HEADSET, SettingsAt.ADVANCED -> SettingsAt.TOP
     SettingsAt.QUEUES_TAB, SettingsAt.NOW_PLAYING, SettingsAt.FOLDERS_TAB, SettingsAt.ALBUMS_TAB, SettingsAt.ARTISTS_TAB, SettingsAt.GENRES_TAB,
-    SettingsAt.PLAYLISTS_TAB,
+    SettingsAt.PLAYLISTS_TAB, SettingsAt.MENUS,
     -> SettingsAt.INTERFACE
     SettingsAt.TO_SCAN, SettingsAt.EXCLUDED, SettingsAt.HIDE_EXTRA, SettingsAt.LIBRARY_MORE -> SettingsAt.LIBRARY
     SettingsAt.SHUFFLE, SettingsAt.IGNORE_WORDS -> SettingsAt.ADVANCED
@@ -169,6 +170,9 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 SettingRow("Artists") { at = SettingsAt.ARTISTS_TAB }
                 SettingRow("Genres") { at = SettingsAt.GENRES_TAB }
                 SettingRow("Playlists") { at = SettingsAt.PLAYLISTS_TAB }
+                SettingsLine()
+                Section("Options and menus")
+                SettingRow(SettingsAt.MENUS.title, "Show/hide options in various menus and lists") { at = SettingsAt.MENUS }
             }
             if (position) {
                 ChoiceBox("Tab-bar position", listOf("Top", "Bottom"), if (TabBarSettings.top) 0 else 1, {
@@ -410,6 +414,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
         SettingsAt.SHUFFLE -> ShuffleSettings(back)
         SettingsAt.HIDE_EXTRA -> HideExtraSettings(at.title, back)
         SettingsAt.LIBRARY_MORE -> LibraryMoreSettings(at.title, back)
+        SettingsAt.MENUS -> MenuChoicesSettings(at.title, back)
         SettingsAt.IGNORE_WORDS -> IgnoreWordsSettings(at.title, back)
     }
 }

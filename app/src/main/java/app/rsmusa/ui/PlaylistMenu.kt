@@ -78,7 +78,7 @@ fun PlaylistMenuLayer(
             act()
             close()
         }
-        Popup(close) {
+        Popup(close, MenuKind.PLAYLIST) {
             Label(
                 list.name,
                 Modifier.padding(start = shot(63f), top = shot(55f), bottom = shot(30f)),

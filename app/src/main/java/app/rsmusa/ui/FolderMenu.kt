@@ -46,7 +46,7 @@ fun FolderMenu(
             if (showPlayer) onPlayer()
         }
     }
-    Popup(onClose) {
+    Popup(onClose, MenuKind.FOLDER) {
         Label(
             folder.name,
             Modifier.padding(start = shot(63f), top = shot(70f), bottom = shot(35f), end = shot(30f)),

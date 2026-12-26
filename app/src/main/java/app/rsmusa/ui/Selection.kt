@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -320,6 +321,7 @@ private fun Options(
         if (showPlayer) onPlayer()
     }
 
+    CompositionLocalProvider(LocalMenuKind provides MenuKind.MULTI) {
     Box(
         Modifier
             .fillMaxSize()
@@ -452,6 +454,7 @@ private fun Options(
                 }
             }
         }
+    }
     }
 }
 

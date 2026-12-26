@@ -8,6 +8,7 @@ import app.rsmusa.data.Stats
 import app.rsmusa.data.TagRules
 import app.rsmusa.play.Behaviour
 import app.rsmusa.play.Playback
+import app.rsmusa.ui.MenuChoices
 import app.rsmusa.ui.NowPlayingLook
 import app.rsmusa.ui.SearchElsewhere
 import app.rsmusa.ui.SongNames
@@ -23,6 +24,7 @@ class App : Application() {
         TabBarSettings.init(this)
         TagRules.init(this)
         NowPlayingLook.init(this)
+        MenuChoices.init(this)
         Behaviour.init(this)
         SortRules.init(this)
         Library.init(this)

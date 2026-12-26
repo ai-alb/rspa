@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,7 +47,12 @@ private val ThickLine = Color(0xFF3C3C3C)
 
 /** A box over the page. Back or a tap outside closes it. */
 @Composable
-fun Popup(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Popup(
+    onClose: () -> Unit,
+    /** Set on a menu whose lines can be hidden in the settings. */
+    menu: MenuKind? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     BackHandler(onBack = onClose)
     Box(
         Modifier
@@ -62,8 +68,9 @@ fun Popup(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
                     .width(shot(940f))
                     .background(Sheet, RoundedCornerShape(shot(20f)))
                     .pointerInput(Unit) { detectTapGestures {} },
-                content = content,
-            )
+            ) {
+                CompositionLocalProvider(LocalMenuKind provides menu) { content() }
+            }
         }
     }
 }
@@ -71,6 +78,8 @@ fun Popup(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
 /** One line of a menu: icon, then words. */
 @Composable
 fun MenuItem(icon: ImageVector, name: String, start: Float = 64f, onClick: () -> Unit) {
+    val menu = LocalMenuKind.current
+    if (menu != null && MenuChoices.hides(menu, name)) return
     Row(
         Modifier
             .fillMaxWidth()
@@ -238,7 +247,7 @@ private fun SongMenu(
         close()
         Previewing.song = song
     }
-    Popup(close) {
+    Popup(close, MenuKind.SONG) {
         SongHeader(song)
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = shot(24f)),
@@ -359,7 +368,7 @@ val LocalOpenMost = staticCompositionLocalOf<() -> Unit> { {} }
 fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val openMost = LocalOpenMost.current
-    Popup(onClose) {
+    Popup(onClose, MenuKind.NOW_PLAYING) {
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = shot(25f)),
         ) {
