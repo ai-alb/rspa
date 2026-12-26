@@ -21,6 +21,8 @@ import java.util.concurrent.Semaphore
 object Id3Art {
     private const val MAX_TAG = 16 * 1024 * 1024
     private const val FRONT_COVER = 3
+    private const val OLD_TAG = 128
+    private const val OLD_YEAR = 93
     private const val HEAD = 64 * 1024
 
     /** A full read holds the whole tag in memory, so only a few run at once. */
@@ -55,7 +57,12 @@ object Id3Art {
      * The year of the tag's date, or 0. Only frame headers and the date are read, the rest (the
      * cover above all) is skipped over. Falls back to [text] where the frames cannot be walked.
      */
-    fun year(path: String): Int = try {
+    fun year(path: String): Int {
+        val year = newYear(path)
+        return if (year != 0) year else oldYear(path)
+    }
+
+    private fun newYear(path: String): Int = try {
         RandomAccessFile(path, "r").use { quickYear(it) }
     } catch (_: IOException) {
         0
@@ -73,6 +80,21 @@ object Id3Art {
     }
 
     private fun yearOf(date: String?): Int = date?.take(4)?.toIntOrNull() ?: 0
+
+    /** The year in the old kind of tag, the last 128 bytes of a file, or 0. */
+    private fun oldYear(path: String): Int = try {
+        RandomAccessFile(path, "r").use { file ->
+            val tag = ByteArray(OLD_TAG)
+            if (file.length() >= tag.size) {
+                file.seek(file.length() - tag.size)
+                file.readFully(tag)
+            }
+            if (String(tag, 0, 3, Charsets.US_ASCII) != "TAG") 0
+            else yearOf(String(tag, OLD_YEAR, 4, Charsets.US_ASCII))
+        }
+    } catch (_: IOException) {
+        0
+    }
 
     /** Null when only a full read can tell. */
     private fun quickYear(file: RandomAccessFile): Int? {

@@ -28,7 +28,8 @@ object YearFill {
     private var last: Job? = null
 
     /** Set in the preferences while no read is waiting; a scan after a cut-short one reads again. */
-    const val DONE = "years_read"
+    // A new name makes every library read once more, for years only the old tag has.
+    const val DONE = "years_read_v1"
 
     /** The calls of [start] that have not finished. */
     private var waiting = 0
