@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -55,6 +57,7 @@ import kotlin.math.cos
 private const val MID_ZOOM = 1.75f
 private const val MAX_ZOOM = 3f
 private const val ZOOM_MS = 200
+private const val COME_IN_MS = 200
 
 /** Slow at both ends, as measured on the reference. */
 private val TapEasing = Easing { (cos((it + 1) * PI) / 2 + 0.5).toFloat() }
@@ -77,6 +80,11 @@ fun WholeCover(song: Song, onClose: () -> Unit) {
     var zoom by remember(song.id) { mutableStateOf(Zoom()) }
     var saving by remember { mutableStateOf(false) }
     BackHandler(onBack = onClose)
+    // Fades in, with the phone's animations off too.
+    val coming = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        withContext(FullMotion) { coming.animateTo(1f, tween(COME_IN_MS)) }
+    }
 
     // No shift past the cover's edges: a side smaller than the screen stays centred.
     fun held(scale: Float, shift: Offset, screen: IntSize): Zoom {
@@ -89,7 +97,7 @@ fun WholeCover(song: Song, onClose: () -> Unit) {
 
     val moving = remember { arrayOfNulls<Job>(1) }
     Box(
-        Modifier.fillMaxSize().background(Color.Black)
+        Modifier.fillMaxSize().graphicsLayer { alpha = coming.value }.background(Color.Black)
             .pointerInput(cover) {
                 detectTapGestures(
                     onDoubleTap = { at ->
