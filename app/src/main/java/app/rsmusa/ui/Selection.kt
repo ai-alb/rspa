@@ -392,10 +392,18 @@ private fun Options(
                     MenuItem(Icons.Edit, "Edit tags", onClick = soon)
                     MenuItem(Icons.FolderMove, "Move to a folder", onClick = soon)
                     MenuItem(Icons.FolderCopy, "Copy to a folder", onClick = soon)
-                    MenuItem(Icons.History, "Clear playback history", onClick = soon)
+                    MenuItem(Icons.History, "Clear playback history") {
+                        val paths = picked.map { it.path }
+                        val count = if (paths.size == 1) "1 song" else "${paths.size} songs"
+                        ToConfirm.ask("Clear playback history of $count?") {
+                            Stats.clearHistory(paths)
+                            if (closeAfter) selection.clear()
+                        }
+                        onClose()
+                    }
                     MenuItem(Icons.Delete, "Delete permanently") {
                         // The picks stay until the answer: "NO" must lose nothing.
-                        ToDelete.ask(picked) { gone -> selection.pick(selection.ids - gone) }
+                        askDelete(context, picked) { gone -> selection.pick(selection.ids - gone) }
                         onClose()
                     }
                 }

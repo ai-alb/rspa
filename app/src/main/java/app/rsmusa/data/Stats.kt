@@ -49,6 +49,21 @@ object Stats {
         }
     }
 
+    /** Forgets the plays of [paths]: count, last play and dated plays. Hearts stay. */
+    fun clearHistory(paths: List<String>) {
+        scope.launch {
+            try {
+                val changed = paths.mapNotNull { path ->
+                    _all.value[path]?.let { path to it.copy(plays = 0, lastPlayed = 0) }
+                }.toMap()
+                db.clearHistory(paths, changed)
+                _all.value = _all.value + changed
+            } catch (e: Exception) {
+                ErrorLog.add("history not cleared", e)
+            }
+        }
+    }
+
     fun started(path: String) = change(path) { it.copy(lastPlayed = System.currentTimeMillis()) }
 
     fun finished(path: String) {
@@ -134,6 +149,22 @@ private class StatsDb(context: Context) : SQLiteOpenHelper(context, "stats.db", 
         val db = writableDatabase
         db.beginTransaction()
         try {
+            for ((path, stat) in changed) put(path, stat)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun clearHistory(paths: List<String>, changed: Map<String, Stat>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            // In batches: the table has no index by path, so one statement per song would be slow.
+            for (batch in paths.chunked(500)) {
+                val marks = batch.joinToString(",") { "?" }
+                db.delete("plays", "path IN ($marks)", batch.toTypedArray())
+            }
             for ((path, stat) in changed) put(path, stat)
             db.setTransactionSuccessful()
         } finally {

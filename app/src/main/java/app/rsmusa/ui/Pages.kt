@@ -130,12 +130,18 @@ fun Pages() {
         }
     }
 
+    val openMost = {
+        playlist = SmartList.MOST.name
+        editing = false
+        go(ALL_SONGS)
+    }
+
     // Leaving a page puts the keyboard away.
     LaunchedEffect(pager.settledPage) { focus.clearFocus() }
     // A page's own back handlers are added later, so they come first.
     BackHandler(enabled = pager.currentPage != BUILT.indexOf(PLAYER), onBack = toPlayer)
 
-    CompositionLocalProvider(LocalOpenTag provides openTag) {
+    CompositionLocalProvider(LocalOpenTag provides openTag, LocalOpenMost provides openMost) {
         HorizontalPager(pager, Modifier.fillMaxSize().background(Color.Black), key = { BUILT[it] }) { index ->
             val shown = pager.settledPage == index
             val bar: @Composable () -> Unit = {
@@ -312,7 +318,7 @@ fun Pages() {
     // After the pages, so that Back closes it first.
     AddToPlaylists()
     AddToQueue()
-    DeleteBox()
+    ConfirmBox()
     if (folderSettings) {
         FolderSettings {
             folderSettings = false

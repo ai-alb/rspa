@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -282,7 +283,7 @@ private fun SongMenu(
             MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
             MenuItem(Icons.Delete, "Delete permanently", start) {
                 close()
-                ToDelete.ask(listOf(song))
+                askDelete(context, listOf(song))
             }
         }
     }
@@ -315,10 +316,14 @@ private fun SongHeader(song: Song) {
     }
 }
 
+/** Opens the "Most played" list from wherever it is offered. */
+val LocalOpenMost = staticCompositionLocalOf<() -> Unit> { {} }
+
 /** The player's "More" menu. */
 @Composable
 fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
+    val openMost = LocalOpenMost.current
     val soon = { later(context) }
     Popup(onClose) {
         Column(
@@ -345,7 +350,7 @@ fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
             MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
             MenuItem(Icons.Delete, "Delete permanently", start) {
                 onClose()
-                if (song != null) ToDelete.ask(listOf(song))
+                if (song != null) askDelete(context, listOf(song))
             }
             Label(
                 "#RSMUSA",
@@ -357,7 +362,10 @@ fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
             // No gap under this line: the next row starts at it.
             Box(Modifier.padding(horizontal = shot(13f)).fillMaxWidth().height(shot(5f)).background(ThickLine))
             MenuItem(Icons.Camera, "Share ScreenShot", start, soon)
-            MenuItem(Icons.Flame, "Most played", start, soon)
+            MenuItem(Icons.Flame, "Most played", start) {
+                onClose()
+                openMost()
+            }
         }
     }
 }
