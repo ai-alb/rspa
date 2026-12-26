@@ -46,7 +46,7 @@ private const val ROW = 136f
 
 /** The two bars a queue is dragged by. */
 @Composable
-private fun Handle(modifier: Modifier) {
+internal fun ReorderHandle(modifier: Modifier) {
     val length = shot(42f)
     val thick = shot(5f)
     val gap = shot(11f)
@@ -126,7 +126,7 @@ fun QueuesBox(onClose: () -> Unit) {
                         },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Handle(
+                    ReorderHandle(
                         Modifier.pointerInput(queue.id, rowHeight) {
                             detectVerticalDragGestures(
                                 onDragStart = {

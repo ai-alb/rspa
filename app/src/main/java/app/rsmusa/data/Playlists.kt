@@ -2,6 +2,7 @@ package app.rsmusa.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.DatabaseUtils
 import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
@@ -65,6 +66,23 @@ object Playlists {
         db.order(id, paths, seen)
     }
 
+    /** Swaps the playlist with its neighbour, on screen only; [saveOrder] keeps it. False at an end. */
+    fun move(id: Long, down: Boolean): Boolean {
+        val list = _all.value.toMutableList()
+        val from = list.indexOfFirst { it.id == id }
+        val to = if (down) from + 1 else from - 1
+        if (from < 0 || to !in list.indices) return false
+        list[from] = list[to].also { list[to] = list[from] }
+        _all.value = list
+        return true
+    }
+
+    /** Keeps the playlists in the order they are in now. */
+    fun saveOrder() {
+        val ids = _all.value.map { it.id }
+        change("playlist order not saved") { db.sequence(ids) }
+    }
+
     /** Puts [paths] at the end of each playlist in [ids]; a song already there stays where it is. */
     fun add(ids: Set<Long>, paths: List<String>) = change("playlist not saved") {
         db.add(ids, paths)
@@ -82,20 +100,25 @@ object Playlists {
     }
 }
 
-private class PlaylistDb(context: Context) : SQLiteOpenHelper(context, "playlists.db", null, 1) {
+private class PlaylistDb(context: Context) : SQLiteOpenHelper(context, "playlists.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE lists(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE lists(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, pos INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("CREATE TABLE entries(list INTEGER NOT NULL, path TEXT NOT NULL, UNIQUE(list, path))")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // 2 added the user's own order. All zero leaves them as they were, by id.
+        if (oldVersion < 2) db.execSQL("ALTER TABLE lists ADD COLUMN pos INTEGER NOT NULL DEFAULT 0")
+    }
 
     fun create(name: String, paths: List<String>): Long {
         var id = 0L
         inOneGo { db ->
             val v = ContentValues()
             v.put("name", name)
+            // After the last one.
+            v.put("pos", DatabaseUtils.longForQuery(db, "SELECT IFNULL(MAX(pos), 0) + 1 FROM lists", null))
             id = db.insertOrThrow("lists", null, v)
             insert(db, id, paths)
         }
@@ -106,6 +129,14 @@ private class PlaylistDb(context: Context) : SQLiteOpenHelper(context, "playlist
         val v = ContentValues()
         v.put("name", name)
         db.update("lists", v, "id = ?", arrayOf(id.toString()))
+    }
+
+    fun sequence(ids: List<Long>) = inOneGo { db ->
+        val v = ContentValues()
+        ids.forEachIndexed { i, id ->
+            v.put("pos", i + 1)
+            db.update("lists", v, "id = ?", arrayOf(id.toString()))
+        }
     }
 
     fun remove(id: Long) = inOneGo { db ->
@@ -155,7 +186,7 @@ private class PlaylistDb(context: Context) : SQLiteOpenHelper(context, "playlist
         readableDatabase.rawQuery("SELECT list, path FROM entries ORDER BY rowid", null).use { c ->
             while (c.moveToNext()) paths.getOrPut(c.getLong(0)) { ArrayList() }.add(c.getString(1))
         }
-        return readableDatabase.rawQuery("SELECT id, name FROM lists ORDER BY id", null).use { c ->
+        return readableDatabase.rawQuery("SELECT id, name FROM lists ORDER BY pos, id", null).use { c ->
             val out = ArrayList<Playlist>(c.count)
             while (c.moveToNext()) out.add(Playlist(c.getLong(0), c.getString(1), paths[c.getLong(0)].orEmpty()))
             out

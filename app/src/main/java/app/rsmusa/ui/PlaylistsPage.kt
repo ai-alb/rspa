@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,16 +21,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Playlists
 import app.rsmusa.play.PlayState
+import kotlin.math.abs
 
 /** The entries of the Playlists tab. All songs has its own page; the others share [SmartListPage]. */
 enum class SmartList(val title: String) {
@@ -63,6 +72,23 @@ fun PlaylistsPage(
     var naming by rememberSaveable { mutableStateOf(false) }
     val box = rememberPlaylistBox()
     val bringIn = rememberM3uImport()
+    // The playlist being dragged by its handle, and how far from its row the finger has taken it.
+    var dragged by remember { mutableStateOf<Long?>(null) }
+    var moved by remember { mutableFloatStateOf(0f) }
+    val rowHeight = with(LocalDensity.current) { shot(148f).toPx() }
+    fun drag(id: Long, by: Float) {
+        moved += by
+        while (abs(moved) > rowHeight / 2) {
+            val down = moved > 0
+            if (!Playlists.move(id, down)) break
+            moved += if (down) -rowHeight else rowHeight
+        }
+    }
+    fun drop() {
+        dragged = null
+        moved = 0f
+        Playlists.saveOrder()
+    }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = shot(12f))) {
@@ -85,17 +111,44 @@ fun PlaylistsPage(
                 medium = true,
             )
             for (playlist in playlists) {
-                Row(
-                    Modifier.fillMaxWidth().height(shot(148f)).combinedClickable(
-                        onLongClick = { box.menu = playlist.id },
-                        onClick = { onOpenOwn(playlist.id) },
-                    ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.padding(start = shot(49f)).size(shot(70f)), contentAlignment = Alignment.Center) {
-                        Image(Icons.ListRows, null, Modifier.fillMaxSize())
+                // Keyed, so that a row keeps its drag while it changes places.
+                key(playlist.id) {
+                    val held = playlist.id == dragged
+                    Row(
+                        Modifier
+                            .zIndex(if (held) 1f else 0f)
+                            .graphicsLayer { translationY = if (held) moved else 0f }
+                            .fillMaxWidth()
+                            .height(shot(148f))
+                            .background(if (held) Sheet else Color.Transparent)
+                            .combinedClickable(
+                                onLongClick = { box.menu = playlist.id },
+                                onClick = { onOpenOwn(playlist.id) },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.padding(start = shot(49f)).size(shot(70f)), contentAlignment = Alignment.Center) {
+                            Image(Icons.ListRows, null, Modifier.fillMaxSize())
+                        }
+                        Label(playlist.name, Modifier.weight(1f).padding(start = shot(55f)), size = shotText(48f))
+                        if (playlists.size > 1) {
+                            ReorderHandle(
+                                Modifier.pointerInput(playlist.id, rowHeight) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = {
+                                            dragged = playlist.id
+                                            moved = 0f
+                                        },
+                                        onDragEnd = { drop() },
+                                        onDragCancel = { drop() },
+                                    ) { change, amount ->
+                                        change.consume()
+                                        drag(playlist.id, amount)
+                                    }
+                                },
+                            )
+                        }
                     }
-                    Label(playlist.name, Modifier.weight(1f).padding(start = shot(55f)), size = shotText(48f))
                 }
             }
             if (playlists.isNotEmpty()) Spacer(Modifier.height(shot(35f)))
