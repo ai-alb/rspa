@@ -113,7 +113,9 @@ fun FolderPage(
     }
     var sorting by remember { mutableStateOf(false) }
     val (choice, setChoice) = rememberSortChoice(
-        if (paths != null) "sort_playlist" else if (member == null) "sort_folder" else "sort_group",
+        if (paths != null) "sort_playlist" else if (member == null) folderSortKey(folder) else "sort_group",
+        // A playlist stays in its own order.
+        if (paths != null) 0 else DEFAULT_SORT,
     )
     val sorted = rememberSorted(if (paths != null) "playlist" else if (member == null) "folder" else "group", inCards, choice)
     val list = sorted.list

@@ -67,14 +67,43 @@ fun SongSortBox(choice: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
 private fun usesStats(choice: Int): Boolean =
     choice / 2 == SongSort.LAST_PLAYED.ordinal || choice / 2 == SongSort.PLAYED.ordinal
 
+/** What a list of songs is sorted by until another sort is picked: file name, ascending. */
+val DEFAULT_SORT = SongSort.FILE_NAME.ordinal * 2
+
+private const val FOLDER_SORT = "sort_folder:"
+
+/** Every folder keeps a sort of its own. */
+fun folderSortKey(folder: String) = FOLDER_SORT + folder
+
+/** [songs], in title order, as their folders' pages show them: folder by folder, each by its sort. */
+fun inFolderSorts(context: Context, songs: List<Song>): List<Song> {
+    val prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
+    return songs.groupBy { it.path.substringBeforeLast('/') }.toSortedMap().flatMap { (folder, own) ->
+        sortSongs(own, prefs.getInt(folderSortKey(folder), DEFAULT_SORT))
+    }
+}
+
+/** Takes the kept sorts of the folder [from], and of those inside it, along to [to]. */
+fun moveFolderSorts(context: Context, from: String, to: String) {
+    val prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
+    val old = folderSortKey(from)
+    val moved = prefs.all.filterKeys { it == old || it.startsWith("$old/") }
+    if (moved.isEmpty()) return
+    val edit = prefs.edit()
+    for ((key, value) in moved) {
+        if (value is Int) edit.remove(key).putInt(folderSortKey(to) + key.removePrefix(old), value)
+    }
+    edit.apply()
+}
+
 fun directions(title: String) = listOf("$title - ascending", "$title - descending")
 
 /** A saved sort choice and the function that changes it. */
 @Composable
-fun rememberSortChoice(key: String): Pair<Int, (Int) -> Unit> {
+fun rememberSortChoice(key: String, start: Int = 0): Pair<Int, (Int) -> Unit> {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
-    var choice by remember(key) { mutableIntStateOf(prefs.getInt(key, 0)) }
+    var choice by remember(key) { mutableIntStateOf(prefs.getInt(key, start)) }
     return choice to { new: Int ->
         choice = new
         prefs.edit().putInt(key, new).apply()

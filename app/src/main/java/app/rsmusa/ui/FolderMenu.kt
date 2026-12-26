@@ -9,7 +9,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import app.rsmusa.data.Library
+import app.rsmusa.data.Song
 import app.rsmusa.play.Playback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Outlives the menu, which closes before its order is made. */
+private val sorting = MainScope()
 
 /** The menu of a folder held down in the folder list. */
 @Composable
@@ -25,11 +33,18 @@ fun FolderMenu(
     val context = LocalContext.current
     val soon = { later(context) }
     val start = 77f
-    // Its songs in title order, read at the press.
-    fun act(showPlayer: Boolean, action: (LongArray) -> Unit) {
+    // Its songs in the order its pages show them. Sorted aside: a top folder can hold thousands.
+    fun ordered(action: (List<Song>) -> Unit) {
         onClose()
-        action(LongArray(folder.songs.size) { folder.songs[it].id })
-        if (showPlayer) onPlayer()
+        val app = context.applicationContext
+        val songs = folder.songs
+        sorting.launch { action(withContext(Dispatchers.Default) { inFolderSorts(app, songs) }) }
+    }
+    fun act(showPlayer: Boolean, action: (LongArray) -> Unit) {
+        ordered {
+            action(idsOf(it))
+            if (showPlayer) onPlayer()
+        }
     }
     Popup(onClose) {
         Label(
@@ -70,12 +85,10 @@ fun FolderMenu(
             MenuItem(Icons.Next, "Play after current song", start) { act(false, Playback::playNext) }
             MenuItem(Icons.QueuePlay, "Add to currently playing queue", start) { act(false, Playback::addToQueue) }
             MenuItem(Icons.Queue, "Add to a queue", start) {
-                onClose()
-                ToQueue.ask(folder.songs.map { it.id })
+                ordered { songs -> ToQueue.ask(songs.map { it.id }) }
             }
             MenuItem(Icons.PlaylistAdd, "Add to playlists", start) {
-                onClose()
-                ToPlaylists.ask(folder.songs.map { it.path })
+                ordered { songs -> ToPlaylists.ask(songs.map { it.path }) }
             }
             MenuDivider(inset = 76f)
             MenuItem(Icons.Edit, "Edit tags", start) {

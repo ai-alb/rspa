@@ -91,7 +91,7 @@ fun SongsPage(
     var settings by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }
-    val (choice, setChoice) = rememberSortChoice("sort_all")
+    val (choice, setChoice) = rememberSortChoice("sort_all", DEFAULT_SORT)
     val sorted = rememberSorted("all", songs?.list, choice)
     val list = sorted.list
     val ids = remember(list) { idsOf(list) }

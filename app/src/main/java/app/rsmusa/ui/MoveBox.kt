@@ -431,6 +431,7 @@ private fun RenameBox(path: String) {
 
 private fun rename(app: Context, path: String, name: String) {
     Library.renameFolder(path, name) { result ->
+        if (result.failed == 0) moveFolderSorts(app, path, path.substringBeforeLast('/') + "/" + name)
         Playback.renumber(result.ids)
         Playback.forget(result.gone)
         if (result.failed == 0) {
