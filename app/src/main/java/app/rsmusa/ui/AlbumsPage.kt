@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -155,7 +156,7 @@ private fun albumExtra(album: Album, info: Int, sort: Int): String? {
     }
 }
 
-/** Every album, as a grid of covers. */
+/** Every album, as a grid of covers or as a list. */
 @Composable
 fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -> Unit) {
     val songs by Library.songs.collectAsStateWithLifecycle()
@@ -173,7 +174,10 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
     var sorting by remember { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     val searching = TabSettings.albumSearch
-    val columns = TabSettings.albumColumns
+    val view = TabSettings.albumView
+    val grid = view == TabSettings.VIEW_GRID
+    // A list has one album to a row.
+    val columns = if (grid) TabSettings.albumColumns else 1
     val (choice, setChoice) = rememberSortChoice("sort_albums")
     // Only when the list or the choice changes.
     val sorted = remember(albums, choice) { albums?.let { sortAlbums(it, choice) } }
@@ -222,10 +226,22 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
                     LazyColumn(
                         Modifier.fillMaxSize(),
                         state = listState,
-                        contentPadding = PaddingValues(top = shot(24f)),
+                        contentPadding = PaddingValues(top = shot(if (grid) 24f else 13f)),
                     ) {
                         items(list.size, key = { list[it].first().let { album -> "${album.id}/${album.name}" } }) { index ->
-                            AlbumRow(list[index], columns, pointer, { albumExtra(it, TabSettings.albumInfo, choice) }) { onOpen("${it.id}\n${it.name}") }
+                            val extra = { album: Album -> albumExtra(album, TabSettings.albumInfo, choice) }
+                            val open = { album: Album -> onOpen("${album.id}\n${album.name}") }
+                            if (grid) {
+                                AlbumRow(list[index], columns, pointer, extra, open)
+                            } else {
+                                val album = list[index].first()
+                                AlbumLine(
+                                    album,
+                                    view == TabSettings.VIEW_LIST_WITH_ART,
+                                    extra(album),
+                                    pointer.fade("${album.id}/${album.name}"),
+                                ) { open(album) }
+                            }
                         }
                     }
                     Scrollbar(listState, list.size, reveal, Modifier.align(Alignment.CenterEnd))
@@ -285,6 +301,42 @@ private fun AlbumRow(
             AlbumCard(album, columns, line, look) { onClick(album) }
         }
         repeat(columns - albums.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/** An album as a row of the list, with its cover at the left if [withArt]. */
+@Composable
+private fun AlbumLine(album: Album, withArt: Boolean, extra: String?, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(shot(if (withArt) 150f else 121f))
+            .clickable(onClick = onClick)
+            .padding(start = shot(21f), end = shot(56f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (withArt) {
+            val context = LocalContext.current
+            val px = with(LocalDensity.current) { shot(121f).roundToPx() }
+            val art by produceState<Pair<Bitmap?, Boolean>>(null to false, album.id, album.stamp, px) {
+                value = Art.albumCover(context, album.songs, album.stamp, px) to true
+            }
+            val (cover, looked) = art
+            Box(
+                Modifier.padding(end = shot(30f)).size(shot(121f)).clip(RoundedCornerShape(shot(14f))).background(Panel),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (cover != null) {
+                    Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                } else if (looked) {
+                    NoArt()
+                }
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Label(album.name, size = shotText(42f), lineHeight = shotText(52f))
+            if (!extra.isNullOrEmpty()) Label(extra, color = Grey, size = shotText(32f), lineHeight = shotText(40f))
+        }
     }
 }
 

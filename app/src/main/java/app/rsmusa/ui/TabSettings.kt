@@ -22,6 +22,11 @@ object TabSettings {
     private const val ALBUM_SEARCH = "album_search"
     private const val ALBUM_SPLIT = "album_split"
     private const val ALBUM_COLUMNS = "album_columns"
+    private const val ALBUM_VIEW = "album_view"
+
+    /** The ways to show the albums, by their place in the settings box. */
+    const val VIEW_LIST_WITH_ART = 1
+    const val VIEW_GRID = 2
 
     private const val ARTIST_SEARCH = "artist_search"
     private const val ARTIST_SPLIT = "artist_split"
@@ -59,6 +64,9 @@ object TabSettings {
     var albumSplit by mutableStateOf(true)
         private set
     var albumColumns by mutableIntStateOf(3)
+        private set
+
+    var albumView by mutableIntStateOf(VIEW_GRID)
         private set
 
     var artistSearch by mutableStateOf(true)
@@ -113,6 +121,7 @@ object TabSettings {
         albumInfo = prefs.getInt(ALBUM_INFO, 0)
         albumSplit = prefs.getBoolean(ALBUM_SPLIT, true)
         albumColumns = prefs.getInt(ALBUM_COLUMNS, 3)
+        albumView = prefs.getInt(ALBUM_VIEW, VIEW_GRID)
         artistSearch = prefs.getBoolean(ARTIST_SEARCH, true)
         artistSplit = prefs.getBoolean(ARTIST_SPLIT, true)
         artistKind = prefs.getInt(ARTIST_KIND, 0)
@@ -221,6 +230,11 @@ object TabSettings {
     fun useGenreInfo(choice: Int) {
         genreInfo = choice
         prefs.edit().putInt(GENRE_INFO, choice).apply()
+    }
+
+    fun useAlbumView(view: Int) {
+        albumView = view
+        prefs.edit().putInt(ALBUM_VIEW, view).apply()
     }
 
     fun useAlbumColumns(count: Int) {

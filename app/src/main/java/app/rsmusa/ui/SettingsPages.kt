@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 
 private val HeaderFill = Color(0xFF181818)
@@ -124,17 +123,19 @@ fun FolderSettings(onClose: () -> Unit) {
     }
 }
 
+private val ALBUM_VIEWS = listOf("List without thumbnail", "List with thumbnail", "Grid view")
+
 /** The settings of the Albums tab. */
 @Composable
 fun AlbumSettings(onClose: () -> Unit) {
-    val context = LocalContext.current
     var mode by remember { mutableStateOf(false) }
     var sizes by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     val size = GRID_SIZES.indexOfFirst { it.second == TabSettings.albumColumns }.coerceAtLeast(0)
+    val view = TabSettings.albumView.coerceIn(ALBUM_VIEWS.indices)
     SettingsPage("Albums", onClose) {
-        SettingRow("Album view mode", "Grid view") { mode = true }
-        SettingRow("Grid size", GRID_SIZES[size].first) { sizes = true }
+        SettingRow("Album view mode", ALBUM_VIEWS[view]) { mode = true }
+        SettingRow("Grid size", GRID_SIZES[size].first, enabled = view == TabSettings.VIEW_GRID) { sizes = true }
         SettingRow("Show extra info in the list of albums") { info = true }
         SwitchRow(
             "Split songs of each album into subcategories such as its artists, album-artists or composers",
@@ -144,9 +145,8 @@ fun AlbumSettings(onClose: () -> Unit) {
         SwitchRow("Quick search box", TabSettings.albumSearch, TabSettings::showAlbumSearch)
     }
     if (mode) {
-        val modes = listOf("List without thumbnail", "List with thumbnail", "Grid view")
-        ChoiceBox("Album view mode", modes, modes.lastIndex, {
-            if (it != modes.lastIndex) later(context)
+        ChoiceBox("Album view mode", ALBUM_VIEWS, view, {
+            TabSettings.useAlbumView(it)
         }) { mode = false }
     }
     if (sizes) {
