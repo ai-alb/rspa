@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -40,6 +41,7 @@ private const val ARTISTS = 4
 private const val GENRES = 5
 private const val ALL_SONGS = 6
 private const val SEARCH = 7
+private const val MENU = 8
 
 /** The pages built so far, side by side in bar order. */
 private val BUILT = intArrayOf(QUEUE, PLAYER, FOLDERS, ALBUMS, ARTISTS, GENRES, ALL_SONGS, SEARCH)
@@ -60,6 +62,7 @@ fun Pages() {
     var folderQuery by rememberSaveable { mutableStateOf("") }
     // The list open on the Playlists tab, or "" for the tab itself.
     var playlist by rememberSaveable { mutableStateOf("") }
+    var menu by remember { mutableStateOf(false) }
 
     fun go(place: Int) {
         scope.launch { pager.scrollToPage(BUILT.indexOf(place)) }
@@ -82,9 +85,13 @@ fun Pages() {
         val shown = pager.settledPage == index
         val bar: @Composable () -> Unit = {
             StillBar(pager, index) {
-                if (it == FOLDERS) folder = ""
-                if (it == ALL_SONGS) playlist = ""
-                go(it)
+                if (it == MENU) {
+                    menu = true
+                } else {
+                    if (it == FOLDERS) folder = ""
+                    if (it == ALL_SONGS) playlist = ""
+                    go(it)
+                }
             }
         }
         Box(Modifier.fillMaxSize()) {
@@ -136,6 +143,8 @@ fun Pages() {
             }
         }
     }
+    // After the pages, so that Back closes it first.
+    if (menu) AppMenu(state) { menu = false }
 }
 
 /** The bottom bar of one page, moved against the swipe so that it seems to stay where it is. */
@@ -177,7 +186,7 @@ private fun BottomBar(page: Int, onPage: (Int) -> Unit) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     val tint = if (i == page) Color.White else Color(0xFF808080)
                     IconButton(icon, name, size = shot(if (icon == Icons.MoreVert) 68f else 64f), tint = tint) {
-                        if (i in BUILT) onPage(i) else later(context)
+                        if (i in BUILT || i == MENU) onPage(i) else later(context)
                     }
                 }
             }
