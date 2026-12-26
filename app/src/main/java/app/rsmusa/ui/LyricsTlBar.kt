@@ -3,6 +3,7 @@ package app.rsmusa.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +29,7 @@ fun LyricsTlBar(song: Song, lines: List<LyricLine>) {
     fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         LlmButton("LLM copy") {
-            val text = LyricsTl.request(song.path, song.title, song.artist, lines)
+            val text = LyricsTl.request(llmPrefs(context), song.path, song.title, song.artist, lines)
             copyText(context, "lyrics", text)
             say("Copied ${LyricsTl.usable(lines).size} lines with the prompt. Paste into your LLM, copy its answer, press LLM paste")
         }
@@ -39,13 +40,16 @@ fun LyricsTlBar(song: Song, lines: List<LyricLine>) {
                 return@LlmButton
             }
             scope.launch {
-                val result = withContext(Dispatchers.IO) { LyricsTl.apply(song.path, lines, text) }
+                val result = withContext(Dispatchers.IO) { LyricsTl.apply(llmPrefs(context), song.path, lines, text) }
                 say(result.message)
                 if (result.saved) lyricsSaved()
             }
         }
     }
 }
+
+/** Holds what was last copied for an LLM. */
+internal fun llmPrefs(context: Context): SharedPreferences = context.getSharedPreferences("llm", Context.MODE_PRIVATE)
 
 private fun clipboard(context: Context) = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 

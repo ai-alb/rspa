@@ -1,5 +1,6 @@
 package app.rsmusa.data
 
+import android.content.SharedPreferences
 import java.io.File
 import java.io.IOException
 
@@ -15,17 +16,19 @@ object LyricsTl {
     /** What a pasted answer led to, as a message for the user; [saved] when a file was written. */
     data class Result(val message: String, val saved: Boolean)
 
-    /** The song and lines last copied: an answer takes a while, and the song may have changed. */
-    private var copied: Pair<String, String>? = null
+    // The song and lines last copied: an answer takes a while, and the song may have changed.
+    // Kept on disk, as the app can be closed while the user is in the LLM's app.
+    private const val COPIED_SONG = "lyrics_song"
+    private const val COPIED_LINES = "lyrics_lines"
 
     /** The lines that get a translation: timed, not empty, not only the note mark. */
     fun usable(lines: List<LyricLine>): List<LyricLine> =
         lines.filter { it.atMs != null && it.text.isNotBlank() && it.text.trim() != "\u266a" }
 
     /** The text for the clipboard: the prompt and one numbered line per lyric line. */
-    fun request(songPath: String, title: String, artist: String, lines: List<LyricLine>): String {
+    fun request(kept: SharedPreferences, songPath: String, title: String, artist: String, lines: List<LyricLine>): String {
         val used = usable(lines)
-        copied = songPath to mark(used)
+        kept.edit().putString(COPIED_SONG, songPath).putString(COPIED_LINES, mark(used)).apply()
         val song = listOf(title.trim(), artist.trim()).filter { it.isNotEmpty() }
             .joinToString(" by ").replace('\n', ' ').replace('\r', ' ')
         val text = StringBuilder(prompt(used.size, song))
@@ -34,12 +37,12 @@ object LyricsTl {
     }
 
     /** Saves the answer [text] for the lines [lines] of the song. Writes the disk. */
-    fun apply(songPath: String, lines: List<LyricLine>, text: String): Result {
+    fun apply(kept: SharedPreferences, songPath: String, lines: List<LyricLine>, text: String): Result {
         val used = usable(lines)
         if (used.isEmpty()) return fail("This song has no timed lyrics")
         val mark = mark(used)
-        val asked = copied
-        if (asked != null && asked != songPath to mark) {
+        val asked = kept.getString(COPIED_SONG, null)
+        if (asked != null && (asked != songPath || kept.getString(COPIED_LINES, null) != mark)) {
             return fail("These lyrics are not the ones that were copied. Press LLM copy again for this song")
         }
         // The last text of a number wins: a copy of a whole chat holds the question first.

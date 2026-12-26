@@ -23,8 +23,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The songs last copied: answer lines are matched by number, so they must be the same ones. */
-private var copiedPaths: List<String>? = null
+// The paths of the songs last copied: answer lines are matched by number, so they must be the same
+// ones. Kept on disk, as the app can be closed while the user is in the LLM's app.
+private const val COPIED_TAGS = "tag_paths"
 
 /** `LLM COPY` and `LLM PASTE` of the tag editor. [onPaste] gets the pasted answer. */
 @Composable
@@ -41,7 +42,7 @@ fun TagLlmButtons(songs: List<Song>, onPaste: (String) -> Unit) {
                 if (count == 0) {
                     say("No songs to copy")
                 } else {
-                    copiedPaths = wanted.map { it.path }
+                    llmPrefs(context).edit().putString(COPIED_TAGS, wanted.joinToString("\n") { it.path }).apply()
                     copyText(context, "tags", TagLlm.request(tags))
                     say("Copied the tags of $count songs with the prompt. Paste into your LLM, copy its answer, press LLM PASTE")
                 }
@@ -52,7 +53,8 @@ fun TagLlmButtons(songs: List<Song>, onPaste: (String) -> Unit) {
             when {
                 text.isBlank() -> say("Nothing to paste. Copy the answer of the LLM first")
                 TagLlm.isRequest(text) -> say("The clipboard still holds the copied text. Copy the answer of the LLM first")
-                copiedPaths.let { it != null && it != songs.distinctBy { s -> s.id }.map { s -> s.path } } ->
+                llmPrefs(context).getString(COPIED_TAGS, null)
+                    .let { it != null && it != songs.distinctBy { s -> s.id }.joinToString("\n") { s -> s.path } } ->
                     say("These songs are not the ones that were copied. Press LLM COPY again for them")
                 else -> onPaste(text)
             }
