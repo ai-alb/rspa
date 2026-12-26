@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,48 +29,82 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
-/** How much of the finger's travel the page follows: the drag is meant to feel heavy. */
-private const val FOLLOW = 0.4f
+/** The page's share of the finger's travel at the start of a pull; it gets less the further it goes. */
+private const val FOLLOW = 0.5f
+/** The page never gets past this, in reference pixels, however far the finger goes. */
+private const val STRETCH = 450f
 /** Let go with the page moved past this, in reference pixels, and the song changes. */
 private const val CHANGE_AT = 200f
 private const val BACK_MS = 150
 
 /** The player follows a drag: down for the previous song, up for the next one. */
 @Composable
-fun SongDrag(enabled: Boolean, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun SongDrag(
+    enabled: Boolean,
+    modifier: Modifier,
+    onChange: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val far = with(density) { shot(CHANGE_AT).toPx() }
+    val stretch = with(density) { shot(STRETCH).toPx() }
     var moved by remember { mutableFloatStateOf(0f) }
+    // How far the finger has pulled; the page follows it like something on an elastic.
+    val pulled = remember { floatArrayOf(0f) }
+    val changing by rememberUpdatedState(onChange)
     val back = remember { arrayOfNulls<Job>(1) }
 
     fun settle() {
         back[0] = scope.launch {
-            animate(moved, 0f, animationSpec = tween(BACK_MS, easing = LinearOutSlowInEasing)) { value, _ -> moved = value }
+            // Also with the phone's animations off: a jump back does not feel elastic.
+            withContext(FullMotion) {
+                animate(moved, 0f, animationSpec = tween(BACK_MS, easing = LinearOutSlowInEasing)) { value, _ -> moved = value }
+            }
         }
     }
 
     val drag = if (!enabled) {
         Modifier
     } else {
-        Modifier.pointerInput(far) {
+        Modifier.pointerInput(far, stretch) {
             detectVerticalDragGestures(
-                onDragStart = { back[0]?.cancel() },
+                onDragStart = {
+                    back[0]?.cancel()
+                    // Caught on its way back: the pull that would hold the page where it is.
+                    pulled[0] = sign(moved) * -ln(1f - (abs(moved) / stretch).coerceAtMost(0.99f)) * stretch / FOLLOW
+                },
                 onDragEnd = {
-                    if (abs(moved) > far && !Playback.step(forward = moved < 0)) {
-                        Toast.makeText(context, "End of the current queue is reached", Toast.LENGTH_SHORT).show()
-                    }
+                    val change = abs(moved) > far
+                    val forward = moved < 0
                     settle()
+                    // The page is let back first, then the song changes. A new drag does not undo it.
+                    if (change) {
+                        scope.launch {
+                            delay(BACK_MS.toLong())
+                            if (Playback.step(forward)) {
+                                changing()
+                            } else {
+                                Toast.makeText(context, "End of the current queue is reached", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
                 },
                 onDragCancel = { settle() },
             ) { change, amount ->
                 change.consume()
-                moved += amount * FOLLOW
+                pulled[0] += amount
+                moved = sign(pulled[0]) * stretch * (1f - exp(-FOLLOW * abs(pulled[0]) / stretch))
             }
         }
     }

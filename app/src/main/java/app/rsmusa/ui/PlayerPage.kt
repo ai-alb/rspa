@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.media.AudioManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -78,6 +79,7 @@ private const val COVER_PX = 1080
 private val VolumePanel = Color(0xFF282828)
 
 private const val FADE_MS = 300
+private const val DRAG_OUT_MS = 230
 private const val PRESS_MS = 100L
 private const val PRESS_SIDE = 190f / 170f
 
@@ -93,19 +95,25 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
         }
     }
     val (cover, missing) = art
+    val lastCover = remember { arrayOfNulls<Bitmap>(1) }
     LaunchedEffect(state.next?.id, state.previous?.id) {
         for (near in listOfNotNull(state.next, state.previous)) Art.full(context, near, COVER_PX)
     }
     // A new song: the old background sinks to black with no cover, then the new cover shows and its background comes up.
+    // After a drag the cover is not taken away.
     val black = remember { Animatable(0f) }
     var shownId by remember { mutableStateOf(song?.id) }
+    // A change made by dragging is gentler: the cover stays on screen while the background turns over.
+    var dragChange by remember { mutableStateOf(false) }
     LaunchedEffect(song?.id) {
         withContext(FullMotion) {
             if (song?.id != shownId) {
-                black.animateTo(1f, tween(FADE_MS))
+                val out = if (dragChange) tween<Float>(DRAG_OUT_MS, easing = LinearEasing) else tween(FADE_MS)
+                black.animateTo(1f, out)
                 shownId = song?.id
             }
-            black.animateTo(0f, tween(FADE_MS))
+            black.animateTo(0f, if (dragChange) tween(FADE_MS, easing = LinearEasing) else tween(FADE_MS))
+            dragChange = false
         }
     }
     val fresh = remember(cover) { cover?.let { backdrop(it) } }
@@ -134,7 +142,9 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
             .drawBehind { drawRect(Color.Black, alpha = black.value) },
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            SongDrag(!lyrics, Modifier.weight(1f).fillMaxWidth()) {
+            // Repeating one song restarts it, so there is no change to be gentle about.
+            val repeatsOne = state.rules.songEnd == SongEnd.ONE
+            SongDrag(!lyrics, Modifier.weight(1f).fillMaxWidth(), onChange = { dragChange = !repeatsOne }) {
                 if (lyrics) {
                     BackHandler { lyrics = false }
                     LyricsView(
@@ -147,7 +157,10 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
                     )
                 } else {
                     Spacer(Modifier.weight(1f))
-                    Cover(cover, missing, state.playing, shownId == song?.id, { presses.hold(song) }) {
+                    // The old art stays until the new one has been read.
+                    val art = cover ?: lastCover[0].takeIf { dragChange && !missing }
+                    lastCover[0] = art
+                    Cover(art, missing, state.playing, dragChange || shownId == song?.id, { presses.hold(song) }) {
                         presses.tap(song) { lyrics = true }
                     }
                     Spacer(Modifier.weight(1f))
