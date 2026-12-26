@@ -133,15 +133,24 @@ object Art {
         }
 
     /** The cover as stored and decoded large, for the whole-cover view. */
-    class Original(val bytes: ByteArray, val bitmap: Bitmap)
+    class Original(val bytes: ByteArray, val bitmap: Bitmap, val file: String?)
 
     /** The embedded picture if one decodes, else the folder's. Not cached: it can be large. */
     suspend fun original(song: Song): Original? = withContext(Dispatchers.IO) {
-        val stored = readers.asSequence().map { it.second(song.path) } +
-            sequence { yield(FolderArt.picture(song.path)) }
-        stored.filterNotNull()
-            .mapNotNull { bytes -> decodeWithin(bytes, LARGEST_SIDE)?.let { Original(bytes, it) } }
+        stored(song.path)
+            .mapNotNull { (bytes, file) -> decodeWithin(bytes, LARGEST_SIDE)?.let { Original(bytes, it, file) } }
             .firstOrNull()
+    }
+
+    /** What the picture of [original] is, without decoding it. */
+    suspend fun info(song: Song): ArtInfo? = withContext(Dispatchers.IO) {
+        stored(song.path).mapNotNull { (bytes, file) -> ArtInfo.of(bytes, file) }.firstOrNull()
+    }
+
+    /** The stored pictures of a song, the embedded ones first; the folder's comes with its name. */
+    private fun stored(path: String): Sequence<Pair<ByteArray, String?>> = sequence {
+        for ((_, reader) in readers) reader(path)?.let { yield(it to null) }
+        FolderArt.picture(path)?.let { yield(it to FolderArt.file(path)?.name) }
     }
 
     /** Halves the picture until no side is over [side]. */

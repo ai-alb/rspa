@@ -18,11 +18,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import app.rsmusa.data.Art
+import app.rsmusa.data.ArtInfo
 import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Song
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +63,7 @@ private const val MID_ZOOM = 1.75f
 private const val MAX_ZOOM = 3f
 private const val ZOOM_MS = 200
 private const val COME_IN_MS = 200
+private val PillEdge = Color(0x99FFFFFF)
 
 /** Slow at both ends, as measured on the reference. */
 private val TapEasing = Easing { (cos((it + 1) * PI) / 2 + 0.5).toFloat() }
@@ -79,6 +85,7 @@ fun WholeCover(song: Song, onClose: () -> Unit) {
     val cover = original?.bitmap ?: small
     var zoom by remember(song.id) { mutableStateOf(Zoom()) }
     var saving by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf(false) }
     BackHandler(onBack = onClose)
     // Fades in, with the phone's animations off too.
     val coming = remember { Animatable(0f) }
@@ -158,14 +165,28 @@ fun WholeCover(song: Song, onClose: () -> Unit) {
             )
         }
         original?.let { found ->
-            Box(
+            val art = remember(found) { ArtInfo.of(found.bytes, found.file) }
+            Column(
                 Modifier.align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = shot(50f))
-                    .clip(CircleShape)
-                    .background(Color(0x66000000))
-                    .border(shot(3f), Color(0x99FFFFFF), CircleShape)
-                    .clickable(enabled = !saving) {
+                    .padding(bottom = shot(50f)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (details && art != null) {
+                    Column(
+                        Modifier.padding(bottom = shot(30f))
+                            .background(Color(0xCC000000), RoundedCornerShape(shot(20f)))
+                            .padding(horizontal = shot(40f), vertical = shot(24f)),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Label(artFacts(context, art), size = shotText(34f))
+                        Label(artSource(art), size = shotText(30f), color = Grey)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(shot(30f))) {
+                    // One mode, on or off: the name stays, the border shows it.
+                    Pill("Details", if (details) Green else PillEdge) { details = !details }
+                    Pill("Save to gallery", PillEdge, enabled = !saving) {
                         saving = true
                         scope.launch {
                             val done = withContext(Dispatchers.IO) { save(context, song, found.bytes) }
@@ -174,11 +195,23 @@ fun WholeCover(song: Song, onClose: () -> Unit) {
                             saving = false
                         }
                     }
-                    .padding(horizontal = shot(56f), vertical = shot(26f)),
-            ) {
-                Label("Save to gallery", size = shotText(34f))
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun Pill(text: String, edge: Color, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(Color(0x66000000))
+            .border(shot(3f), edge, CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = shot(56f), vertical = shot(26f)),
+    ) {
+        Label(text, size = shotText(34f))
     }
 }
 

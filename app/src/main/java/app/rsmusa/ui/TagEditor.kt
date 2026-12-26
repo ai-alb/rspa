@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import app.rsmusa.data.Art
+import app.rsmusa.data.ArtInfo
 import app.rsmusa.data.CoverEdit
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
@@ -132,6 +133,7 @@ fun TagEditor() {
 private fun Page(context: Context, song: Song, tags: Map<String, String>) {
     val fields = remember { FIELDS.map { TextFieldState(tags[it.first].orEmpty()) } }
     val cover by produceState(Art.cachedFull(song, COVER_PX)) { value = Art.full(context, song, COVER_PX) }
+    val stored by produceState<ArtInfo?>(null) { value = Art.info(song) }
     // What the check mark is to do with the picture, if anything.
     var newCover by remember { mutableStateOf<CoverEdit?>(null) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
@@ -201,6 +203,15 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
                         newCover = CoverEdit(null)
                     }
                 }
+            }
+            // Of the picture in the box: the chosen one before it is saved, else the song's own.
+            val edit = newCover
+            val art = if (edit == null) stored else remember(edit) { edit.picture?.let { ArtInfo.of(it) } }
+            if (art != null) {
+                val source = if (edit == null) artSource(art) else "New picture, not saved yet"
+                val centre = Modifier.align(Alignment.CenterHorizontally)
+                Label(artFacts(context, art), centre.padding(top = shot(20f)), size = shotText(34f), color = Grey)
+                Label(source, centre.padding(top = shot(6f)), size = shotText(30f), color = Grey)
             }
             Box(
                 Modifier

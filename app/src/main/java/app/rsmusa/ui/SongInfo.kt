@@ -74,6 +74,11 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onClose: () -> Unit) {
     val (cover, missing) = art
     // Null until the file has been read.
     val details by produceState<Details?>(null, song.id, song.modified) { value = Details.read(context, song) }
+    // Null until the pictures have been looked at.
+    val artText by produceState<String?>(null, song.id, song.modified) {
+        val found = Art.info(song)
+        value = if (found == null) "None found" else "${artFacts(context, found)}\n${artSource(found)}"
+    }
     val stats by Stats.all.collectAsStateWithLifecycle()
     val openTag = LocalOpenTag.current
     var whole by remember { mutableStateOf(false) }
@@ -180,6 +185,7 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onClose: () -> Unit) {
                         Field("Encoding", found.encoding)
                         Field("Channels", channels(found.channels))
                         Field("Size", Formatter.formatFileSize(context, song.size))
+                        artText?.let { Field("Album art", it) }
                         Rule()
                         val stat = stats[song.path]
                         Field("Date added to library", date(found.added * 1000))
