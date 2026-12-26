@@ -63,6 +63,9 @@ object Scanner {
                 title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE) ?: song.title,
                 artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST) ?: song.artist,
                 album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM) ?: song.album,
+                albumArtist = tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST).orEmpty(),
+                composer = tag(MediaMetadataRetriever.METADATA_KEY_COMPOSER).orEmpty(),
+                genre = tag(MediaMetadataRetriever.METADATA_KEY_GENRE).orEmpty(),
                 durationMs = tag(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                     ?: song.durationMs,
                 tagged = true,

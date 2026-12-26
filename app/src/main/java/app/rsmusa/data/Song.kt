@@ -18,6 +18,9 @@ data class Song(
     val size: Long,
     /** True once the app has read the file's own tags. */
     val tagged: Boolean,
+    val albumArtist: String = "",
+    val composer: String = "",
+    val genre: String = "",
 ) {
     val uri: Uri
         get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)

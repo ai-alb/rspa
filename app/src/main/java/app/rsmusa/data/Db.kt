@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** The saved library. Read whole at start, written in batches. */
-class Db(context: Context) : SQLiteOpenHelper(context, "library.db", null, 1) {
+class Db(context: Context) : SQLiteOpenHelper(context, "library.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -15,13 +15,27 @@ class Db(context: Context) : SQLiteOpenHelper(context, "library.db", null, 1) {
                 "duration INTEGER NOT NULL, modified INTEGER NOT NULL, size INTEGER NOT NULL, " +
                 "tagged INTEGER NOT NULL)",
         )
+        addTagColumns(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            addTagColumns(db)
+            // Every file is read once more, for the new tags.
+            db.execSQL("UPDATE songs SET tagged = 0")
+        }
+    }
+
+    private fun addTagColumns(db: SQLiteDatabase) {
+        for (name in listOf("album_artist", "composer", "genre")) {
+            db.execSQL("ALTER TABLE songs ADD COLUMN $name TEXT NOT NULL DEFAULT ''")
+        }
+    }
 
     fun all(): List<Song> =
         readableDatabase.rawQuery(
-            "SELECT id, path, title, artist, album, album_id, duration, modified, size, tagged FROM songs",
+            "SELECT id, path, title, artist, album, album_id, duration, modified, size, tagged, " +
+                "album_artist, composer, genre FROM songs",
             null,
         ).use { c ->
             val out = ArrayList<Song>(c.count)
@@ -30,6 +44,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, "library.db", null, 1) {
                     Song(
                         c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4),
                         c.getLong(5), c.getLong(6), c.getLong(7), c.getLong(8), c.getInt(9) != 0,
+                        c.getString(10), c.getString(11), c.getString(12),
                     ),
                 )
             }
@@ -53,6 +68,9 @@ class Db(context: Context) : SQLiteOpenHelper(context, "library.db", null, 1) {
                 v.put("modified", s.modified)
                 v.put("size", s.size)
                 v.put("tagged", if (s.tagged) 1 else 0)
+                v.put("album_artist", s.albumArtist)
+                v.put("composer", s.composer)
+                v.put("genre", s.genre)
                 db.insertWithOnConflict("songs", null, v, SQLiteDatabase.CONFLICT_REPLACE)
             }
             for (id in removed) db.delete("songs", "id = ?", arrayOf(id.toString()))
