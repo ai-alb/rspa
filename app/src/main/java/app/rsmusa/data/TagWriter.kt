@@ -3,13 +3,13 @@ package app.rsmusa.data
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
-import android.widget.Toast
 import com.kyant.taglib.Picture
 import com.kyant.taglib.PropertyMap
 import com.kyant.taglib.TagLib
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A new cover for a file; a null [picture] takes the pictures out. */
 class CoverEdit(val picture: ByteArray?, val mime: String = "")
@@ -35,6 +35,7 @@ object TagWriter {
      * A [cover] takes the place of all pictures in the file.
      * Returns the tags the file then has, or null if it was left as it was. One call at a time.
      */
+    @Synchronized
     fun save(
         context: Context,
         path: String,
@@ -47,7 +48,7 @@ object TagWriter {
         val mark = File(dir, "path")
         // A copy that could not be put back must not be written over.
         if (mark.exists()) {
-            warn(context, mark)
+            warn(mark)
             return null
         }
         val file = File(path)
@@ -74,7 +75,7 @@ object TagWriter {
                     if (mark.delete()) backup.delete()
                 } else {
                     restore(file, backup, mark, modified)
-                    if (mark.exists()) warn(context, mark)
+                    if (mark.exists()) warn(mark)
                 }
             } else {
                 backup.delete()
@@ -82,7 +83,32 @@ object TagWriter {
         }
     }
 
+    /** Set when a copy that will not go back blocks tag saving: the question to ask. */
+    val stuck = MutableStateFlow<String?>(null)
+
+    /**
+     * Moves the copy that cannot be put back out of the way, so that tags can be saved again.
+     * It stays in the app's storage; nothing is deleted.
+     */
+    @Synchronized
+    fun setAside(context: Context) {
+        val dir = File(context.filesDir, DIR)
+        val backup = File(dir, "backup")
+        val mark = File(dir, "path")
+        try {
+            if (!mark.isFile) return
+            val name = File(mark.readText()).name.takeLast(60)
+            val aside = File(dir, "kept-${System.currentTimeMillis()}-$name")
+            // A copy that cannot be moved keeps its mark, so that it is not written over.
+            if (backup.isFile && !backup.renameTo(aside)) return
+            mark.delete()
+        } catch (e: IOException) {
+        } catch (e: SecurityException) {
+        }
+    }
+
     /** Puts back the copy of a file whose writing never finished. */
+    @Synchronized
     fun recover(context: Context) {
         val dir = File(context.filesDir, DIR)
         val backup = File(dir, "backup")
@@ -163,7 +189,7 @@ object TagWriter {
     }
 
     /** While a copy waits to be put back no tags can be saved: says which file, and why. */
-    private fun warn(context: Context, mark: File) {
+    private fun warn(mark: File) {
         // Once for a batch of files, not once for each.
         val now = SystemClock.elapsedRealtime()
         if (now - warnedAt < WARN_GAP_MS) return
@@ -174,9 +200,8 @@ object TagWriter {
             "a file"
         }
         val why = problem?.let { " ($it)" }.orEmpty()
-        val said = "No tags can be saved until the old copy of $name is put back$why"
-        val app = context.applicationContext
-        app.mainExecutor.execute { Toast.makeText(app, said, Toast.LENGTH_LONG).show() }
+        stuck.value = "No tags can be saved: the old copy of $name cannot be put back$why. " +
+            "Keep that copy aside and save tags again? It stays in app storage, not openable yet."
     }
 
     private fun copy(from: File, to: File) {

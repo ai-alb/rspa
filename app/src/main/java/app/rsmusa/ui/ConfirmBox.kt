@@ -7,23 +7,33 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
+import app.rsmusa.data.TagWriter
 import app.rsmusa.play.Playback
+import kotlin.concurrent.thread
 
 /** A question that must be answered "YES" before something is lost; see [ConfirmBox]. */
 object ToConfirm {
-    class Ask(val question: String, val yes: () -> Unit)
+    class Ask(val question: String, val agree: String, val refuse: String, val yes: () -> Unit)
 
     var asked by mutableStateOf<Ask?>(null)
         private set
 
     fun ask(question: String, yes: () -> Unit) {
-        asked = Ask(question, yes)
+        askNamed(question, "YES", "NO", yes)
+    }
+
+    /** A question whose answers have names of their own. */
+    fun askNamed(question: String, agree: String, refuse: String, yes: () -> Unit) {
+        asked = Ask(question, agree, refuse, yes)
     }
 
     fun done() {
@@ -61,18 +71,25 @@ fun askDelete(
 /** Nothing is lost without "YES". */
 @Composable
 fun ConfirmBox() {
+    val app = LocalContext.current.applicationContext
+    val stuck by TagWriter.stuck.collectAsStateWithLifecycle()
+    LaunchedEffect(stuck) {
+        val question = stuck ?: return@LaunchedEffect
+        TagWriter.stuck.value = null
+        ToConfirm.askNamed(question, "KEEP COPY", "CANCEL") { thread { TagWriter.setAside(app) } }
+    }
     val ask = ToConfirm.asked ?: return
     Popup(ToConfirm::done) {
         Label(
             ask.question,
             Modifier.padding(start = shot(63f), end = shot(63f), top = shot(60f), bottom = shot(30f)),
             size = shotText(42f),
-            lines = 5,
+            lines = 8,
         )
         Row(Modifier.fillMaxWidth().padding(bottom = shot(20f))) {
             Spacer(Modifier.weight(1f))
-            BoxButton("NO", ToConfirm::done)
-            BoxButton("YES") {
+            BoxButton(ask.refuse, ToConfirm::done)
+            BoxButton(ask.agree) {
                 ToConfirm.done()
                 ask.yes()
             }
