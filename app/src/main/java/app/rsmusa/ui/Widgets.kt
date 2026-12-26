@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -78,6 +79,7 @@ fun Label(
     lineHeight: TextUnit = TextUnit.Unspecified,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     decoration: TextDecoration? = null,
+    align: TextAlign? = null,
 ) {
     BasicText(
         text,
@@ -88,6 +90,7 @@ fun Label(
             lineHeight = lineHeight,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             textDecoration = decoration,
+            textAlign = align ?: TextAlign.Unspecified,
         ),
         maxLines = lines,
         overflow = overflow,

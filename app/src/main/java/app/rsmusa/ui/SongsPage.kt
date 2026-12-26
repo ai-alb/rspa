@@ -199,7 +199,7 @@ fun Summary(count: Int, totalMs: Long, modifier: Modifier = Modifier.fillMaxWidt
         modifier.padding(start = shot(39f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Label("$count songs", color = Grey, size = shotText(37f))
+        Label(if (count == 1) "1 song" else "$count songs", color = Grey, size = shotText(37f))
         Spacer(Modifier.width(shot(33f)))
         Image(Icons.Stopwatch, "Total time", Modifier.size(shot(37f)), alpha = 0.7f)
         Spacer(Modifier.width(shot(9f)))

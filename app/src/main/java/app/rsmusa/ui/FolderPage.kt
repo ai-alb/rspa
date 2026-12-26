@@ -72,10 +72,12 @@ fun FolderPage(
     /** Which picking is this page's: an album, artist and genre can share a key. */
     picking: String = "folder:$folder",
     paths: List<String>? = null,
+    /** What the page's songs can be split by, shown as a row of cards. None on folders. */
+    kinds: List<CardKind> = emptyList(),
 ) {
     val library by Library.songs.collectAsStateWithLifecycle()
     // Already sorted by title, like the whole library.
-    val own = remember(library, folder, paths) {
+    val all = remember(library, folder, paths) {
         if (paths != null) {
             return@remember library?.all?.let { songs ->
                 val byPath = songs.associateBy { it.path }
@@ -87,6 +89,18 @@ fun FolderPage(
         }
         // A folder shows what it holds; a group only songs from the chosen folders, as its tab counts them.
         (if (member == null) library?.all else library?.list)?.filter(belongs)
+    }
+    // Artists first where there is a choice; an artist's own page has only its albums.
+    var kind by rememberSaveable(picking) {
+        mutableStateOf(if (CardKind.ARTISTS in kinds) CardKind.ARTISTS else kinds.firstOrNull())
+    }
+    var hidden by rememberSaveable(picking) { mutableStateOf(emptyList<String>()) }
+    var choosing by remember { mutableStateOf(false) }
+    val shownKind = kind
+    val cards = rememberCards(all, shownKind)
+    // The songs of the cards that are in.
+    val own = remember(all, shownKind, hidden) {
+        if (shownKind == null || hidden.isEmpty()) all else all?.filter { shownKind.keyOf(it) !in hidden }
     }
     var query by rememberSaveable(folder) { mutableStateOf("") }
     var sorting by remember { mutableStateOf(false) }
@@ -135,6 +149,15 @@ fun FolderPage(
                     ShotButton(Icons.Back, "Back", 80f, onBack)
                     Label(name, Modifier.weight(1f), size = shotText(47f), bold = true)
                     ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
+                }
+                if (shownKind != null) {
+                    CardsHead(
+                        shownKind,
+                        cards,
+                        hidden,
+                        onToggle = { hidden = if (it in hidden) hidden - it else hidden + it },
+                        onKinds = if (kinds.size > 1) ({ choosing = true }) else null,
+                    )
                 }
                 Summary(own?.size ?: 0, total)
                 Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
@@ -234,6 +257,17 @@ fun FolderPage(
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
         SearchLine(query, { query = it }, "Search in this list\u2026", 104f, Modifier.fillMaxWidth())
         bar()
+    }
+    if (choosing) {
+        CardKinds(
+            kinds,
+            onPick = {
+                kind = it
+                hidden = emptyList()
+                choosing = false
+            },
+            onClose = { choosing = false },
+        )
     }
     SelectionLayer(selection, list.orEmpty(), onPlayer)
     MenuLayer(menus, selection, ids, onPlayer, onFolder)
