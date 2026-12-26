@@ -203,7 +203,7 @@ fun SmartListPage(
         if (artists) {
             picked?.let { ArtistShare(ranges[range].name, it.songs, it.plays) { artists = false } }
         }
-        if (sorting) SortBox("Sort songs by\u2026", SONG_SORTS, choice, setChoice) { sorting = false }
+        if (sorting) SongSortBox(choice, setChoice) { sorting = false }
     }
     if (settings) {
         SettingsDialog(state, library, onPick = { picking = true }) { settings = false }

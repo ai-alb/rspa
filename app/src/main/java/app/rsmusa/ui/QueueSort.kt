@@ -20,7 +20,7 @@ fun queueOrder(ids: LongArray, byId: Map<Long, Song>, choice: Int): IntArray {
             val places = HashMap<Long, ArrayDeque<Int>>()
             for (place in found) places.getOrPut(ids[place]) { ArrayDeque() }.addLast(place)
             val titled = byText(found.map { byId.getValue(ids[it]) }) { it.title }
-            sortSongs(titled, choice - 2).map { places.getValue(it.id).removeFirst() }
+            sortSongs(titled, SONG_CHOICES[choice - 2]).map { places.getValue(it.id).removeFirst() }
         }
     }
     return (ordered + gone).toIntArray()

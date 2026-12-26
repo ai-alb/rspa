@@ -174,7 +174,7 @@ fun SongsPage(
     }
     SelectionLayer(selection, list.orEmpty(), onPlayer)
     MenuLayer(menus, selection, ids, onPlayer, onFolder)
-    if (sorting) SortBox("Sort songs by\u2026", SONG_SORTS, choice, setChoice) { sorting = false }
+    if (sorting) SongSortBox(choice, setChoice) { sorting = false }
     }
     if (settings) {
         SettingsDialog(state, songs, onPick = { picking = true }) { settings = false }

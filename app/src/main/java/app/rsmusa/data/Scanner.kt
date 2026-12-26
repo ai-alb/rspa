@@ -23,6 +23,9 @@ object Scanner {
             MediaStore.Audio.Media.ALBUM_ARTIST,
             MediaStore.Audio.Media.COMPOSER,
             MediaStore.Audio.Media.GENRE,
+            MediaStore.Audio.Media.TRACK,
+            MediaStore.Audio.Media.YEAR,
+            MediaStore.Audio.Media.DATE_ADDED,
         )
         val cursor = context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
@@ -51,6 +54,9 @@ object Scanner {
                         albumArtist = known(c.getString(9)),
                         composer = known(c.getString(10)),
                         genre = known(c.getString(11)),
+                        track = c.getInt(12),
+                        year = c.getInt(13),
+                        added = c.getLong(14),
                     ),
                 )
             }

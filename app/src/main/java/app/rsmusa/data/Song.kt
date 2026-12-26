@@ -21,6 +21,11 @@ data class Song(
     val albumArtist: String = "",
     val composer: String = "",
     val genre: String = "",
+    /** The disc number times 1000, plus the track number. */
+    val track: Int = 0,
+    val year: Int = 0,
+    /** When the phone first listed the file, in seconds. */
+    val added: Long = 0,
 ) {
     val uri: Uri
         get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
