@@ -211,6 +211,7 @@ fun FolderList(
     var dir by remember { mutableStateOf(from) }
     var made by remember { mutableIntStateOf(0) }
     var naming by remember { mutableStateOf(false) }
+    var peeked by remember { mutableStateOf<File?>(null) }
     val top = dir == from
     val entries by produceState<List<Entry>?>(null, dir, made) {
         value = null
@@ -256,7 +257,8 @@ fun FolderList(
                         items(list, key = { it.file.path }) { entry ->
                             val folder = entry.file
                             if (entry.detail != null) {
-                                FileRow(folder.name, entry.detail, entry.audio)
+                                val open = if (peekKind(folder) == null) null else ({ peeked = folder })
+                                FileRow(folder.name, entry.detail, entry.audio, open)
                                 return@items
                             }
                             Row(
@@ -288,6 +290,7 @@ fun FolderList(
             Label(button, size = shotText(36f), color = if (top) Grey else Color.Black, medium = true)
         }
     }
+    peeked?.let { file -> FilePeek(file) { peeked = null } }
     if (naming) {
         NameBox(
             onName = { name ->
@@ -333,9 +336,9 @@ private fun contents(context: Context, dir: File): List<Entry> {
     }
 }
 
-/** A file of the open folder: shown, not picked. */
+/** A file of the open folder: shown, not picked. [onOpen] is given where it can be looked into. */
 @Composable
-private fun FileRow(name: String, detail: String, audio: Boolean) {
+private fun FileRow(name: String, detail: String, audio: Boolean, onOpen: (() -> Unit)?) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = shot(50f), vertical = shot(28f)),
         verticalAlignment = Alignment.CenterVertically,
@@ -346,9 +349,14 @@ private fun FileRow(name: String, detail: String, audio: Boolean) {
             Modifier.size(shot(62f)),
             colorFilter = ColorFilter.tint(if (audio) AudioRed else Grey),
         )
-        Column(Modifier.padding(start = shot(50f))) {
+        Column(Modifier.weight(1f).padding(start = shot(50f))) {
             Label(name, size = shotText(38f))
             Label(detail, size = shotText(30f), color = Grey)
+        }
+        if (onOpen != null) {
+            Box(Modifier.size(shot(100f)).clickable(onClickLabel = "Open", onClick = onOpen), Alignment.Center) {
+                Image(Icons.Expand, "Open", Modifier.size(shot(56f)), colorFilter = ColorFilter.tint(Color.White))
+            }
         }
     }
 }
