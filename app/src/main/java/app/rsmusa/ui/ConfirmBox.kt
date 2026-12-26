@@ -32,7 +32,13 @@ object ToConfirm {
 }
 
 /** "Delete permanently": asks first, then deletes the files of [songs]. */
-fun askDelete(context: Context, songs: List<Song>, after: (Set<Long>) -> Unit = {}) {
+fun askDelete(
+    context: Context,
+    songs: List<Song>,
+    /** Words for the question that say where the songs are. */
+    where: String = "",
+    after: (Set<Long>) -> Unit = {},
+) {
     if (songs.isEmpty()) return
     val app = context.applicationContext
     val kept = songs.toList()
@@ -40,7 +46,7 @@ fun askDelete(context: Context, songs: List<Song>, after: (Set<Long>) -> Unit = 
     val question = if (one != null) {
         "Delete \"${one.path.substringAfterLast('/')}\" permanently?"
     } else {
-        "Delete ${kept.size} songs permanently?"
+        "Delete ${kept.size} songs$where permanently?"
     }
     ToConfirm.ask(question) {
         Library.delete(kept) { gone, failed ->

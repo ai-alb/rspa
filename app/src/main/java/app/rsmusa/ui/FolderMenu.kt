@@ -112,7 +112,9 @@ fun FolderMenu(
             MenuItem(Icons.FolderCopy, "Copy to a folder", start) { toFolder(copy = true) }
             MenuItem(Icons.Delete, "Delete permanently", start) {
                 onClose()
-                askDelete(context, folder.songs)
+                val deeper = folder.songs.any { it.path.substringBeforeLast('/') != folder.path }
+                val name = folder.path.substringAfterLast('/')
+                askDelete(context, folder.songs, if (deeper) " from \"$name\" and its subfolders" else "")
             }
             MenuDivider(inset = 76f)
             MenuItem(Icons.SelectAll, "Select all songs in this folder", start) {

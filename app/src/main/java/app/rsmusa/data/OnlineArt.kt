@@ -181,7 +181,9 @@ object OnlineArt {
     private fun read(link: HttpURLConnection): ByteArray? = link.inputStream.use { input ->
         val all = ByteArrayOutputStream()
         val part = ByteArray(64 * 1024)
+        val started = System.nanoTime()
         while (all.size() <= MAX_PICTURE) {
+            if (System.nanoTime() - started > Web.MAX_ANSWER_MS * 1_000_000) throw IOException("answer too slow")
             val count = input.read(part)
             if (count < 0) break
             all.write(part, 0, count)

@@ -56,7 +56,8 @@ object TagLlm {
             key == "TRACKNUMBER" -> value != track(now)
             // A full date of the same year says more than the year.
             key == "DATE" -> !now.startsWith(value)
-            else -> value != now
+            // The LLM was sent the cleaned value: a line it kept is no change.
+            else -> value != clean(now)
         }
     }
 

@@ -483,12 +483,13 @@ object Playback : QueueEdits() {
         val at = prefs.getInt("at", 0)
         val position = prefs.getLong("position", 0)
         restored = main.launch {
-            val store = Queues.store(Queues.current)
+            val id = Queues.current
+            val store = Queues.store(id)
             val saved = withContext(Dispatchers.IO) { store.read() } ?: return@launch
             Library.songs.filterNotNull().first()
-            // A song picked while loading wins over the saved queue.
-            if (queue != null || at !in saved.second.indices) return@launch
-            queue = PlayQueue(saved.first, saved.second, at)
+            // A song or queue picked while loading wins. A place past the end is brought back.
+            if (queue != null || Queues.current != id) return@launch
+            queue = PlayQueue(saved.first, saved.second, at.coerceIn(0, saved.second.size - 1))
             queueVersion++
             load(position, false)
         }

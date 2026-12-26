@@ -238,6 +238,7 @@ private fun ArtCard(
 
 private const val LARGEST_BYTES = 10 * 1024 * 1024
 private const val PREVIEW_SIDE = 1024
+private const val LARGEST_SIDE = 4096
 
 /** JPEG and PNG go into the file as they are; another kind of picture is made a JPEG first. */
 private fun read(context: Context, uri: Uri): PickedCover? = try {
@@ -270,7 +271,11 @@ internal fun picked(bytes: ByteArray): PickedCover? {
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
     val preview = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
     if (kind == "image/jpeg" || kind == "image/png") return PickedCover(CoverEdit(bytes, kind), preview)
-    val whole = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+    // A very large picture decoded whole can end the app, so it is shrunk first.
+    var shrink = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / shrink > LARGEST_SIDE) shrink *= 2
+    val full = BitmapFactory.Options().apply { inSampleSize = shrink }
+    val whole = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, full) ?: return null
     val out = ByteArrayOutputStream()
     if (!whole.compress(Bitmap.CompressFormat.JPEG, 95, out)) return null
     return PickedCover(CoverEdit(out.toByteArray(), "image/jpeg"), preview)
