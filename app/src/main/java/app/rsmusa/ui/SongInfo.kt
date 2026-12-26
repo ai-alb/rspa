@@ -80,6 +80,7 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onClose: () -> Unit) {
     val openTag = LocalOpenTag.current
     var whole by remember { mutableStateOf(false) }
     var lrcShown by remember(song.id) { mutableStateOf(false) }
+    var embeddedShown by remember(song.id) { mutableStateOf(false) }
     var commentShown by remember(song.id) { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val bar = rememberBarAlpha(scroll)
@@ -164,17 +165,8 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onClose: () -> Unit) {
                     Field("Composer", song.composer) { open(TagLink.COMPOSER) }
                     Field("Genre", song.genre) { open(TagLink.GENRE) }
                     details?.let { found ->
-                        if (found.lrc != null) {
-                            Box(Modifier.padding(top = shot(34f)).clickable { lrcShown = true }) {
-                                Label(
-                                    ".LRC file",
-                                    size = shotText(38f),
-                                    color = Green,
-                                    bold = true,
-                                    decoration = TextDecoration.Underline,
-                                )
-                            }
-                        }
+                        if (found.lrc != null) TextLink(".LRC file") { lrcShown = true }
+                        if (found.embedded != null) TextLink("Embedded lyrics") { embeddedShown = true }
                         Field("Lyricist", found.lyricist)
                         Field("Track number", found.track)
                         Field("Disc number", found.disc)
@@ -211,6 +203,10 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onClose: () -> Unit) {
         if (whole) WholeCover(song) { whole = false }
         val lrc = details?.lrc
         if (lrcShown && lrc != null) TextBox(lrc.name, lrc.text, "CLOSE", { lrcShown = false })
+        val embedded = details?.embedded
+        if (embeddedShown && embedded != null) {
+            TextBox("Embedded lyrics", embedded, "CLOSE", { embeddedShown = false })
+        }
         val comment = details?.comment.orEmpty()
         if (commentShown) {
             val link = comment.startsWith("http://") || comment.startsWith("https://")
@@ -235,6 +231,14 @@ private fun Corners(modifier: Modifier) {
                 }
             }
         }
+    }
+}
+
+/** A green underlined word on its own line. */
+@Composable
+private fun TextLink(text: String, onClick: () -> Unit) {
+    Box(Modifier.padding(top = shot(34f)).clickable(onClick = onClick)) {
+        Label(text, size = shotText(38f), color = Green, bold = true, decoration = TextDecoration.Underline)
     }
 }
 

@@ -27,6 +27,8 @@ data class Details(
     /** When Android first saw the file, in seconds. */
     val added: Long = 0,
     val lrc: LrcFile? = null,
+    /** The words kept in the file's own tag, if any. */
+    val embedded: String? = null,
 ) {
     companion object {
         private val fourDigits = Regex("""(?<!\d)[12]\d{3}(?!\d)""")
@@ -34,7 +36,7 @@ data class Details(
         suspend fun read(context: Context, song: Song): Details = withContext(Dispatchers.IO) {
             var out = tags(song.path)
             out = stream(song.path, out)
-            out.copy(added = added(context, song), lrc = Lyrics.raw(song.path))
+            out.copy(added = added(context, song), lrc = Lyrics.raw(song.path), embedded = Lyrics.embedded(song.path))
         }
 
         /** The year alone, for the player. */
