@@ -45,12 +45,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -76,17 +74,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 
 private const val COVER_PX = 1080
-private const val TINT_GRID = 32
-private const val MAX_TINT = 0.5f
-
-/** How bright the background is next to the cover it takes its colours from. */
-private const val TINT_SHADE = 0.62f
-
-/** How far down the screen the colour of each quarter of the cover sits, top quarter first. */
-private val TINT_STOPS = floatArrayOf(0.08f, 0.36f, 0.64f, 0.92f)
-
-/** The background while there is no cover. */
-private val NoTint = listOf(0.6f, 0.45f, 0.5f, 0.8f).map { lerp(Color.DarkGray, Color.Black, it) }
 private val VolumePanel = Color(0xFF282828)
 
 // Measured on screen recordings of the screenshot app.
@@ -95,37 +82,6 @@ private const val GROW_MS = 100
 private const val FADE_MS = 300
 private const val PRESS_MS = 100L
 private const val PRESS_SIDE = 190f / 170f
-
-/**
- * The background's colours, top first: the average of each quarter of the cover from its top to
- * its bottom, shaded. A colour too light for white text to be read on is darkened further.
- */
-private fun tint(bitmap: Bitmap): List<Color> {
-    val soft = if (bitmap.config == Bitmap.Config.HARDWARE) {
-        bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return NoTint
-    } else {
-        bitmap
-    }
-    // Scaling straight to a few pixels would look at parts of the cover only.
-    val small = Bitmap.createScaledBitmap(soft, TINT_GRID, TINT_GRID, true)
-    val pixels = IntArray(TINT_GRID * TINT_GRID)
-    small.getPixels(pixels, 0, TINT_GRID, 0, 0, TINT_GRID, TINT_GRID)
-    val band = pixels.size / TINT_STOPS.size
-    return List(TINT_STOPS.size) { quarter ->
-        var red = 0
-        var green = 0
-        var blue = 0
-        for (i in quarter * band until (quarter + 1) * band) {
-            val pixel = pixels[i]
-            red += pixel shr 16 and 0xFF
-            green += pixel shr 8 and 0xFF
-            blue += pixel and 0xFF
-        }
-        val colour = lerp(Color(red / band, green / band, blue / band), Color.Black, 1f - TINT_SHADE)
-        val light = 0.299f * colour.red + 0.587f * colour.green + 0.114f * colour.blue
-        if (light > MAX_TINT) lerp(colour, Color.Black, 1f - MAX_TINT / light) else colour
-    }
-}
 
 @Composable
 fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composable () -> Unit) {
@@ -142,7 +98,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
     LaunchedEffect(state.next?.id, state.previous?.id) {
         for (near in listOfNotNull(state.next, state.previous)) Art.full(context, near, COVER_PX)
     }
-    // A new song: the old tint sinks to black with no cover, then the new cover shows and its tint comes up.
+    // A new song: the old background sinks to black with no cover, then the new cover shows and its background comes up.
     val black = remember { Animatable(0f) }
     var shownId by remember { mutableStateOf(song?.id) }
     LaunchedEffect(song?.id) {
@@ -154,8 +110,8 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
             black.animateTo(0f, tween(FADE_MS))
         }
     }
-    val fresh = remember(cover) { cover?.let { tint(it) } ?: NoTint }
-    // Holds the old tint while it fades out.
+    val fresh = remember(cover) { cover?.let { backdrop(it) } }
+    // Holds the old background while it fades out.
     val held = remember { arrayOf(fresh) }
     if (shownId == song?.id) held[0] = fresh
     val base = held[0]
@@ -172,9 +128,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
     Box(
         Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(*Array(TINT_STOPS.size) { TINT_STOPS[it] to base[it] }),
-            )
+            .backdrop(base)
             .drawBehind { drawRect(Color.Black, alpha = black.value) },
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
