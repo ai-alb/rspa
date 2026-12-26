@@ -89,7 +89,8 @@ object Mover {
             val new = File(to.parentFile, "${to.nameWithoutExtension}.$end")
             try {
                 if (!old.isFile || new.exists()) continue
-                if (shared) old.copyTo(new) else transfer(old, new)
+                // Through a temporary file: a full disk must not leave half the words.
+                if (shared) write(old, new) else transfer(old, new)
             } catch (e: IOException) {
             } catch (e: SecurityException) {
             }
@@ -108,7 +109,8 @@ object Mover {
 
     /** A whole copy of [from] named [to], or an exception and nothing left behind. */
     private fun write(from: File, to: File) {
-        val part = File.createTempFile("copy", ".part", to.parentFile)
+        sweep(to.parentFile)
+        val part = File.createTempFile(PART, ".part", to.parentFile)
         try {
             from.inputStream().use { input ->
                 FileOutputStream(part).use { output ->
@@ -123,6 +125,19 @@ object Mover {
             if (part.exists()) part.delete()
         }
     }
+
+    /** Removes copies left unfinished by an earlier run of the app, which was killed midway. */
+    private fun sweep(dir: File?) {
+        for (file in dir?.listFiles().orEmpty()) {
+            val name = file.name
+            if (name.startsWith(PARTS) && !name.startsWith(PART) && name.endsWith(".part")) file.delete()
+        }
+    }
+
+    private const val PARTS = "rsmusa-copy-"
+
+    /** Names this run's copies, so that [sweep] never takes one that is being written. */
+    private val PART = "$PARTS${System.currentTimeMillis()}-"
 
     private const val MAX_NAME_BYTES = 255
     private const val MAX_COPIES = 99

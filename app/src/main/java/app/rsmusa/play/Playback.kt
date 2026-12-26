@@ -310,20 +310,20 @@ object Playback : QueueEdits() {
     }
 
     /**
-     * Goes over to the queue beside this one. The player is not emptied while that queue is
-     * read, so that the playback service stays in the foreground. [ended] = this queue has
-     * played to its end, so it is left ready to start over.
+     * Goes over to the queue beside this one, without emptying the player while that one is read:
+     * the service stays in the foreground. [ended] = played to its end, so left ready to restart.
      */
     private fun jumpQueue(step: Int, start: Boolean, ended: Boolean) {
         val to = queueBeside(step) ?: return
         val from = Queues.current
+        val pick = picks
         val store = Queues.store(to)
         disk.launch {
             val saved = store.read()
             withContext(Dispatchers.Main) {
                 // Another queue was picked, or this one emptied, while that one was read.
                 val old = queue
-                if (Queues.current != from || old == null) return@withContext
+                if (Queues.current != from || picks != pick || old == null) return@withContext
                 val (at, position) = Queues.place(to)
                 val q = saved?.let {
                     val first = if (step > 0) 0 else it.first.size - 1

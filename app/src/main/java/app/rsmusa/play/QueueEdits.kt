@@ -13,22 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What it takes to put a song taken out of the queue back. */
-class Removed(
-    val queue: Long,
-    val id: Long,
-    val place: Int,
-    val index: Int,
-    val stopAfter: Boolean,
-    /** Set if it was the current song: where it was, and whether it played. */
-    val position: Long?,
-    val playing: Boolean,
-    /** The song that became current in its place. */
-    val next: Long?,
-    /** How many other copies of the song stayed in the queue. */
-    val left: Int,
-)
-
 /**
  * The queue of [Playback]: what is in it, and every change to what is in it.
  * Use from the main thread only.
@@ -39,6 +23,7 @@ abstract class QueueEdits {
         protected set
 
     protected val disk = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
+    private val unread = Unread(disk)
     protected var queue: PlayQueue? = null
     protected var shuffle = false
     protected var failures = 0
@@ -46,7 +31,8 @@ abstract class QueueEdits {
     /** The song after which playing stops, once. Not saved. */
     protected var stopAfter: Long? = null
     /** Counts picks of a queue, so that a merge still being read gives way to a newer one. */
-    private var picks = 0
+    protected var picks = 0
+        private set
 
     /** Fills the player afresh around the current song. */
     protected abstract fun load(positionMs: Long, start: Boolean)
@@ -125,9 +111,16 @@ abstract class QueueEdits {
     /** Makes the queue called [name] the current one, ahead of new songs for it. */
     private fun into(name: String) {
         val target = Queues.find(name)
-        if (target == Queues.current) return
+        if (target == Queues.current) {
+            // Replaced while still being read: what was added to the old list goes with it.
+            unread.take()
+            return
+        }
         stopAfter = null
-        if (queue == null && target == null) {
+        // A queue still being read is not an empty one: it keeps its name and its songs.
+        val reading = unread.isAt(Queues.current)
+        unread.leave()
+        if (queue == null && target == null && !reading) {
             // Nothing in the current one: it takes the name.
             Queues.rename(Queues.current, name)
             return
@@ -143,6 +136,7 @@ abstract class QueueEdits {
     /** Goes over to the queue [id], paused where it was left. */
     fun switchTo(id: Long) {
         if (id == Queues.current) return
+        unread.leave()
         picks++
         keepPlace()
         player.pause()
@@ -151,6 +145,7 @@ abstract class QueueEdits {
         stopAfter = null
         queue = null
         Queues.choose(id)
+        unread.begin(id)
         val (at, position) = Queues.place(id)
         val store = Queues.store(id)
         // The same single thread as the writes, so that a write on its way is read.
@@ -159,6 +154,7 @@ abstract class QueueEdits {
             withContext(Dispatchers.Main) {
                 // Another queue or song may have been picked while this one was read.
                 if (Queues.current != id || queue != null) return@withContext
+                val added = unread.take()
                 if (saved == null) {
                     publishEmpty()
                 } else {
@@ -167,6 +163,7 @@ abstract class QueueEdits {
                     load(position, false)
                     saveQueue()
                 }
+                for ((ids, next) in added) add(ids, next)
             }
         }
     }
@@ -177,6 +174,7 @@ abstract class QueueEdits {
             val other = Queues.all.value.firstOrNull { it.id != id }
             if (other == null) {
                 queue = null
+                unread.take()
                 clear()
                 Queues.rename(id, "Queue")
                 return
@@ -231,6 +229,10 @@ abstract class QueueEdits {
     private fun add(ids: LongArray, next: Boolean) {
         if (ids.isEmpty()) return
         val old = queue
+        if (old == null && unread.isAt(Queues.current)) {
+            unread.add(ids, next)
+            return
+        }
         if (old == null) {
             // Nothing queued yet: these become the queue, ready but not started.
             queue = PlayQueue(ids, IntArray(ids.size) { it }, 0)
