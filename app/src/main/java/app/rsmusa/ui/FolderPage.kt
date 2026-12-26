@@ -94,13 +94,13 @@ fun FolderPage(
     var kind by rememberSaveable(picking) {
         mutableStateOf(if (CardKind.ARTISTS in kinds) CardKind.ARTISTS else kinds.firstOrNull())
     }
-    var hidden by rememberSaveable(picking) { mutableStateOf(emptyList<String>()) }
+    var picked by rememberSaveable(picking) { mutableStateOf<String?>(null) }
     var choosing by remember { mutableStateOf(false) }
     val shownKind = kind
     val cards = rememberCards(all, shownKind)
     // The songs of the cards that are in.
-    val own = remember(all, shownKind, hidden) {
-        if (shownKind == null || hidden.isEmpty()) all else all?.filter { shownKind.keyOf(it) !in hidden }
+    val own = remember(all, shownKind, picked) {
+        if (shownKind == null || picked == null) all else all?.filter { shownKind.keyOf(it) == picked }
     }
     var query by rememberSaveable(folder) { mutableStateOf("") }
     var sorting by remember { mutableStateOf(false) }
@@ -156,8 +156,8 @@ fun FolderPage(
                     CardsHead(
                         shownKind,
                         cards,
-                        hidden,
-                        onToggle = { hidden = if (it in hidden) hidden - it else hidden + it },
+                        picked,
+                        onPick = { picked = it },
                         onKinds = if (kinds.size > 1) ({ choosing = true }) else null,
                     )
                 }
@@ -265,7 +265,7 @@ fun FolderPage(
             kinds,
             onPick = {
                 kind = it
-                hidden = emptyList()
+                picked = null
                 choosing = false
             },
             onClose = { choosing = false },

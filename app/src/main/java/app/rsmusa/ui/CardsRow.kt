@@ -64,6 +64,9 @@ enum class CardKind(val label: String, val noun: String) {
 /** One card: the songs of one album or one name. */
 class Card(val key: String, val name: String, val songs: List<Song>)
 
+/** The pick that lets no song through. No card has this key. */
+private const val NO_CARD = "\u0000"
+
 /** The cards of [songs] by [kind], in name order. */
 fun cardsOf(songs: List<Song>, kind: CardKind): List<Card> {
     val collator = nameOrder()
@@ -88,15 +91,16 @@ fun rememberCards(songs: List<Song>?, kind: CardKind?): List<Card> {
 }
 
 /**
- * The label, the row of cards and how many of them are in. A press on a card takes its songs out
- * of the list below, or puts them back. [onKinds] is given where the label can be changed.
+ * The label, the row of cards and how many of them are in. [picked] is the key of the only card
+ * whose songs are listed, null when all are. A press on a card picks it alone; the first card
+ * picks all, or none when all are in already. [onKinds] is given where the label can be changed.
  */
 @Composable
 fun CardsHead(
     kind: CardKind,
     cards: List<Card>,
-    hidden: List<String>,
-    onToggle: (String) -> Unit,
+    picked: String?,
+    onPick: (String?) -> Unit,
     onKinds: (() -> Unit)?,
 ) {
     Row(
@@ -124,18 +128,25 @@ fun CardsHead(
         contentPadding = PaddingValues(horizontal = shot(39f)),
         horizontalArrangement = Arrangement.spacedBy(shot(23f)),
     ) {
+        if (cards.isNotEmpty()) {
+            item(key = NO_CARD) {
+                CardView("All ${kind.noun}", null, picked == null) { onPick(if (picked == null) NO_CARD else null) }
+            }
+        }
         items(cards, key = { it.key }) { card ->
-            CardView(card, kind == CardKind.ALBUMS, card.key !in hidden) { onToggle(card.key) }
+            CardView(card.name, card.takeIf { kind == CardKind.ALBUMS }, picked == null || picked == card.key) {
+                onPick(card.key)
+            }
         }
     }
-    val inside = cards.count { it.key !in hidden }
+    val inside = if (picked == null) cards.size else cards.count { it.key == picked }
     Box(Modifier.height(shot(75f)).padding(start = shot(39f)), contentAlignment = Alignment.CenterStart) {
         Label("$inside/${cards.size} ${kind.noun}", size = shotText(37f), color = Grey)
     }
 }
 
 @Composable
-private fun CardView(card: Card, album: Boolean, on: Boolean, onClick: () -> Unit) {
+private fun CardView(name: String, cover: Card?, on: Boolean, onClick: () -> Unit) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(shot(22f))
     Box(
@@ -146,12 +157,12 @@ private fun CardView(card: Card, album: Boolean, on: Boolean, onClick: () -> Uni
             .clickable(onClick = onClick)
             .border(shot(3f), Color(0xFF333333), shape),
     ) {
-        if (album) {
+        if (cover != null) {
             val px = 256
-            val art by produceState<Bitmap?>(null, card.key) {
+            val art by produceState<Bitmap?>(null, cover.key) {
                 // The same mark the Albums tab makes, so that both use one saved picture.
-                val stamp = card.songs.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified }
-                value = Art.albumCover(context, card.songs, stamp, px)
+                val stamp = cover.songs.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified }
+                value = Art.albumCover(context, cover.songs, stamp, px)
             }
             art?.let {
                 Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -160,24 +171,29 @@ private fun CardView(card: Card, album: Boolean, on: Boolean, onClick: () -> Uni
         Box(
             Modifier
                 .fillMaxWidth()
-                .offset(y = shot(if (album) 125f else 45f))
+                .offset(y = shot(if (cover != null) 125f else 45f))
                 .height(shot(85f))
-                .background(if (album) Color(0xAA000000) else Color.Transparent)
+                .background(if (cover != null) Color(0xAA000000) else Color.Transparent)
                 .padding(horizontal = shot(8f)),
             contentAlignment = Alignment.Center,
         ) {
-            Label(card.name, size = shotText(30f), bold = true, lines = 2, align = TextAlign.Center)
-        }
-        if (on) {
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = shot(8f))
-                    .width(shot(134f))
-                    .height(shot(5f))
-                    .background(Green),
+            Label(
+                name,
+                size = shotText(30f),
+                color = if (on) Color.White else Grey,
+                bold = on,
+                lines = 2,
+                align = TextAlign.Center,
             )
         }
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = shot(8f))
+                .width(shot(134f))
+                .height(shot(5f))
+                .background(if (on) Green else Color(0xFF222222)),
+        )
     }
 }
 
