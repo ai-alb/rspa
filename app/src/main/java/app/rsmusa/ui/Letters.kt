@@ -65,7 +65,10 @@ fun LetterStrip(
     val firsts = remember(count, name) {
         lazy {
             val places = HashMap<Char, Int>()
-            for (i in 0 until count) places.getOrPut(initial(name(i))) { i }
+            for (i in 0 until count) {
+                val letter = initial(name(i))
+                if (letter !in places) places[letter] = i
+            }
             places
         }
     }
