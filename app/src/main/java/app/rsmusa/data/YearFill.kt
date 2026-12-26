@@ -1,11 +1,15 @@
 package app.rsmusa.data
 
+import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -21,12 +25,25 @@ object YearFill {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var last: Job? = null
 
+    private const val EVERY = 50
+    private const val SHOWN_MS = 8_000L
+
+    private val _status = MutableStateFlow<String?>(null)
+
+    /** Words for the screen while years are being read and shortly after, else null. */
+    val status: StateFlow<String?> = _status
+
     /** [done] gets the years found, by path, after any earlier call has finished. */
     @Synchronized
     fun start(paths: List<String>, done: suspend (Map<String, Int>) -> Unit) {
         val before = last
         last = scope.launch {
             before?.join()
+            val start = SystemClock.elapsedRealtime()
+            // Only MP3 files are opened, so only they are counted.
+            val files = paths.filter { it.endsWith(".mp3", ignoreCase = true) }
+            if (files.isNotEmpty()) _status.value = "Reading years: 0 / ${files.size}"
+            val read = AtomicInteger()
             val years = ConcurrentHashMap<String, Int>()
             val next = AtomicInteger()
             // Returns once every reader has run out of files.
@@ -34,15 +51,27 @@ object YearFill {
                 repeat(READERS) {
                     launch {
                         while (true) {
-                            val path = paths.getOrNull(next.getAndIncrement()) ?: break
+                            val path = files.getOrNull(next.getAndIncrement()) ?: break
                             ensureActive()
                             val year = Scanner.year(path)
                             if (year != 0) years[path] = year
+                            val n = read.incrementAndGet()
+                            if (n % EVERY == 0) _status.value = "Reading years: $n / ${files.size}"
                         }
                     }
                 }
             }
             done(years)
+            if (files.isNotEmpty()) {
+                val seconds = "%.1f".format((SystemClock.elapsedRealtime() - start) / 1000f)
+                val words = "Years read: ${files.size} MP3s, ${years.size} with a year, $seconds s"
+                _status.value = words
+                // Aside, so that a later read does not wait for the words to go.
+                scope.launch {
+                    delay(SHOWN_MS)
+                    _status.compareAndSet(words, null)
+                }
+            }
         }
     }
 }

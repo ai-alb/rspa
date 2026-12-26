@@ -22,10 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +54,14 @@ class MainActivity : ComponentActivity() {
                     !granted -> Permission(::askForFiles)
                     else -> {
                         val library by Library.songs.collectAsState()
-                        if (firstScan && library == null) FirstScan() else Pages()
+                        if (firstScan && library == null) {
+                            FirstScan()
+                        } else {
+                            Box(Modifier.fillMaxSize()) {
+                                Pages()
+                                YearLine(Modifier.align(Alignment.BottomCenter))
+                            }
+                        }
                     }
                 }
             }
