@@ -1,30 +1,41 @@
 package app.rsmusa.ui
 
 import android.content.ActivityNotFoundException
+import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Bundle
+import android.provider.MediaStore
+import android.util.Size
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -32,7 +43,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import app.rsmusa.data.CoverEdit
 import app.rsmusa.data.Song
@@ -52,6 +66,9 @@ fun CoverChangeBox(song: Song, onPicked: (PickedCover) -> Unit, onClose: () -> U
     val app = context.applicationContext
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
+    val recent by produceState(emptyList<RecentPhoto>()) {
+        value = withContext(Dispatchers.IO) { recentPhotos(app) }
+    }
 
     fun take(uri: Uri?) {
         if (uri == null) return
@@ -105,6 +122,7 @@ fun CoverChangeBox(song: Song, onPicked: (PickedCover) -> Unit, onClose: () -> U
             size = shotText(52f),
             medium = true,
         )
+        if (recent.isNotEmpty()) RecentRow(recent, ::take)
         ArtCard(Icons.Picture, "Have Album Art in your phone?", "Select Album Art", ::select)
         Box(
             Modifier
@@ -120,6 +138,63 @@ fun CoverChangeBox(song: Song, onPicked: (PickedCover) -> Unit, onClose: () -> U
 }
 
 private val CardEdge = Color(0xFF3C3C3C)
+
+/** One of the phone's newest pictures, with its small copy. */
+private class RecentPhoto(val uri: Uri, val small: ImageBitmap)
+
+private const val RECENT_COUNT = 10
+private const val SMALL_SIDE = 256
+
+@Composable
+private fun RecentRow(photos: List<RecentPhoto>, onPick: (Uri) -> Unit) {
+    Label(
+        "Choose from recent photos:",
+        Modifier.padding(start = shot(63f), bottom = shot(30f)),
+        color = Grey,
+        size = shotText(36f),
+    )
+    LazyRow(
+        Modifier.fillMaxWidth().padding(bottom = shot(50f)),
+        contentPadding = PaddingValues(horizontal = shot(63f)),
+        horizontalArrangement = Arrangement.spacedBy(shot(20f)),
+    ) {
+        items(photos, key = { it.uri.toString() }) { photo ->
+            Image(
+                photo.small,
+                "Recent photo",
+                Modifier.size(shot(170f)).clickable { onPick(photo.uri) },
+                contentScale = ContentScale.Crop,
+            )
+        }
+    }
+}
+
+/** Newest first. All files access covers pictures too; where Android refuses there is no row. */
+private fun recentPhotos(context: Context): List<RecentPhoto> = try {
+    val pictures = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+    val order = Bundle().apply {
+        putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(MediaStore.Images.Media.DATE_ADDED))
+        putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
+        putInt(ContentResolver.QUERY_ARG_LIMIT, RECENT_COUNT)
+    }
+    context.contentResolver.query(pictures, arrayOf(MediaStore.Images.Media._ID), order, null)?.use { c ->
+        buildList {
+            while (size < RECENT_COUNT && c.moveToNext()) {
+                val uri = ContentUris.withAppendedId(pictures, c.getLong(0))
+                small(context, uri)?.let { add(RecentPhoto(uri, it)) }
+            }
+        }
+    }.orEmpty()
+} catch (e: SecurityException) {
+    emptyList()
+}
+
+/** Null for a picture that cannot be read; it is left out of the row. */
+private fun small(context: Context, uri: Uri): ImageBitmap? = try {
+    context.contentResolver.loadThumbnail(uri, Size(SMALL_SIDE, SMALL_SIDE), null).asImageBitmap()
+} catch (e: IOException) {
+    null
+}
 
 @Composable
 private fun ArtCard(
