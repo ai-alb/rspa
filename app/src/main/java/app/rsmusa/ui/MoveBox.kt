@@ -2,6 +2,8 @@ package app.rsmusa.ui
 
 import android.content.Context
 import android.os.storage.StorageManager
+import android.text.format.Formatter
+import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -47,8 +49,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.DateFormat
+import java.util.Date
 
 private val PathBlue = Color(0xFF8AB4F8)
+private val AudioRed = Color(0xFFE5483F)
 
 /** "Move to a folder": the songs waiting for a folder to be picked for them. */
 object ToMove {
@@ -66,12 +71,12 @@ object ToMove {
     }
 }
 
-class Storage(val name: String, val top: File)
+class Storage(val name: String, val top: File, val primary: Boolean)
 
 fun storages(context: Context): List<Storage> =
     context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { volume ->
         val top = volume.directory ?: return@mapNotNull null
-        Storage(if (volume.isPrimary) "Internal Storage" else volume.getDescription(context), top)
+        Storage(if (volume.isPrimary) "Internal Storage" else volume.getDescription(context), top, volume.isPrimary)
     }
 
 /** Where [path] is, said with the storage's name: `128 GB › Music › Hindi`. */
@@ -156,13 +161,20 @@ fun StorageBox(
             ) {
                 for (one in all) {
                     val round = RoundedCornerShape(shot(12f))
-                    Box(
+                    Row(
                         Modifier
                             .border(shot(3f), Edge, round)
                             .clickable { onPick(one) }
                             .padding(horizontal = shot(45f), vertical = shot(28f)),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Label(one.name, size = shotText(34f), medium = true)
+                        Image(
+                            if (one.primary) Icons.Phone else Icons.SdCard,
+                            null,
+                            Modifier.size(shot(42f)),
+                            colorFilter = ColorFilter.tint(Grey),
+                        )
+                        Label(one.name, Modifier.padding(start = shot(28f)), size = shotText(34f), medium = true)
                     }
                 }
             }
@@ -182,7 +194,7 @@ fun StorageBox(
 }
 
 /**
- * The folders in [from] and below, read straight from the disk: only folders, so that it is quick.
+ * The folders in [from] and below, read straight from the disk, with the files of each for reference.
  * [button] takes the folder that is open, which cannot be [from] itself. Back from [from] leaves.
  */
 @Composable
@@ -200,12 +212,9 @@ fun FolderList(
     var made by remember { mutableIntStateOf(0) }
     var naming by remember { mutableStateOf(false) }
     val top = dir == from
-    val folders by produceState<List<File>?>(null, dir, made) {
+    val entries by produceState<List<Entry>?>(null, dir, made) {
         value = null
-        value = withContext(Dispatchers.IO) {
-            val order = nameOrder()
-            dir.listFiles { file -> file.isDirectory }.orEmpty().sortedWith { a, b -> order.compare(a.name, b.name) }
-        }
+        value = withContext(Dispatchers.IO) { contents(context, dir) }
     }
     fun up() {
         val parent = dir.parentFile
@@ -239,12 +248,17 @@ fun FolderList(
             lines = 3,
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            val list = folders
+            val list = entries
             if (list != null) {
                 // A list of its own for each folder, so that it starts at the top.
                 key(dir) {
                     LazyColumn(Modifier.fillMaxSize()) {
-                        items(list, key = { it.path }) { folder ->
+                        items(list, key = { it.file.path }) { entry ->
+                            val folder = entry.file
+                            if (entry.detail != null) {
+                                FileRow(folder.name, entry.detail, entry.audio)
+                                return@items
+                            }
                             Row(
                                 Modifier
                                     .fillMaxWidth()
@@ -296,6 +310,46 @@ fun FolderList(
             hint = "Name of folder",
             onClose = { naming = false },
         )
+    }
+}
+
+/** One row of the folder list; [detail] is null for a folder. */
+private class Entry(val file: File, val detail: String?, val audio: Boolean)
+
+/** The folders of [dir] and then its files, each by name. Reads the disk. */
+private fun contents(context: Context, dir: File): List<Entry> {
+    val order = nameOrder()
+    val (folders, files) = dir.listFiles().orEmpty()
+        .sortedWith { a, b -> order.compare(a.name, b.name) }
+        .partition { it.isDirectory }
+    val date = DateFormat.getDateInstance(DateFormat.MEDIUM)
+    return folders.map { Entry(it, null, false) } + files.map { file ->
+        val extension = file.extension.lowercase()
+        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+        val audio = mime?.startsWith("audio/") == true
+        val size = Formatter.formatShortFileSize(context, file.length())
+        val type = if (extension.isEmpty()) "file" else "${extension.uppercase()} ${if (audio) "audio" else "file"}"
+        Entry(file, "${date.format(Date(file.lastModified()))}, $size, $type", audio)
+    }
+}
+
+/** A file of the open folder: shown, not picked. */
+@Composable
+private fun FileRow(name: String, detail: String, audio: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = shot(50f), vertical = shot(28f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            if (audio) Icons.AudioFile else Icons.OtherFile,
+            null,
+            Modifier.size(shot(62f)),
+            colorFilter = ColorFilter.tint(if (audio) AudioRed else Grey),
+        )
+        Column(Modifier.padding(start = shot(50f))) {
+            Label(name, size = shotText(38f))
+            Label(detail, size = shotText(30f), color = Grey)
+        }
     }
 }
 
