@@ -280,7 +280,10 @@ private fun SongMenu(
             MenuItem(Icons.Edit, "Edit tags", start, soon)
             MenuItem(Icons.FolderMove, "Move to a folder", start, soon)
             MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
-            MenuItem(Icons.Delete, "Delete permanently", start, soon)
+            MenuItem(Icons.Delete, "Delete permanently", start) {
+                close()
+                ToDelete.ask(listOf(song))
+            }
         }
     }
 }
@@ -340,7 +343,10 @@ fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
             MenuItem(Icons.Edit, "Edit tags", start, soon)
             MenuItem(Icons.FolderMove, "Move to a folder", start, soon)
             MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
-            MenuItem(Icons.Delete, "Delete permanently", start, soon)
+            MenuItem(Icons.Delete, "Delete permanently", start) {
+                onClose()
+                if (song != null) ToDelete.ask(listOf(song))
+            }
             Label(
                 "#RSMUSA",
                 Modifier.padding(start = shot(34f), top = shot(24f), bottom = shot(8f)),

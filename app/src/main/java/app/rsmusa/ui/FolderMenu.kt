@@ -59,7 +59,10 @@ fun FolderMenu(
             MenuItem(Icons.Edit, "Edit tags", start, soon)
             MenuItem(Icons.FolderMove, "Move to a folder", start, soon)
             MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
-            MenuItem(Icons.Delete, "Delete permanently", start, soon)
+            MenuItem(Icons.Delete, "Delete permanently", start) {
+                onClose()
+                ToDelete.ask(folder.songs)
+            }
             MenuDivider(inset = 76f)
             MenuItem(Icons.SelectAll, "Select all songs in this folder", start) {
                 if (onOpen == null) {

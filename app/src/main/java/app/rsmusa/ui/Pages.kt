@@ -312,6 +312,7 @@ fun Pages() {
     // After the pages, so that Back closes it first.
     AddToPlaylists()
     AddToQueue()
+    DeleteBox()
     if (folderSettings) {
         FolderSettings {
             folderSettings = false

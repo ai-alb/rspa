@@ -268,6 +268,30 @@ abstract class QueueEdits {
         saveQueue()
     }
 
+    /** Takes songs whose files are gone out of every queue. */
+    fun forget(gone: Set<Long>) {
+        if (gone.isEmpty()) return
+        removeAll(gone)
+        for (other in Queues.all.value) {
+            val id = other.id
+            if (id == Queues.current) continue
+            val (at, position) = Queues.place(id)
+            val store = Queues.store(id)
+            disk.launch {
+                val saved = store.read() ?: return@launch
+                if (saved.first.none { it in gone }) return@launch
+                val place = at.coerceIn(0, (saved.second.size - 1).coerceAtLeast(0))
+                val old = PlayQueue(saved.first, saved.second, place)
+                val kept = old.size > 0 && old.id(place) !in gone
+                val new = if (old.size > 0) old.withoutAll(gone) else null
+                store.write(new?.ids ?: LongArray(0), new?.order ?: IntArray(0))
+                withContext(Dispatchers.Main) {
+                    Queues.keepPlace(id, new?.at ?: 0, if (kept) position else 0L)
+                }
+            }
+        }
+    }
+
     private fun clear() {
         player.stop()
         player.clearMediaItems()

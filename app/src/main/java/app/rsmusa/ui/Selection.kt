@@ -393,7 +393,11 @@ private fun Options(
                     MenuItem(Icons.FolderMove, "Move to a folder", onClick = soon)
                     MenuItem(Icons.FolderCopy, "Copy to a folder", onClick = soon)
                     MenuItem(Icons.History, "Clear playback history", onClick = soon)
-                    MenuItem(Icons.Delete, "Delete permanently", onClick = soon)
+                    MenuItem(Icons.Delete, "Delete permanently") {
+                        // The picks stay until the answer: "NO" must lose nothing.
+                        ToDelete.ask(picked) { gone -> selection.pick(selection.ids - gone) }
+                        onClose()
+                    }
                 }
                 Box(Modifier.fillMaxWidth().height(shot(2f)).background(Edge))
                 Row(

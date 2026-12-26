@@ -3,6 +3,7 @@ package app.rsmusa.data
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
+import android.provider.MediaStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -128,6 +131,43 @@ object Library {
     /** Stops the running scan. */
     fun cancelScan() {
         scans.coroutineContext.cancelChildren()
+    }
+
+    /**
+     * Deletes the files of [songs] for good and drops them from the library. [onDone] runs on the
+     * main thread with the ids that are gone and the number of files that could not be deleted.
+     */
+    fun delete(songs: List<Song>, onDone: (Set<Long>, Int) -> Unit) {
+        scope.launch {
+            val gone = HashSet<Long>()
+            scanLock.lock()
+            try {
+                for (song in songs) if (deleteFile(song)) gone.add(song.id)
+                if (gone.isNotEmpty()) {
+                    synchronized(this@Library) {
+                        _songs.value?.let { now -> publish(now.all.filter { it.id !in gone }) }
+                    }
+                    db.apply(emptyList(), gone.toList())
+                }
+            } catch (e: Exception) {
+                ErrorLog.add("delete not saved", e)
+            } finally {
+                scanLock.unlock()
+            }
+            val failed = songs.count { it.id !in gone }
+            withContext(Dispatchers.Main) { onDone(gone, failed) }
+        }
+    }
+
+    /** True once the file is not there any more. Android's index row goes with it. */
+    private fun deleteFile(song: Song): Boolean = try {
+        val file = File(song.path)
+        // The path in the condition guards against a stale id naming another file.
+        context.contentResolver.delete(song.uri, "${MediaStore.Audio.Media.DATA} = ?", arrayOf(song.path))
+        !file.exists() || file.delete()
+    } catch (e: Exception) {
+        ErrorLog.add("delete failed: ${song.path}", e)
+        false
     }
 
     /** Shows only the chosen folders ([only]) or all of them. No file is touched. */
