@@ -63,7 +63,7 @@ object IdleClose {
         context.stopService(Intent(context, PlaybackService::class.java))
         // The app's own window only: a preview over a file manager is left alone.
         context.getSystemService(ActivityManager::class.java).appTasks
-            .filter { it.taskInfo.baseIntent.component?.className == MainActivity::class.java.name }
+            .filter { it.taskInfo?.baseIntent?.component?.className == MainActivity::class.java.name }
             .forEach { it.finishAndRemoveTask() }
     }
 }
