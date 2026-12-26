@@ -89,6 +89,9 @@ fun shownFolder(storage: Storage?, path: String): String {
     return (listOf(storage.name) + parts).joinToString(" › ")
 }
 
+/** The progress words of a move or copy of more than one file. */
+private val MANY_FILES = Regex("""(Moving|Copying) \d+ / (?!1$)\d+""")
+
 /** First the storage is picked, then the folder in it. While files move, their count is shown. */
 @Composable
 fun MoveBox() {
@@ -98,8 +101,8 @@ fun MoveBox() {
         // Nothing to press: it goes by itself, and Back does not leave the page under it.
         Popup({}) {
             Label(progress, Modifier.padding(shot(63f)), size = shotText(42f))
-            // A tag write to many files can be long: it can be stopped between two files.
-            if (progress.startsWith(Library.SAVING_MANY)) {
+            // Work on many files can be long: it can be stopped between two of them.
+            if (progress.startsWith(Library.SAVING_MANY) || MANY_FILES.matches(progress)) {
                 Row(Modifier.fillMaxWidth().padding(bottom = shot(20f))) {
                     Spacer(Modifier.weight(1f))
                     BoxButton("STOP", Library::stopRetag)

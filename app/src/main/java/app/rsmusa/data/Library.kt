@@ -174,6 +174,7 @@ object Library {
      */
     fun move(songs: List<Song>, dir: File, onDone: (Moved) -> Unit) {
         val wanted = songs.distinctBy { it.id }
+        stopWriting = false
         _moving.value = "Moving…"
         scope.launch {
             val paths = LinkedHashMap<String, String>()
@@ -183,7 +184,7 @@ object Library {
             try {
                 // Songs of one folder and one name share one `.lrc` file.
                 val users = _songs.value?.all.orEmpty().groupingBy { it.path.substringBeforeLast('.').lowercase() }.eachCount()
-                wanted.forEachIndexed { i, song ->
+                wanted.asSequence().takeWhile { !stopWriting }.forEachIndexed { i, song ->
                     _moving.value = "Moving ${i + 1} / ${wanted.size}"
                     val shared = (users[song.path.substringBeforeLast('.').lowercase()] ?: 0) > 1
                     Mover.move(song, dir, shared)?.let {
@@ -212,12 +213,13 @@ object Library {
      */
     fun copy(songs: List<Song>, dir: File, onDone: (Int) -> Unit) {
         val wanted = songs.distinctBy { it.id }
+        stopWriting = false
         _moving.value = "Copying\u2026"
         scope.launch {
             val made = ArrayList<String>()
             scanLock.lock()
             try {
-                wanted.forEachIndexed { i, song ->
+                wanted.asSequence().takeWhile { !stopWriting }.forEachIndexed { i, song ->
                     _moving.value = "Copying ${i + 1} / ${wanted.size}"
                     Mover.copy(song, dir)?.let { made.add(it) }
                 }
@@ -305,7 +307,7 @@ object Library {
     @Volatile
     private var stopWriting = false
 
-    /** No further file of a running tag write is begun; files already written stay so. */
+    /** No further file of a running tag write, move or copy is begun; finished ones stay so. */
     fun stopRetag() {
         stopWriting = true
     }
