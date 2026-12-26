@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Playlists
 import app.rsmusa.play.PlayState
@@ -59,10 +58,10 @@ fun PlaylistsPage(
     onPlayer: () -> Unit,
     bar: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
     val playlists by Playlists.all.collectAsStateWithLifecycle()
     var naming by rememberSaveable { mutableStateOf(false) }
     val box = rememberPlaylistBox()
+    val bringIn = rememberM3uImport()
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = shot(12f))) {
@@ -100,7 +99,7 @@ fun PlaylistsPage(
             }
             Outlined("New Playlist", plus = true) { naming = true }
             Box(Modifier.padding(vertical = shot(48f)).fillMaxWidth().height(shot(2f)).background(RowLine))
-            Outlined("External playlists", color = Grey) { later(context) }
+            Outlined("External playlists", color = Grey, onClick = bringIn)
         }
         if (state.message != null) {
             Label(state.message, Modifier.padding(horizontal = shot(41f)), color = Color(0xFFFF8080), lines = 2)
