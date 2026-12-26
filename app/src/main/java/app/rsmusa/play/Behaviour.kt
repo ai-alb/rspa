@@ -32,6 +32,7 @@ object Behaviour {
     private const val BUTTONS_SEEK = "buttons_seek"
     private const val FORWARD_SECONDS = "forward_seconds"
     private const val REWIND_SECONDS = "rewind_seconds"
+    private const val REMEMBER_POSITIONS = "remember_positions"
 
     private lateinit var prefs: SharedPreferences
 
@@ -106,6 +107,10 @@ object Behaviour {
     var rewindSeconds by mutableStateOf(10)
         private set
 
+    /** A song left in the middle starts there the next time; see [Positions]. */
+    var rememberPositions by mutableStateOf(false)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("behaviour", Context.MODE_PRIVATE)
         pauseOnDisconnect = prefs.getBoolean(PAUSE_ON_DISCONNECT, true)
@@ -131,6 +136,12 @@ object Behaviour {
         buttonsSeek = prefs.getBoolean(BUTTONS_SEEK, false)
         forwardSeconds = prefs.getInt(FORWARD_SECONDS, 10)
         rewindSeconds = prefs.getInt(REWIND_SECONDS, 10)
+        rememberPositions = prefs.getBoolean(REMEMBER_POSITIONS, false)
+    }
+
+    fun useRememberPositions(on: Boolean) {
+        rememberPositions = on
+        prefs.edit().putBoolean(REMEMBER_POSITIONS, on).apply()
     }
 
     fun useLoadArt(on: Boolean) {

@@ -59,7 +59,7 @@ enum class SettingsAt(val title: String) {
 }
 
 /** The box open over the Advanced page. */
-private enum class AdvancedBox { PREVIOUS, BACK, SHUFFLE, RANDOMIZE, SAME_NAME, NUMBERS, PLAY_PERCENT, IDLE_CLOSE, SEEK_BUTTONS, FORWARD, REWIND, ENGINE, ART_QUERY, LYRICS_QUERY, BACKGROUND }
+private enum class AdvancedBox { PREVIOUS, BACK, SHUFFLE, RANDOMIZE, SAME_NAME, NUMBERS, PLAY_PERCENT, IDLE_CLOSE, SEEK_BUTTONS, FORWARD, REWIND, ENGINE, ART_QUERY, LYRICS_QUERY, BACKGROUND, POSITIONS }
 
 private const val PREVIOUS_TITLE = "Previous-song button behaviour"
 private const val PREVIOUS_ABOUT =
@@ -291,6 +291,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                     if (!askBackgroundPlayback(context)) box = AdvancedBox.BACKGROUND
                 }
                 SettingRow(SEEK_TITLE, SEEK_ABOUT) { box = AdvancedBox.SEEK_BUTTONS }
+                SettingRow(POSITIONS_TITLE, POSITIONS_ABOUT) { box = AdvancedBox.POSITIONS }
                 SettingRow(PERCENT_TITLE, PERCENT_ABOUT) { box = AdvancedBox.PLAY_PERCENT }
                 SettingRow(IDLE_TITLE, IDLE_ABOUT) { box = AdvancedBox.IDLE_CLOSE }
                 SettingRow(PREVIOUS_TITLE, PREVIOUS_ABOUT) { box = AdvancedBox.PREVIOUS }
@@ -386,6 +387,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                     onClose = close,
                 )
                 AdvancedBox.BACKGROUND -> BackgroundAllowedBox(close)
+                AdvancedBox.POSITIONS -> PositionsBox(close)
                 AdvancedBox.NUMBERS -> TagsBox(
                     "Alphanumeric sorting",
                     ALPHANUMERIC_ABOUT,
