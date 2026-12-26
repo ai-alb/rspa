@@ -142,10 +142,9 @@ fun Pages() {
                 when (BUILT[index]) {
                     QUEUE -> QueuePage(state, shown, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                     ALBUMS -> if (album.isEmpty()) {
-                        tabs.SaveableStateProvider("albums") { AlbumsPage(state, onOpen = {
-                                album = it
-                                tagTarget = 0L
-                            }, bar = bar) }
+                        tabs.SaveableStateProvider("albums") {
+                            AlbumsPage(state, onOpen = { album = it; tagTarget = 0L }, bar = bar)
+                        }
                     } else {
                         val back = { album = "" }
                         BackHandler(enabled = shown, onBack = back)
@@ -154,10 +153,9 @@ fun Pages() {
                         }
                     }
                     ARTISTS -> if (artist.isEmpty()) {
-                        tabs.SaveableStateProvider("artists") { ArtistsPage(state, onOpen = {
-                                artist = it
-                                tagTarget = 0L
-                            }, bar = bar) }
+                        tabs.SaveableStateProvider("artists") {
+                            ArtistsPage(state, onOpen = { artist = it; tagTarget = 0L }, bar = bar)
+                        }
                     } else {
                         val back = { artist = "" }
                         BackHandler(enabled = shown, onBack = back)
@@ -166,10 +164,9 @@ fun Pages() {
                         }
                     }
                     GENRES -> if (genre.isEmpty()) {
-                        tabs.SaveableStateProvider("genres") { GenresPage(state, onOpen = {
-                                genre = it
-                                tagTarget = 0L
-                            }, bar = bar) }
+                        tabs.SaveableStateProvider("genres") {
+                            GenresPage(state, onOpen = { genre = it; tagTarget = 0L }, bar = bar)
+                        }
                     } else {
                         val back = { genre = "" }
                         BackHandler(enabled = shown, onBack = back)
