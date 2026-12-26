@@ -102,10 +102,24 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var synced by rememberSaveable { mutableStateOf(false) }
+    var online by remember { mutableStateOf(false) }
 
     // Typed words are not thrown away without asking.
     fun leave() {
         if (text.text.toString() == draft.text) onClose() else ToConfirm.ask("Discard changes?", onClose)
+    }
+
+    // Words found online go into the editor only; the check mark still saves them.
+    fun take(words: String) {
+        val put = {
+            text.edit {
+                replace(0, length, words)
+                selection = TextRange(0)
+            }
+            online = false
+        }
+        val typed = text.text.toString()
+        if (typed == draft.text || typed.isBlank()) put() else ToConfirm.ask("Replace the text in the editor?", put)
     }
 
     fun save() {
@@ -170,6 +184,10 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
                     Image(Icons.Search, null, Modifier.size(shot(46f)), colorFilter = ColorFilter.tint(Green))
                     Label("Search", Modifier.padding(start = shot(20f)), size = shotText(36f), medium = true)
                 }
+                EditorButton(shot(278f), { online = true }) {
+                    Image(Icons.Search, null, Modifier.size(shot(46f)), colorFilter = ColorFilter.tint(Green))
+                    Label("Online", Modifier.padding(start = shot(20f)), size = shotText(36f), medium = true)
+                }
                 EditorButton(shot(125f), {
                     text.edit { selection = TextRange(0, length) }
                     focus.requestFocus()
@@ -182,6 +200,7 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
             }
         }
     }
+    if (online) LyricsOnline(song, { online = false }, ::take)
 }
 
 @Composable
