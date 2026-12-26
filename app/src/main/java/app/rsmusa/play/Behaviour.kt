@@ -28,6 +28,7 @@ object Behaviour {
     private const val PLAY_PERCENT = "play_percent"
     private const val PLAY_ON_START = "play_on_start"
     private const val LOAD_ART = "load_art"
+    private const val IDLE_CLOSE = "idle_close_minutes"
 
     private lateinit var prefs: SharedPreferences
 
@@ -90,6 +91,10 @@ object Behaviour {
     var loadArt by mutableStateOf(true)
         private set
 
+    /** Minutes without playing after which the app closes itself; 0 is never. */
+    var idleCloseMinutes by mutableStateOf(0)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("behaviour", Context.MODE_PRIVATE)
         pauseOnDisconnect = prefs.getBoolean(PAUSE_ON_DISCONNECT, true)
@@ -111,11 +116,17 @@ object Behaviour {
         playPercent = prefs.getInt(PLAY_PERCENT, 30)
         playOnStart = prefs.getBoolean(PLAY_ON_START, false)
         loadArt = prefs.getBoolean(LOAD_ART, true)
+        idleCloseMinutes = prefs.getInt(IDLE_CLOSE, 0)
     }
 
     fun useLoadArt(on: Boolean) {
         loadArt = on
         prefs.edit().putBoolean(LOAD_ART, on).apply()
+    }
+
+    fun useIdleCloseMinutes(minutes: Int) {
+        idleCloseMinutes = minutes
+        prefs.edit().putInt(IDLE_CLOSE, minutes).apply()
     }
 
     fun usePlayPercent(percent: Int) {

@@ -59,6 +59,7 @@ object Playback : QueueEdits() {
         ResumeOnConnect.watch(app, player)
         MuteGuard.watch(app, player)
         FocusGuard.watch(app, player)
+        IdleClose.watch(app, player)
         publish()
         restore()
     }

@@ -31,6 +31,7 @@ import app.rsmusa.data.Art
 import app.rsmusa.data.SortRules
 import app.rsmusa.data.TagRules
 import app.rsmusa.play.Behaviour
+import app.rsmusa.play.IdleClose
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +59,7 @@ enum class SettingsAt(val title: String) {
 }
 
 /** The box open over the Advanced page. */
-private enum class AdvancedBox { PREVIOUS, BACK, SHUFFLE, RANDOMIZE, SAME_NAME, NUMBERS, PLAY_PERCENT }
+private enum class AdvancedBox { PREVIOUS, BACK, SHUFFLE, RANDOMIZE, SAME_NAME, NUMBERS, PLAY_PERCENT, IDLE_CLOSE }
 
 private const val PREVIOUS_TITLE = "Previous-song button behaviour"
 private const val PREVIOUS_ABOUT =
@@ -78,6 +79,10 @@ private const val PERCENT_TITLE = "Minimum duration for considering a playback"
 private const val PERCENT_ABOUT = "Minimum duration of playback required before a song is considered as played"
 private val PERCENTS = listOf(10, 30, 50, 90)
 private val PERCENT_CHOICES = PERCENTS.map { "$it% of its duration" }
+
+private const val IDLE_TITLE = "Close app automatically if not playing"
+private val IDLE_MINUTES = listOf(2, 5, 10, 30, 60, 120, 0)
+private val IDLE_CHOICES = listOf("2 minutes", "5 minutes", "10 minutes", "30 minutes", "1 hour", "2 hours", "Never")
 
 private const val SHUFFLE_TITLE = "When I turn on the 'Shuffle mode'..."
 private val SHUFFLE_CHOICES = listOf("Shuffle all songs in each queue", "Only shuffle songs below the currently playing song")
@@ -261,6 +266,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
             val shuffleChosen = if (Behaviour.shuffleBelow) 1 else 0
             val randomizeChosen = if (Behaviour.randomizeBelow) 1 else 0
             val sameNameChosen = if (Behaviour.mergeQueues) 1 else 0
+            val idleChosen = IDLE_MINUTES.indexOf(Behaviour.idleCloseMinutes)
             SettingsPage(at.title, back) {
                 val context = LocalContext.current
                 CheckRow(
@@ -272,6 +278,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                     SongNames.show(context, it)
                 }
                 SettingRow(PERCENT_TITLE, PERCENT_ABOUT) { box = AdvancedBox.PLAY_PERCENT }
+                SettingRow(IDLE_TITLE, IDLE_CHOICES[idleChosen]) { box = AdvancedBox.IDLE_CLOSE }
                 SettingRow(PREVIOUS_TITLE, PREVIOUS_ABOUT) { box = AdvancedBox.PREVIOUS }
                 SettingRow(BACK_TITLE, BACK_CHOICES[backChosen]) { box = AdvancedBox.BACK }
                 CheckRow(
@@ -323,6 +330,10 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                     { Behaviour.usePlayPercent(PERCENTS[it]) },
                     onClose = close,
                 )
+                AdvancedBox.IDLE_CLOSE -> ChoiceBox(IDLE_TITLE, IDLE_CHOICES, idleChosen, {
+                    Behaviour.useIdleCloseMinutes(IDLE_MINUTES[it])
+                    IdleClose.restart()
+                }, onClose = close)
                 AdvancedBox.NUMBERS -> TagsBox(
                     "Alphanumeric sorting",
                     ALPHANUMERIC_ABOUT,

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.rsmusa.data.Library
+import app.rsmusa.play.IdleClose
 import app.rsmusa.play.StartOnOpen
 
 class MainActivity : ComponentActivity() {
@@ -78,9 +79,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        IdleClose.inView(true)
         granted = Environment.isExternalStorageManager()
         // The first scan waits for the folders to be chosen.
         if (granted && !welcome) Library.rescan(onOpen = true)
+    }
+
+    override fun onStop() {
+        IdleClose.inView(false)
+        super.onStop()
     }
 
     private fun welcomed() {
