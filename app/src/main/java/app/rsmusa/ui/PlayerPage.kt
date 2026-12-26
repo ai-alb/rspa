@@ -61,6 +61,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import app.rsmusa.data.Art
 import app.rsmusa.data.Details
 import app.rsmusa.data.Song
@@ -211,9 +216,10 @@ private fun Titles(song: Song?, message: String?) {
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val scroll = Modifier.padding(vertical = 2.dp).basicMarquee(iterations = Int.MAX_VALUE)
-        Label(song?.shownTitle ?: "Nothing playing", scroll, size = 18.sp, bold = true)
-        fun link(tag: TagLink) = Modifier.clickable { if (song != null) openTag(tag, song) }.then(scroll)
+        Label(song?.shownTitle ?: "Nothing playing", scrollingLine(), size = 18.sp, bold = true)
+        @Composable
+        fun link(tag: TagLink) =
+            Modifier.clickable { if (song != null) openTag(tag, song) }.then(scrollingLine())
         Label(song?.artist ?: "", link(TagLink.ARTIST), color = Grey)
         val album = song?.album ?: ""
         val line = if (album.isEmpty() || year.isEmpty()) album else "$album ($year)"
@@ -439,4 +445,35 @@ private fun VolumeCard(modifier: Modifier, onClose: () -> Unit) {
             onDone = ::set,
         )
     }
+}
+
+/** A line too long for its place scrolls, and fades out at both edges. */
+@Composable
+private fun scrollingLine(): Modifier {
+    var room by remember { mutableIntStateOf(0) }
+    var text by remember { mutableIntStateOf(0) }
+    val edge = shot(25f)
+    return Modifier
+        .padding(vertical = 2.dp)
+        .onSizeChanged { room = it.width }
+        // Its own layer, so that the fade takes away from this line only.
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            if (text > room) {
+                val fade = edge.toPx() / size.width
+                drawRect(
+                    Brush.horizontalGradient(
+                        0f to Color.Transparent,
+                        fade to Color.Black,
+                        1f - fade to Color.Black,
+                        1f to Color.Transparent,
+                    ),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+        }
+        .basicMarquee(iterations = Int.MAX_VALUE)
+        // Past the marquee the width is that of the whole text.
+        .onSizeChanged { text = it.width }
 }
