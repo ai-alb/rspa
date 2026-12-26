@@ -67,9 +67,16 @@ private val Other = Color(0xFFD0D0D0)
 
 /** Takes the cover's place: the words, the sung line kept in the middle. A tap on a timed line seeks. */
 @Composable
-fun LyricsView(song: Song?, style: LyricsStyle, onStyle: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+fun LyricsView(
+    song: Song?,
+    style: LyricsStyle,
+    onStyle: () -> Unit,
+    onEdit: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+) {
     val context = LocalContext.current
-    val words by produceState<SongWords?>(null, song?.id, song?.modified) {
+    val words by produceState<SongWords?>(null, song?.id, song?.modified, lyricsSaves) {
         value = null
         value = if (song == null) {
             SongWords(emptyList(), false)
@@ -86,7 +93,7 @@ fun LyricsView(song: Song?, style: LyricsStyle, onStyle: () -> Unit, onClose: ()
             BackHandler { picked = null }
             PickBar(shown.lines, picks, { picked = it }) { picked = null }
         } else {
-            TopBar(context, words, { picked = emptySet() }, onStyle, onClose)
+            TopBar(context, words, { picked = emptySet() }, onStyle, onEdit, onClose)
         }
         if (shown != null && shown.lines.isEmpty()) {
             val none = if (song == null || shown.fromFile) {
@@ -109,6 +116,7 @@ private fun TopBar(
     words: SongWords?,
     onPick: () -> Unit,
     onStyle: () -> Unit,
+    onEdit: () -> Unit,
     onClose: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().height(shot(128f)), verticalAlignment = Alignment.CenterVertically) {
@@ -126,7 +134,7 @@ private fun TopBar(
         }
         Spacer(Modifier.weight(1f))
         val button = Modifier.size(shot(127f))
-        IconButton(Icons.Edit, "Edit lyrics", button, shot(48f)) { later(context) }
+        IconButton(Icons.Edit, "Edit lyrics", button, shot(48f), onClick = onEdit)
         // Nothing to pick lines from without words.
         if (words?.lines?.isNotEmpty() == true) {
             IconButton(Icons.CheckCircle, "Select lines", button, shot(52f), onClick = onPick)

@@ -123,6 +123,8 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
     var lyrics by rememberSaveable { mutableStateOf(false) }
     val (lyricsStyle, setLyricsStyle) = rememberLyricsStyle()
     var styleOpen by remember { mutableStateOf(false) }
+    // The song whose words are being edited; the next song does not change it.
+    var editing by remember { mutableStateOf<Song?>(null) }
     val presses = rememberCoverPresses()
 
     Box(
@@ -135,7 +137,14 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
             SongDrag(!lyrics, Modifier.weight(1f).fillMaxWidth()) {
                 if (lyrics) {
                     BackHandler { lyrics = false }
-                    LyricsView(song, lyricsStyle, { styleOpen = true }, { lyrics = false }, Modifier.weight(1f).fillMaxWidth())
+                    LyricsView(
+                        song,
+                        lyricsStyle,
+                        onStyle = { styleOpen = true },
+                        onEdit = { editing = song },
+                        onClose = { lyrics = false },
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
                 } else {
                     Spacer(Modifier.weight(1f))
                     Cover(cover, missing, state.playing, shownId == song?.id, { presses.hold(song) }) {
@@ -172,6 +181,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
             SongInfo(shown, onFolder = { onFolder(it, shown.id) }) { infoFor = null }
         }
         presses.Boxes()
+        editing?.let { shown -> LyricsEditor(shown) { editing = null } }
     }
 }
 

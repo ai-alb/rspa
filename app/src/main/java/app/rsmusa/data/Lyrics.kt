@@ -28,7 +28,7 @@ object Lyrics {
         return SongWords(text?.let { parse(it) }.orEmpty(), file != null)
     }
 
-    private fun embedded(path: String): String? = when (path.substringAfterLast('.').lowercase()) {
+    fun embedded(path: String): String? = when (path.substringAfterLast('.').lowercase()) {
         "mp3" -> Id3Art.lyrics(path)
         "opus", "ogg", "oga" -> OggArt.comments(path).let { it["LYRICS"] ?: it["UNSYNCEDLYRICS"] }
         else -> null
