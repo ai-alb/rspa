@@ -2,6 +2,7 @@ package app.rsmusa.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import kotlinx.coroutines.CoroutineScope
@@ -129,6 +130,15 @@ private class StatsDb(context: Context) : SQLiteOpenHelper(context, "stats.db", 
                 "plays INTEGER NOT NULL, last_played INTEGER NOT NULL)",
         )
         createPlays(db)
+    }
+
+    /** Moved files are looked up by path. Without the index that is only slower. */
+    override fun onOpen(db: SQLiteDatabase) {
+        if (db.isReadOnly) return
+        try {
+            db.execSQL("CREATE INDEX IF NOT EXISTS plays_path ON plays(path)")
+        } catch (e: SQLException) {
+        }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {

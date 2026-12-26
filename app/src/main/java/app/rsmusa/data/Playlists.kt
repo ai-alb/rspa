@@ -2,6 +2,7 @@ package app.rsmusa.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.SQLException
 import android.database.DatabaseUtils
 import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
@@ -121,6 +122,15 @@ private class PlaylistDb(context: Context) : SQLiteOpenHelper(context, "playlist
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE lists(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, pos INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("CREATE TABLE entries(list INTEGER NOT NULL, path TEXT NOT NULL, UNIQUE(list, path))")
+    }
+
+    /** Moved files are looked up by path. Without the index that is only slower. */
+    override fun onOpen(db: SQLiteDatabase) {
+        if (db.isReadOnly) return
+        try {
+            db.execSQL("CREATE INDEX IF NOT EXISTS entries_path ON entries(path)")
+        } catch (e: SQLException) {
+        }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {

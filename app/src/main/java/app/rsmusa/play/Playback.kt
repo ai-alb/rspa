@@ -101,10 +101,10 @@ object Playback : QueueEdits() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            if (retryDecoding(player, error)) return
             // Also a toast: the next song clears the line on screen at once.
-            message = "Cannot play ${current()?.title ?: "this file"}: ${error.errorCodeName}".also { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
-            failures++
-            if (failures <= MAX_FAILURES && player.hasNextMediaItem()) {
+            message = "Cannot play ${current()?.title ?: "this file"}: ${errorName(error)}".also { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+            if (++failures <= MAX_FAILURES && player.hasNextMediaItem()) {
                 player.seekToNextMediaItem()
                 player.prepare()
             }

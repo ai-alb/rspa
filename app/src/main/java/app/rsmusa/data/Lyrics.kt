@@ -19,7 +19,7 @@ data class LyricLine(
 data class SongWords(val lines: List<LyricLine>, val fromFile: Boolean, val both: Boolean = false)
 
 /** A `.lrc` file as it is written. */
-data class LrcFile(val name: String, val text: String)
+data class LrcFile(val name: String, val text: String, val unicode: Boolean = true)
 
 /**
  * A song's words: what its own tag holds or the `.lrc` file lying next to it under the same name.
@@ -56,18 +56,15 @@ object Lyrics {
         val base = songPath.substringBeforeLast('.')
         val file = listOf("$base.lrc", "$base.LRC").map(::File).firstOrNull { it.isFile } ?: return null
         return try {
-            if (file.length() > MAX_BYTES) null else LrcFile(file.name, decode(file.readBytes()))
+            if (file.length() > MAX_BYTES) {
+                null
+            } else {
+                val read = LegacyText.read(file.readBytes())
+                LrcFile(file.name, read.text, read.unicode)
+            }
         } catch (e: IOException) {
             null
         }
-    }
-
-    private fun decode(bytes: ByteArray): String {
-        val utf16 = bytes.size >= 2 &&
-            ((bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) ||
-                (bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()))
-        val charset = if (utf16) Charsets.UTF_16 else Charsets.UTF_8
-        return String(bytes, charset).removePrefix("\uFEFF")
     }
 
     fun parse(text: String): List<LyricLine> {
