@@ -48,6 +48,9 @@ private const val ALL_SONGS = 6
 private const val SEARCH = 7
 private const val MENU = 8
 
+/** Behind a tab bar on top and the status bar over it. */
+private val BarFill = Color(0xFF181818)
+
 /** Set to have the player page shown, from outside the pages. */
 object ShowPlayer {
     var asked by mutableStateOf(false)
@@ -204,11 +207,14 @@ fun Pages() {
             }
             // A bar on top is drawn here; the pages then have none of their own.
             val bar: @Composable () -> Unit = if (onTop) ({}) else tabBar
+            val place = pages.getOrElse(index) { PLAYER }
+            // The player draws the top bar itself, over its background; search has none.
+            val headed = onTop && place != PLAYER && place != SEARCH
             Column(Modifier.fillMaxSize()) {
-            if (onTop) Box(Modifier.statusBarsPadding()) { tabBar() }
-            val under = if (onTop) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
+            if (headed) Box(Modifier.fillMaxWidth().background(BarFill).statusBarsPadding()) { tabBar() }
+            val under = if (headed) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
             Box(Modifier.weight(1f).fillMaxWidth().then(under)) {
-                when (pages.getOrElse(index) { PLAYER }) {
+                when (place) {
                     QUEUE -> QueuePage(state, shown, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                     ALBUMS -> if (album.isEmpty()) {
                         tabs.SaveableStateProvider("albums") {
@@ -243,7 +249,7 @@ fun Pages() {
                             FolderPage(state, genre, tagTarget, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre), "genre:$genre", kinds = if (TabSettings.genreSplit) CardKind.entries else emptyList(), jump = genreJump)
                         }
                     }
-                    PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
+                    PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar, top = if (onTop) tabBar else ({}))
                     ALL_SONGS -> if (playlist.isEmpty()) {
                         PlaylistsPage(
                             state,

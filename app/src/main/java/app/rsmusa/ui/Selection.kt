@@ -136,8 +136,8 @@ fun SelectionLayer(
     }
     // In list order; songs that have left the list are not counted.
     val picked = remember(list, selection.ids) { list.filter { it.id in selection.ids } }
-    // The card sits this far above the lower edge: the bottom bar and a gap.
-    val above = shot(190f) + 2.dp
+    // The card sits this far above the lower edge: the bottom bar, if it is there, and a gap.
+    val above = shot(if (TabBarSettings.top) 48f else 190f) + 2.dp
 
     BackHandler(enabled = selection.active) {
         when {

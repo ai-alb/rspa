@@ -2,6 +2,7 @@ package app.rsmusa.ui
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextDecoration
+import kotlin.math.abs
 
 /** Stands in the order of tabs for the line under which tabs are hidden. */
 private const val HIDE = -1
@@ -31,6 +36,7 @@ private const val HIDE = -1
 /** The tabs the user may move or hide, by their place in the bar: Folders, Albums, Artists, Genres. */
 private val MOVABLE = listOf(2, 3, 4, 5)
 private val NAMES = mapOf(2 to "Folders", 3 to "Albums", 4 to "Artists", 5 to "Genres")
+private val ICONS = mapOf(2 to Icons.Folder, 3 to Icons.Album, 4 to Icons.Person, 5 to Icons.Genre)
 
 /** Where the tab bar is and which tabs it has. */
 object TabBarSettings {
@@ -79,13 +85,20 @@ fun ArrangeTabsBox(onClose: () -> Unit) {
             size = shotText(52f),
             bold = true,
         )
-        FixedTab("Queues")
-        FixedTab("Now playing")
+        FixedTab(Icons.Queue, "Queues")
+        FixedTab(Icons.Player, "Now playing")
         for (tab in tabs) {
             key(tab) {
                 if (tab == HIDE) {
-                    Box(Modifier.fillMaxWidth().height(step).padding(start = shot(63f)), Alignment.CenterStart) {
-                        Label("Tabs below this position will be hidden.", size = shotText(34f), color = Grey)
+                    // Playlists is always shown, so it stays over the line.
+                    FixedTab(Icons.Playlists, "Playlists")
+                    Box(Modifier.fillMaxWidth().height(step).padding(start = shot(39f)), Alignment.CenterStart) {
+                        Label(
+                            "Tabs below this position will be hidden.",
+                            size = shotText(37f),
+                            color = Grey,
+                            decoration = TextDecoration.Underline,
+                        )
                     }
                 } else {
                     Row(Modifier.fillMaxWidth().height(step), verticalAlignment = Alignment.CenterVertically) {
@@ -99,27 +112,29 @@ fun ArrangeTabsBox(onClose: () -> Unit) {
                                         val height = step.toPx()
                                         val from = tabs.indexOf(tab)
                                         val to = when {
-                                            moved > height / 2 -> from + 1
-                                            moved < -height / 2 -> from - 1
-                                            else -> from
+                                            moved > 0 -> from + 1
+                                            else -> from - 1
                                         }
-                                        if (to != from && to in tabs.indices) {
-                                            tabs = tabs.toMutableList().apply { add(to, removeAt(from)) }
-                                            moved -= height * (to - from)
+                                        if (to in tabs.indices) {
+                                            // The hide line has the Playlists row with it.
+                                            val span = if (tabs[to] == HIDE) height * 2 else height
+                                            if (abs(moved) > span / 2) {
+                                                tabs = tabs.toMutableList().apply { add(to, removeAt(from)) }
+                                                moved -= span * (to - from)
+                                            }
                                         }
                                     }
                                 }
-                                .padding(horizontal = shot(50f), vertical = shot(45f)),
+                                .padding(horizontal = shot(44f), vertical = shot(45f)),
                             verticalArrangement = Arrangement.spacedBy(shot(10f)),
                         ) {
                             repeat(2) { Box(Modifier.size(shot(40f), shot(6f)).background(Color.White)) }
                         }
-                        Label(NAMES[tab].orEmpty(), size = shotText(42f))
+                        TabName(ICONS.getValue(tab), NAMES[tab].orEmpty())
                     }
                 }
             }
         }
-        FixedTab("Playlists")
         Row(Modifier.fillMaxWidth().padding(vertical = shot(20f))) {
             Spacer(Modifier.weight(1f))
             BoxButton("CANCEL", onClose)
@@ -133,9 +148,16 @@ fun ArrangeTabsBox(onClose: () -> Unit) {
 
 /** A tab that stays where it is. */
 @Composable
-private fun FixedTab(name: String) {
+private fun FixedTab(icon: ImageVector, name: String) {
     Row(Modifier.fillMaxWidth().height(shot(125f)), verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.width(shot(140f)))
-        Label(name, size = shotText(42f))
+        Spacer(Modifier.width(shot(128f)))
+        TabName(icon, name)
     }
+}
+
+@Composable
+private fun TabName(icon: ImageVector, name: String) {
+    Image(icon, null, Modifier.size(shot(56f)), colorFilter = ColorFilter.tint(Grey))
+    Spacer(Modifier.width(shot(47f)))
+    Label(name, size = shotText(42f))
 }

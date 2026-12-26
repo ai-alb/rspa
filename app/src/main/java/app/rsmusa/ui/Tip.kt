@@ -83,9 +83,10 @@ fun TipBox(
                 Label(
                     name,
                     Modifier
-                        .background(Color(0xFF444444), RoundedCornerShape(6.dp))
+                        .background(Color(0xFFF2F8F0), RoundedCornerShape(6.dp))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     size = 13.sp,
+                    color = Color(0xFF212121),
                 )
             }
         }

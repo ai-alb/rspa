@@ -1,6 +1,5 @@
 package app.rsmusa.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +9,9 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -27,15 +29,15 @@ fun StillBar(pager: PagerState, index: Int, pages: List<Int>, onPage: (Int) -> U
         },
         contentAlignment = Alignment.Center,
     ) {
-        TabBar(pages.getOrElse(pager.currentPage) { PLAYER_PLACE }, pages + MENU_PLACE, onPage)
+        TabBar(pager, pages.getOrElse(pager.currentPage) { PLAYER_PLACE }, pages + MENU_PLACE, onPage)
     }
 }
 
 @Composable
-private fun TabBar(page: Int, places: List<Int>, onPage: (Int) -> Unit) {
+private fun TabBar(pager: PagerState, page: Int, places: List<Int>, onPage: (Int) -> Unit) {
     val items = listOf(
-        Icons.Queue to "Queue",
-        Icons.Player to "Player",
+        Icons.Queue to "Queues",
+        Icons.Player to "Now playing",
         Icons.Folder to "Folders",
         Icons.Album to "Albums",
         Icons.Person to "Artists",
@@ -45,13 +47,19 @@ private fun TabBar(page: Int, places: List<Int>, onPage: (Int) -> Unit) {
         Icons.MoreVert to "Menu",
     )
     val mark = if (page == PLAYER_PLACE) Color.White else Green
-    // The line marking the open tab is on the side away from the screen's edge.
+    // The line marking the open tab is on the side away from the screen's edge. It moves with a
+    // swipe. A bar on top has the pale line across the screen only over the player.
     val line: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth().height(2.dp).background(Color(0x33FFFFFF))) {
-            for (i in places) {
-                Box(Modifier.weight(1f).height(2.dp).background(if (i == page) mark else Color.Transparent))
-            }
-        }
+        val track = !TabBarSettings.top || page == PLAYER_PLACE
+        Box(
+            Modifier.fillMaxWidth().height(2.dp).drawBehind {
+                if (track) drawRect(Color(0x33FFFFFF))
+                // The pages are in the bar's order, so a page's number is its cell's.
+                val cell = size.width / places.size
+                val at = pager.currentPage + pager.currentPageOffsetFraction
+                drawRect(mark, Offset(cell * at, 0f), Size(cell, size.height))
+            },
+        )
     }
     Column(Modifier.fillMaxWidth()) {
         if (!TabBarSettings.top) line()

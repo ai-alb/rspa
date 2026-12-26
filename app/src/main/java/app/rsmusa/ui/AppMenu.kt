@@ -41,7 +41,7 @@ private val ScanBar = Color(0xFF3A5F46)
 
 private enum class Open { MENU, SLEEP, SCAN, SETTINGS, LIBRARY_SETTINGS, FOLDERS, EXCLUDED }
 
-/** The bottom bar's menu and the boxes opened from it. [onClose] is called when all are closed. */
+/** The tab bar's menu and the boxes opened from it. [onClose] is called when all are closed. */
 @Composable
 fun AppMenu(state: PlayState, onClose: () -> Unit) {
     var open by remember { mutableStateOf(Open.MENU) }
@@ -83,9 +83,9 @@ private fun MenuList(
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(
                 Modifier
-                    .align(Alignment.BottomEnd)
-                    // Just over the bottom bar and its line.
-                    .padding(bottom = shot(142f) + 2.dp)
+                    // At the three dots: over a bar on top, else just above the bar and its line.
+                    .align(if (TabBarSettings.top) Alignment.TopEnd else Alignment.BottomEnd)
+                    .padding(bottom = if (TabBarSettings.top) 0.dp else shot(142f) + 2.dp)
                     .width(shot(520f))
                     .background(Sheet, RoundedCornerShape(shot(12f)))
                     .pointerInput(Unit) { detectTapGestures {} }

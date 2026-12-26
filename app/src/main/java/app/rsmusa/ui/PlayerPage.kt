@@ -77,7 +77,12 @@ private const val PRESS_MS = 100L
 private const val PRESS_SIDE = 190f / 170f
 
 @Composable
-fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composable () -> Unit) {
+fun PlayerPage(
+    state: PlayState,
+    onFolder: (String, Long) -> Unit,
+    bar: @Composable () -> Unit,
+    top: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val song = state.song
     val art by produceState<Pair<Bitmap?, Boolean>>(null to false, song?.id, song?.modified) {
@@ -136,6 +141,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
             .drawBehind { drawRect(Color.Black, alpha = black.value) },
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            top()
             // Repeating one song restarts it, so there is no change to be gentle about.
             val repeatsOne = state.rules.songEnd == SongEnd.ONE
             SongDrag(!lyrics, Modifier.weight(1f).fillMaxWidth(), onChange = { dragChange = !repeatsOne }) {
@@ -178,7 +184,8 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
                 Modifier
                     .align(Alignment.BottomStart)
                     .safeDrawingPadding()
-                    .offset(x = shot(63f), y = -shot(341f)),
+                    // Lower when the tab bar is not under the buttons.
+                    .offset(x = shot(63f), y = -shot(if (TabBarSettings.top) 199f else 341f)),
             ) { volumeOpen = false }
         }
         if (styleOpen) LyricsStyleBox(lyricsStyle, setLyricsStyle) { styleOpen = false }
