@@ -2,14 +2,21 @@ package app.rsmusa.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -23,16 +30,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import app.rsmusa.data.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -107,23 +123,92 @@ fun SearchField(
     )
 }
 
-/** The search line of a list. Back empties it before anything else happens. */
+/**
+ * The search line of a list. A tap on it opens a floating box to type in; the line then shows the
+ * words. Back empties it before anything else happens.
+ */
 @Composable
 fun SearchLine(query: String, onQuery: (String) -> Unit, hint: String, height: Float, modifier: Modifier = Modifier) {
     val focus = LocalFocusManager.current
+    var typing by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = query.isNotEmpty()) {
         focus.clearFocus()
         onQuery("")
     }
     Row(
-        modifier.height(shot(height)).padding(start = shot(41f)),
+        modifier.height(shot(height)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(Icons.Search, "Search", Modifier.size(shot(53f)), alpha = 0.7f)
-        Spacer(Modifier.width(shot(33f)))
-        SearchField(query, onQuery, hint, shotText(38f), Modifier.weight(1f))
+        Row(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clickable(onClickLabel = "Search") { typing = true }
+                .padding(start = shot(41f)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(Icons.Search, null, Modifier.size(shot(53f)), alpha = 0.7f)
+            Spacer(Modifier.width(shot(33f)))
+            Label(query.ifEmpty { hint }, color = if (query.isEmpty()) Grey else Color.White, size = shotText(38f))
+        }
         if (query.isNotEmpty()) {
             ShotButton(Icons.Cancel, "Clear search", 48f) { onQuery("") }
+        }
+    }
+    if (typing) SearchBox(query, onQuery, hint) { typing = false }
+}
+
+/**
+ * The box to type in, over the dimmed list, in the middle of what the keyboard leaves free. The
+ * list behind follows each letter. The keyboard's search key, Back or a tap outside closes it.
+ */
+@Composable
+private fun SearchBox(query: String, onQuery: (String) -> Unit, hint: String, onClose: () -> Unit) {
+    // Measured here: inside the dialog the window is the dialog's own.
+    val width = shot(936f)
+    val height = shot(117f)
+    val corner = shot(20f)
+    val side = shot(45f)
+    val icon = shot(48f)
+    val gap = shot(36f)
+    val line = shot(4f)
+    val lift = shot(8f)
+    val size = shotText(42f)
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val cursor = remember { FocusRequester() }
+        LaunchedEffect(Unit) { cursor.requestFocus() }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures { onClose() } }
+                .safeDrawingPadding(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                Modifier
+                    .size(width, height)
+                    .clip(RoundedCornerShape(corner))
+                    .background(Panel)
+                    // A tap on the box itself must not close it.
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .padding(horizontal = side),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(Icons.Search, null, Modifier.size(icon), alpha = 0.7f)
+                Spacer(Modifier.width(gap))
+                val underline = Modifier.drawBehind {
+                    val y = this.size.height + lift.toPx()
+                    drawLine(Green, Offset(0f, y), Offset(this.size.width, y), line.toPx())
+                }
+                SearchField(
+                    query,
+                    onQuery,
+                    hint,
+                    size,
+                    Modifier.weight(1f).then(underline).focusRequester(cursor),
+                    onSearch = onClose,
+                )
+            }
         }
     }
 }
