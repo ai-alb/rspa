@@ -65,6 +65,7 @@ object Playback : QueueEdits() {
         player.addListener(listener)
         player.addListener(PlayCounter(player))
         ResumeOnConnect.watch(app, player)
+        MuteGuard.watch(app, player)
         publish()
         restore()
     }

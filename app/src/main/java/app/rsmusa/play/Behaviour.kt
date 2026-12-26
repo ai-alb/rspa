@@ -16,6 +16,9 @@ object Behaviour {
     private const val RESUME_AFTER_DISCONNECT_ONLY = "resume_after_disconnect_only"
     private const val RESUME_ON_BLUETOOTH = "resume_on_bluetooth"
     private const val RESUME_ON_WIRED = "resume_on_wired"
+    private const val NO_PLAY_AT_ZERO = "no_play_at_zero"
+    private const val PAUSE_ON_MUTE = "pause_on_mute"
+    private const val RESUME_ON_UNMUTE = "resume_on_unmute"
     private const val SHUFFLE_BELOW = "shuffle_below"
     private const val RANDOMIZE_BELOW = "randomize_below"
     private const val MERGE_QUEUES = "merge_queues"
@@ -48,6 +51,14 @@ object Behaviour {
     var resumeOnWired by mutableStateOf(false)
         private set
 
+    /** At volume zero: playing does not start, playback pauses, and a later turn up resumes it. */
+    var noPlayAtZero by mutableStateOf(true)
+        private set
+    var pauseOnMute by mutableStateOf(true)
+        private set
+    var resumeOnUnmute by mutableStateOf(true)
+        private set
+
     /** Shuffle mode, and Randomize, leave what is before the current song as it is. */
     var shuffleBelow by mutableStateOf(false)
         private set
@@ -68,9 +79,27 @@ object Behaviour {
         resumeAfterDisconnectOnly = prefs.getBoolean(RESUME_AFTER_DISCONNECT_ONLY, false)
         resumeOnBluetooth = prefs.getBoolean(RESUME_ON_BLUETOOTH, false)
         resumeOnWired = prefs.getBoolean(RESUME_ON_WIRED, false)
+        noPlayAtZero = prefs.getBoolean(NO_PLAY_AT_ZERO, true)
+        pauseOnMute = prefs.getBoolean(PAUSE_ON_MUTE, true)
+        resumeOnUnmute = prefs.getBoolean(RESUME_ON_UNMUTE, true)
         shuffleBelow = prefs.getBoolean(SHUFFLE_BELOW, false)
         randomizeBelow = prefs.getBoolean(RANDOMIZE_BELOW, false)
         mergeQueues = prefs.getBoolean(MERGE_QUEUES, false)
+    }
+
+    fun useNoPlayAtZero(on: Boolean) {
+        noPlayAtZero = on
+        prefs.edit().putBoolean(NO_PLAY_AT_ZERO, on).apply()
+    }
+
+    fun usePauseOnMute(on: Boolean) {
+        pauseOnMute = on
+        prefs.edit().putBoolean(PAUSE_ON_MUTE, on).apply()
+    }
+
+    fun useResumeOnUnmute(on: Boolean) {
+        resumeOnUnmute = on
+        prefs.edit().putBoolean(RESUME_ON_UNMUTE, on).apply()
     }
 
     fun useShuffleBelow(on: Boolean) {
