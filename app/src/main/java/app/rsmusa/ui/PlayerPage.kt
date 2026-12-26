@@ -123,8 +123,7 @@ fun PlayerPage(
             dragChange = false
         }
     }
-    val blur = NowPlayingLook.blur
-    val fresh = remember(cover, blur) { cover?.let { backdrop(it, blur) } }
+    val fresh = remember(cover) { cover?.let { backdrop(it) } }
     // Holds the old background while it fades out.
     val held = remember { arrayOf(fresh) }
     if (shownId == song?.id) held[0] = fresh
@@ -154,7 +153,11 @@ fun PlayerPage(
         Modifier
             .fillMaxSize()
             .backdrop(base)
-            .drawBehind { drawRect(Color.Black, alpha = black.value) },
+            // The strength setting darkens the background evenly; at 0 it is plain black.
+            .drawBehind {
+                val dimmed = 1f - NowPlayingLook.blur / MAX_BLUR.toFloat()
+                drawRect(Color.Black, alpha = maxOf(black.value, dimmed))
+            },
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             top()

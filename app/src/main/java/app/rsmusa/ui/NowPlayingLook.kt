@@ -13,6 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlin.math.roundToInt
 
+/** The strongest background setting. */
+internal const val MAX_BLUR = 3
+
 /** What the "Now playing" tab shows under the cover, as chosen in the settings. Saved. */
 object NowPlayingLook {
     /** One switch; [start] is how it stands until it is changed. */
@@ -43,7 +46,7 @@ object NowPlayingLook {
 
     private val blurState = mutableStateOf(MAX_BLUR)
 
-    /** How strongly the cover behind the tab is blurred, 0 to [MAX_BLUR]. */
+    /** How strongly the blurred cover shows behind the tab, 0 (black) to [MAX_BLUR]. */
     val blur: Int get() = blurState.value
 
     fun useBlur(level: Int) {
@@ -76,7 +79,7 @@ object NowPlayingLook {
     }
 }
 
-/** The slider for the blur of the "Now playing" background. */
+/** The slider for the strength of the "Now playing" background. */
 @Composable
 internal fun BlurRow() {
     Column(Modifier.fillMaxWidth().padding(start = shot(192f), end = shot(54f), top = shot(30f))) {
