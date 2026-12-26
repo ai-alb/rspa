@@ -126,6 +126,15 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
                 Behaviour.pauseOnDisconnect,
                 Playback::setPauseOnDisconnect,
             )
+            Divider()
+            Section("Resume when connect")
+            CheckRow(
+                "Resume only if paused by disconnection before",
+                Behaviour.resumeAfterDisconnectOnly,
+                Behaviour::useResumeAfterDisconnectOnly,
+            )
+            OptionRow("Resume on bluetooth connect", null, Behaviour.resumeOnBluetooth, Behaviour::useResumeOnBluetooth)
+            OptionRow("Resume on wired headset/speaker connect", null, Behaviour.resumeOnWired, Behaviour::useResumeOnWired)
         }
         SettingsAt.ADVANCED -> SettingsPage(at.title, back) {
             val context = LocalContext.current
@@ -198,7 +207,7 @@ private fun Divider() {
 
 /** A setting that is on or off: name, what it does, switch. */
 @Composable
-private fun OptionRow(title: String, about: String, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun OptionRow(title: String, about: String?, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -227,9 +236,9 @@ private fun CheckRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun TitleAndAbout(title: String, about: String, modifier: Modifier) {
+private fun TitleAndAbout(title: String, about: String?, modifier: Modifier) {
     Column(modifier) {
         Label(title, size = shotText(42f), lines = 2)
-        Label(about, size = shotText(34f), color = Grey, lines = 4)
+        if (about != null) Label(about, size = shotText(34f), color = Grey, lines = 4)
     }
 }

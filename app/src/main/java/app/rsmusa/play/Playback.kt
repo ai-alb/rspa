@@ -64,6 +64,7 @@ object Playback : QueueEdits() {
         applyRules()
         player.addListener(listener)
         player.addListener(PlayCounter(player))
+        ResumeOnConnect.watch(app, player)
         publish()
         restore()
     }

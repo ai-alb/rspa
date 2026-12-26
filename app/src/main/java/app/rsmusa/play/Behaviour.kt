@@ -13,6 +13,9 @@ object Behaviour {
     private const val PREVIOUS_ALWAYS = "previous_always"
     private const val BACK_THROUGH_TABS = "back_through_tabs"
     private const val CONFIRM_EXIT = "confirm_exit"
+    private const val RESUME_AFTER_DISCONNECT_ONLY = "resume_after_disconnect_only"
+    private const val RESUME_ON_BLUETOOTH = "resume_on_bluetooth"
+    private const val RESUME_ON_WIRED = "resume_on_wired"
 
     private lateinit var prefs: SharedPreferences
 
@@ -33,6 +36,14 @@ object Behaviour {
     var confirmExit by mutableStateOf(true)
         private set
 
+    /** A connect only resumes what a disconnect paused. */
+    var resumeAfterDisconnectOnly by mutableStateOf(false)
+        private set
+    var resumeOnBluetooth by mutableStateOf(false)
+        private set
+    var resumeOnWired by mutableStateOf(false)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("behaviour", Context.MODE_PRIVATE)
         pauseOnDisconnect = prefs.getBoolean(PAUSE_ON_DISCONNECT, true)
@@ -40,6 +51,9 @@ object Behaviour {
         previousAlways = prefs.getBoolean(PREVIOUS_ALWAYS, false)
         backThroughTabs = prefs.getBoolean(BACK_THROUGH_TABS, true)
         confirmExit = prefs.getBoolean(CONFIRM_EXIT, true)
+        resumeAfterDisconnectOnly = prefs.getBoolean(RESUME_AFTER_DISCONNECT_ONLY, false)
+        resumeOnBluetooth = prefs.getBoolean(RESUME_ON_BLUETOOTH, false)
+        resumeOnWired = prefs.getBoolean(RESUME_ON_WIRED, false)
     }
 
     /** The player is told by [Playback.setPauseOnDisconnect]. */
@@ -66,5 +80,20 @@ object Behaviour {
     fun useConfirmExit(on: Boolean) {
         confirmExit = on
         prefs.edit().putBoolean(CONFIRM_EXIT, on).apply()
+    }
+
+    fun useResumeAfterDisconnectOnly(on: Boolean) {
+        resumeAfterDisconnectOnly = on
+        prefs.edit().putBoolean(RESUME_AFTER_DISCONNECT_ONLY, on).apply()
+    }
+
+    fun useResumeOnBluetooth(on: Boolean) {
+        resumeOnBluetooth = on
+        prefs.edit().putBoolean(RESUME_ON_BLUETOOTH, on).apply()
+    }
+
+    fun useResumeOnWired(on: Boolean) {
+        resumeOnWired = on
+        prefs.edit().putBoolean(RESUME_ON_WIRED, on).apply()
     }
 }
