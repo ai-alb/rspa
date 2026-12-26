@@ -34,7 +34,7 @@ object LegacyText {
         if (bad == 0 || utf8.count { it.code > 0x7F && it != '\uFFFD' } > bad * 4) {
             return Read(clean(utf8), true)
         }
-        val best = names.mapNotNull { decode(bytes, it) }.map { it to score(it) }.maxByOrNull { it.second }
+        val best = names.mapNotNull { decode(bytes, it) }.filter(::plausible).map { it to score(it) }.maxByOrNull { it.second }
         val text = best?.takeIf { it.second >= BELIEVED }?.first
             ?: decode(bytes, "windows-1252") ?: utf8
         return Read(clean(text), false)
@@ -46,6 +46,28 @@ object LegacyText {
         String(bytes, Charset.forName(name))
     } catch (e: IllegalArgumentException) {
         null
+    }
+
+    /**
+     * East Asian writing comes in runs. A Western file misread this way has lone odd letters
+     * among plain ones, or bytes that fit no letter.
+     */
+    private fun plausible(text: String): Boolean {
+        var all = 0
+        var joined = 0
+        var broken = 0
+        for ((i, c) in text.withIndex()) {
+            if (c == '\uFFFD') broken++
+            if (c.code <= 0x7F || !(c.isLetter() || c == '\uFFFD')) continue
+            all++
+            if (beside(text, i - 1) || beside(text, i + 1)) joined++
+        }
+        return all > 0 && joined * 2 >= all && broken * 50 <= text.length
+    }
+
+    private fun beside(text: String, i: Int): Boolean {
+        val c = text.getOrNull(i) ?: return false
+        return c.code > 0x7F && c != '\uFFFD'
     }
 
     private fun score(text: String): Double {
