@@ -18,7 +18,7 @@ private val PRESS_CHOICES = listOf("Do nothing", "Next song", "Previous song")
 
 /** The `Headset, Bluetooth and speakers` page. */
 @Composable
-fun HeadsetSettings(title: String, onClose: () -> Unit) {
+fun HeadsetSettings(title: String, onClose: () -> Unit, onAutoplay: () -> Unit) {
     // The count of presses whose box is open, or 0.
     var box by remember { mutableStateOf(0) }
     SettingsPage(title, onClose) {
@@ -38,6 +38,9 @@ fun HeadsetSettings(title: String, onClose: () -> Unit) {
         )
         OptionRow("Resume on bluetooth connect", null, Behaviour.resumeOnBluetooth, Behaviour::useResumeOnBluetooth)
         OptionRow("Resume on wired headset/speaker connect", null, Behaviour.resumeOnWired, Behaviour::useResumeOnWired)
+        SettingsLine()
+        Section("Prevent unwanted autoplay")
+        SettingRow("Prevent unwanted autoplay") { onAutoplay() }
         SettingsLine()
         Section("Earphone's mic button")
         SettingRow(DOUBLE_TITLE, PRESS_CHOICES[Behaviour.doublePress]) { box = 2 }

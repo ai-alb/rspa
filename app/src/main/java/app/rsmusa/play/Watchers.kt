@@ -8,6 +8,7 @@ internal fun watchPlayer(app: Context, player: ExoPlayer) {
     player.addListener(PlayCounter(player))
     player.addListener(Positions(app, player))
     ResumeOnConnect.watch(app, player)
+    AutoplayGuard.watch(app, player)
     MuteGuard.watch(app, player)
     FocusGuard.watch(app, player)
     IdleClose.watch(app, player)

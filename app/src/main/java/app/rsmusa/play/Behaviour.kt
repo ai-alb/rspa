@@ -36,6 +36,9 @@ object Behaviour {
     private const val REMEMBER_POSITIONS = "remember_positions"
     private const val EXTERNAL_CONTROL = "external_control"
 
+    private const val PREVENT_AUTOPLAY = "prevent_autoplay"
+    private const val STRICT_AUTOPLAY = "strict_autoplay"
+
     private lateinit var prefs: SharedPreferences
 
     var pauseOnDisconnect by mutableStateOf(true)
@@ -123,6 +126,12 @@ object Behaviour {
     var triplePress by mutableIntStateOf(PRESS_PREVIOUS)
         private set
 
+    /** "Play" from outside the app is ignored at times; see [AutoplayGuard]. */
+    var preventAutoplay by mutableStateOf(false)
+        private set
+    var strictAutoplay by mutableStateOf(false)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("behaviour", Context.MODE_PRIVATE)
         pauseOnDisconnect = prefs.getBoolean(PAUSE_ON_DISCONNECT, true)
@@ -152,6 +161,18 @@ object Behaviour {
         rewindSeconds = prefs.getInt(REWIND_SECONDS, 10)
         rememberPositions = prefs.getBoolean(REMEMBER_POSITIONS, false)
         externalControl = prefs.getBoolean(EXTERNAL_CONTROL, true)
+        preventAutoplay = prefs.getBoolean(PREVENT_AUTOPLAY, false)
+        strictAutoplay = prefs.getBoolean(STRICT_AUTOPLAY, false)
+    }
+
+    fun usePreventAutoplay(on: Boolean) {
+        preventAutoplay = on
+        prefs.edit().putBoolean(PREVENT_AUTOPLAY, on).apply()
+    }
+
+    fun useStrictAutoplay(on: Boolean) {
+        strictAutoplay = on
+        prefs.edit().putBoolean(STRICT_AUTOPLAY, on).apply()
     }
 
     fun useExternalControl(on: Boolean) {

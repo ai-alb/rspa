@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.rsmusa.play.AutoplayGuard
 import app.rsmusa.data.Library
 import app.rsmusa.play.IdleClose
 import app.rsmusa.play.StartOnOpen
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AutoplayGuard.opened()
         // Not again when the screen is only rebuilt.
         if (savedInstanceState == null) ShowPlaylist.from(intent)
         welcome = Welcome.due(this)

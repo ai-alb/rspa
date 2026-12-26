@@ -45,6 +45,7 @@ enum class SettingsAt(val title: String) {
     LIBRARY("Song library and tags"),
     HEADSET("Headset, Bluetooth and speakers"),
     ADVANCED("Advanced"),
+    AUTOPLAY("Prevent unwanted autoplay"),
     HIDE_EXTRA("Hide extra things from tags"),
     LIBRARY_MORE("Advanced"),
     MENUS("Options and menus"),
@@ -124,6 +125,7 @@ private fun above(at: SettingsAt): SettingsAt? = when (at) {
     -> SettingsAt.INTERFACE
     SettingsAt.TO_SCAN, SettingsAt.EXCLUDED, SettingsAt.HIDE_EXTRA, SettingsAt.LIBRARY_MORE -> SettingsAt.LIBRARY
     SettingsAt.SHUFFLE, SettingsAt.IGNORE_WORDS -> SettingsAt.ADVANCED
+    SettingsAt.AUTOPLAY -> SettingsAt.HEADSET
 }
 
 /** The app's settings, laid out as the reference app's. */
@@ -261,7 +263,8 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 )
             }
         }
-        SettingsAt.HEADSET -> HeadsetSettings(at.title, back)
+        SettingsAt.HEADSET -> HeadsetSettings(at.title, back) { at = SettingsAt.AUTOPLAY }
+        SettingsAt.AUTOPLAY -> AutoplaySettings(at.title, back)
         SettingsAt.ADVANCED -> {
             var box by remember { mutableStateOf<AdvancedBox?>(null) }
             val previousChosen = if (Behaviour.previousAlways) 0 else 1

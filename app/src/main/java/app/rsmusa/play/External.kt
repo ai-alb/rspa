@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 /*
  * What other apps and devices (car, headset, watch) may see and change besides the transport:
- * the repeat option, shuffle mode and the current song's heart.
+ * the repeat option, shuffle mode and the current song's heart. Their "play" passes here too.
  */
 
 /**
@@ -45,6 +45,15 @@ internal class OutsideModes(private val target: Player) : ForwardingPlayer(targe
         MainScope().launch {
             Playback.state.map { it.shuffle to it.rules }.distinctUntilChanged().collect { announce() }
         }
+    }
+
+    override fun play() {
+        if (!AutoplayGuard.blocks()) super.play()
+    }
+
+    override fun setPlayWhenReady(playWhenReady: Boolean) {
+        // A pause always passes.
+        if (!playWhenReady || !AutoplayGuard.blocks()) super.setPlayWhenReady(playWhenReady)
     }
 
     override fun addListener(listener: Player.Listener) {
