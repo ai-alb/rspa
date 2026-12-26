@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
+import app.rsmusa.data.SortRules
+import app.rsmusa.data.SortTag
 import app.rsmusa.data.Stat
 import app.rsmusa.data.Stats
 import app.rsmusa.play.PlayState
@@ -178,7 +180,13 @@ fun SmartListPage(
                     }
                     val byFile = sorted.choice / 2 == 1
                     val name = remember(shown, byFile) {
-                        { i: Int -> if (byFile) shown[i].fileName else shown[i].title }
+                        { i: Int ->
+                            if (byFile) {
+                                SortRules.sortName(SortTag.FILE_NAME, shown[i].fileName)
+                            } else {
+                                SortRules.sortName(SortTag.TITLE, shown[i].title)
+                            }
+                        }
                     }
                     Scrollbar(
                         listState,

@@ -40,12 +40,12 @@ fun ColumnScope.SleepSongs(onClose: () -> Unit) {
                     .clickable {
                         // A second ask takes the mark back, so ask again if this song had it already.
                         if (!Playback.toggleStopAfter(song.id)) Playback.toggleStopAfter(song.id)
-                        Toast.makeText(context, "rsmusa will stop after: ${song.title}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "rsmusa will stop after: ${song.shownTitle}", Toast.LENGTH_SHORT).show()
                         onClose()
                     }
                     .padding(horizontal = shot(60f), vertical = shot(24f)),
             ) {
-                Label(song.title, size = shotText(40f))
+                Label(song.shownTitle, size = shotText(40f))
                 Label(song.artist, size = shotText(32f), color = Grey)
             }
         }

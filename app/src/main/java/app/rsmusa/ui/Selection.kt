@@ -410,11 +410,11 @@ private fun Options(
                     }
                     MenuItem(Icons.FolderMove, "Move to a folder") {
                         // The picks stay until a folder is chosen: leaving the box loses nothing.
-                        ToMove.ask(picked) { selection.clear() }
+                        ToMove.ask(picked) { if (closeAfter) selection.clear() }
                         onClose()
                     }
                     MenuItem(Icons.FolderCopy, "Copy to a folder") {
-                        ToMove.ask(picked, copy = true) { selection.clear() }
+                        ToMove.ask(picked, copy = true) { if (closeAfter) selection.clear() }
                         onClose()
                     }
                     MenuItem(Icons.History, "Clear playback history") {

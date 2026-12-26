@@ -28,3 +28,6 @@ val Song.fileName: String get() = path.substringAfterLast('/')
 
 /** The name the lists and the player give the song. */
 val Song.shownTitle: String get() = if (SongNames.files) fileName else title
+
+/** "1 song", "2 songs". */
+fun songCount(n: Int): String = if (n == 1) "1 song" else "$n songs"

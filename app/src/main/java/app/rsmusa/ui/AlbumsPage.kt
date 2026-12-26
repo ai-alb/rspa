@@ -269,7 +269,7 @@ private fun FoundAlbum(album: Album) {
         value = Art.albumCover(context, album.songs, album.stamp, px) to true
     }
     val (cover, looked) = art
-    FoundRow(album.name, "${album.songs.size} songs") {
+    FoundRow(album.name, songCount(album.songs.size)) {
         Box(Modifier.fillMaxSize().background(Panel)) {
             if (cover != null) {
                 Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

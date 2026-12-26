@@ -197,7 +197,7 @@ private fun GroupsPage(
                         119f,
                         sorted,
                         { group, words -> group.name.contains(words, ignoreCase = true) },
-                        { FoundRow(it.name, "${it.count} songs") },
+                        { FoundRow(it.name, songCount(it.count)) },
                         { pointer.point(it.name) },
                         Modifier.weight(1f),
                     )

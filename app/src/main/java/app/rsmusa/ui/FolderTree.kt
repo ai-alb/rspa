@@ -200,7 +200,7 @@ fun FolderTreePage(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val count = if (folder.below == 1) "1 subfolder" else "${folder.below} subfolders"
-                            Label("$count, ${folder.all.size} songs", color = Grey, size = shotText(37f))
+                            Label("$count, ${songCount(folder.all.size)}", color = Grey, size = shotText(37f))
                             Spacer(Modifier.width(shot(33f)))
                             Image(Icons.Stopwatch, "Total time", Modifier.size(shot(37f)), alpha = 0.7f)
                             Spacer(Modifier.width(shot(9f)))
@@ -239,7 +239,9 @@ fun FolderTreePage(
             Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal).nestedScroll(head)) {
                 val list = dirs
                 if (list == null) {
-                    Label("Loading\u2026", Modifier.align(Alignment.Center), color = Grey)
+                    // A made tree without the folder: there are no songs.
+                    val words = if (tree != null && folder == null) "No folders found" else "Loading\u2026"
+                    Label(words, Modifier.align(Alignment.Center), color = Grey)
                 } else {
                     val songs = folder?.own?.size ?: 0
                     val ownRow = songs > 0
@@ -266,7 +268,7 @@ fun FolderTreePage(
                     { dir, words -> dir.name.contains(words, ignoreCase = true) },
                     { dir ->
                         val songs = remember(dir) { dir.coverSongs() }
-                        FoundRow(dir.name, "${dir.all.size} songs") {
+                        FoundRow(dir.name, songCount(dir.all.size)) {
                             FolderThumb(dir.path, songs, dir.stamp, tree = true)
                         }
                     },
