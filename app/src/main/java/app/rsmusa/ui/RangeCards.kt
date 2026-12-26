@@ -34,7 +34,9 @@ private val CardEdge = Color(0xFF333333)
 /** One time range card; [from] gives the range's first moment, 0 for all time. */
 class Range(val name: String, val from: () -> Long)
 
-private fun past(days: Int) = Range("Past $days days") { System.currentTimeMillis() - days * DAY_MS }
+private fun past(days: Int) = Range(if (days == 1) "Past 1 day" else "Past $days days") {
+    System.currentTimeMillis() - days * DAY_MS
+}
 
 private fun startOf(day: LocalDate): Long = day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
@@ -42,7 +44,8 @@ private fun startOf(day: LocalDate): Long = day.atStartOfDay(ZoneId.systemDefaul
 fun rangesOf(kind: SmartList): List<Range> {
     val all = Range("All time") { 0L }
     return when (kind) {
-        SmartList.ADDED, SmartList.PLAYED, SmartList.NEVER -> listOf(past(15), past(30), past(60), past(365), all)
+        SmartList.ADDED, SmartList.PLAYED, SmartList.NEVER ->
+            listOf(past(1), past(3), past(7), past(15), past(30), past(60), past(365), all)
         SmartList.MOST -> {
             val month = LocalDate.now().month.getDisplayName(TextStyle.FULL, Locale.getDefault())
             listOf(
