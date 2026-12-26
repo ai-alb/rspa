@@ -44,7 +44,6 @@ private enum class Open { MENU, SLEEP, SCAN, SETTINGS, FOLDERS, EXCLUDED }
 /** The bottom bar's menu and the boxes opened from it. [onClose] is called when all are closed. */
 @Composable
 fun AppMenu(state: PlayState, onClose: () -> Unit) {
-    val library by Library.songs.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(Open.MENU) }
     when (open) {
         Open.MENU -> MenuList(
@@ -61,7 +60,7 @@ fun AppMenu(state: PlayState, onClose: () -> Unit) {
             onExcluded = { open = Open.EXCLUDED },
             onClose = onClose,
         )
-        Open.SETTINGS -> SettingsDialog(state, library, onPick = { open = Open.FOLDERS }, onClose = onClose)
+        Open.SETTINGS -> SettingsDialog(state, onPick = { open = Open.FOLDERS }, onClose = onClose)
         Open.FOLDERS -> FolderPicker(onClose = onClose)
         Open.EXCLUDED -> FolderPicker(excluded = true, onClose = onClose)
     }

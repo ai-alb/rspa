@@ -93,8 +93,9 @@ fun MoveBox() {
         }
         return
     }
-    ToRename.asked?.let {
-        RenameBox(it)
+    val renaming = ToRename.asked
+    if (renaming != null) {
+        RenameBox(renaming)
         return
     }
     val ask = ToMove.asked ?: return
@@ -336,7 +337,7 @@ private fun rename(app: Context, path: String, name: String) {
         if (result.failed == 0) {
             val main = TabSettings.mainFolder
             if (main == path || main.startsWith("$path/")) {
-                TabSettings.setMain(path.substringBeforeLast('/') + "/" + name + main.removePrefix(path))
+                TabSettings.useMainFolder(path.substringBeforeLast('/') + "/" + name + main.removePrefix(path))
             }
         }
         val said = if (result.failed == 0) "Done" else "Folder not renamed"

@@ -307,7 +307,7 @@ fun FolderPage(
     if (sorting) SongSortBox(choice, setChoice) { sorting = false }
     }
     if (settings) {
-        SettingsDialog(state, library, onPick = { picking = true }) { settings = false }
+        SettingsDialog(state, onPick = { picking = true }) { settings = false }
     }
     if (picking) FolderPicker { picking = false }
 }

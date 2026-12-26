@@ -239,14 +239,14 @@ object Library {
             var renamed = false
             scanLock.lock()
             try {
-                val from = File(path)
-                val to = File(from.parentFile, name)
-                val taken = to.exists() && !to.path.equals(path, ignoreCase = true)
+                val source = File(path)
+                val target = File(source.parentFile, name)
+                val taken = target.exists() && !target.path.equals(path, ignoreCase = true)
                 val valid = '/' !in name && name != "." && name != ".."
-                if (valid && from.isDirectory && !taken && from.renameTo(to)) {
+                if (valid && source.isDirectory && !taken && source.renameTo(target)) {
                     renamed = true
                     fun now(old: String) =
-                        if (old == path || old.startsWith("$path/")) to.path + old.removePrefix(path) else old
+                        if (old == path || old.startsWith("$path/")) target.path + old.removePrefix(path) else old
                     setFolders(chosenFolders.map(::now).toSet(), excludedFolders.map(::now).toSet())
                     val inside = _songs.value?.all.orEmpty().filter { it.path.startsWith("$path/") }
                     follow(inside, inside.associate { it.path to now(it.path) }, ids, gone)

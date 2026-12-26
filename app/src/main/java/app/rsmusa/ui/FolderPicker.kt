@@ -35,7 +35,7 @@ import java.io.File
 
 /** What is open over the page. */
 private sealed interface Over {
-    data object Nothing : Over
+    data object None : Over
     data object Add : Over
     class Into(val storage: Storage) : Over
     class Row(val folder: String) : Over
@@ -54,7 +54,7 @@ fun FolderPicker(excluded: Boolean = false, onClose: () -> Unit) {
     var chosen by remember { mutableStateOf(Library.chosenFolders) }
     var left by remember { mutableStateOf(Library.excludedFolders) }
     var leftPage by remember { mutableStateOf(excluded) }
-    var over by remember { mutableStateOf<Over>(Over.Nothing) }
+    var over by remember { mutableStateOf<Over>(Over.None) }
 
     fun storageOf(path: String) = all.firstOrNull { path == it.top.path || path.startsWith("${it.top.path}/") }
 
@@ -142,9 +142,9 @@ fun FolderPicker(excluded: Boolean = false, onClose: () -> Unit) {
                 Image(Icons.Check, "Done", Modifier.size(shot(70f)), colorFilter = ColorFilter.tint(Color.Black))
             }
         }
-        val close = { over = Over.Nothing }
+        val close = { over = Over.None }
         when (val open = over) {
-            Over.Nothing -> Unit
+            Over.None -> Unit
             Over.Add -> StorageBox(
                 "Select a folder",
                 all,
@@ -152,7 +152,7 @@ fun FolderPicker(excluded: Boolean = false, onClose: () -> Unit) {
                 onClose = close,
                 onAll = {
                     chosen = emptySet()
-                    over = Over.Nothing
+                    over = Over.None
                 },
             )
             is Over.Into -> FolderList(
@@ -164,7 +164,7 @@ fun FolderPicker(excluded: Boolean = false, onClose: () -> Unit) {
                     chosen = chosen + dir.path
                     // Picking a folder says it is wanted.
                     left = left - dir.path
-                    over = Over.Nothing
+                    over = Over.None
                 },
                 onLeave = { over = Over.Add },
             )
@@ -182,7 +182,7 @@ fun FolderPicker(excluded: Boolean = false, onClose: () -> Unit) {
                 }
                 BoxLine("Remove this folder from the list") {
                     chosen = chosen - open.folder
-                    over = Over.Nothing
+                    over = Over.None
                 }
                 Box(Modifier.size(shot(30f)))
             }
@@ -193,7 +193,7 @@ fun FolderPicker(excluded: Boolean = false, onClose: () -> Unit) {
                 newFolder = false,
                 onUse = { dir ->
                     left = left + dir.path
-                    over = Over.Nothing
+                    over = Over.None
                 },
                 onLeave = close,
             )

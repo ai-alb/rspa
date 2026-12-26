@@ -131,7 +131,7 @@ fun SongsPage(
                 Label(
                     when {
                         list == null -> "Loading\u2026"
-                        query.isBlank() && songs?.folders != null && songs.list.isEmpty() -> "No songs in the chosen folders."
+                        query.isBlank() && songs?.folders != null && songs?.list?.isEmpty() == true -> "No songs in the chosen folders."
                         else -> "No songs found"
                     },
                     Modifier.align(Alignment.Center),
@@ -178,7 +178,7 @@ fun SongsPage(
     if (sorting) SongSortBox(choice, setChoice) { sorting = false }
     }
     if (settings) {
-        SettingsDialog(state, songs, onPick = { picking = true }) { settings = false }
+        SettingsDialog(state, onPick = { picking = true }) { settings = false }
     }
     if (picking) FolderPicker { picking = false }
 }
@@ -426,7 +426,7 @@ fun Scrollbar(
 }
 
 @Composable
-fun SettingsDialog(state: PlayState, library: Songs?, onPick: () -> Unit, onClose: () -> Unit) {
+fun SettingsDialog(state: PlayState, onPick: () -> Unit, onClose: () -> Unit) {
     val timings by Library.timings.collectAsStateWithLifecycle()
     Dialog(onDismissRequest = onClose) {
         Column(
