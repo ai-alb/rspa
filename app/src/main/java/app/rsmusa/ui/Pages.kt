@@ -171,6 +171,7 @@ fun Pages() {
     LaunchedEffect(pager.settledPage) { focus.clearFocus() }
     // A page's own back handlers are added later, so they come first.
     BackHandler(enabled = pager.currentPage != BUILT.indexOf(PLAYER), onBack = toPlayer)
+    val exitAsked = BackToExit(onPlayer = pager.currentPage == BUILT.indexOf(PLAYER))
 
     CompositionLocalProvider(LocalOpenTag provides openTag, LocalOpenMost provides openMost) {
         HorizontalPager(pager, Modifier.fillMaxSize().background(Color.Black), key = { BUILT[it] }) { index ->
@@ -364,6 +365,7 @@ fun Pages() {
         }
     }
     if (menu) AppMenu(state) { menu = false }
+    if (exitAsked) BackToExitBar()
 }
 
 /** An album is split by the names on its songs. */
