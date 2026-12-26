@@ -44,7 +44,7 @@ object Art {
         if (missing(song)) return null
         return withContext(Dispatchers.IO) {
             gate.withPermit {
-                val file = File(context.cacheDir, "thumbs/${key}_$px.jpg")
+                val file = File(context.cacheDir, "thumbs/${key}_$px${folderStamp(song.path)}.jpg")
                 val bitmap = saved(file)
                     ?: (load(context, song, px) ?: embedded(song.path, px) ?: folder(song.path, px))
                         ?.also { save(it, file) }
@@ -112,7 +112,9 @@ object Art {
         val key = "album_${stamp}_$px"
         thumbs.get(key)?.let { return it }
         if (synchronized(none) { key in none }) return null
-        val file = File(context.cacheDir, "thumbs/$key.jpg")
+        val file = withContext(Dispatchers.IO) {
+            File(context.cacheDir, "thumbs/$key${songs.firstOrNull()?.let { folderStamp(it.path) }.orEmpty()}.jpg")
+        }
         withContext(Dispatchers.IO) { saved(file) }?.let {
             thumbs.put(key, it)
             return it
@@ -242,6 +244,23 @@ object Art {
             .keys
         single = all to folders
         return folders
+    }
+
+    // In the name of a kept cover, so that a replaced folder picture is not hidden by the old one.
+    private fun folderStamp(path: String): String = FolderArt.file(path)?.let { "_${it.lastModified()}" }.orEmpty()
+
+    private var swept = false
+
+    /** Deletes, once a run, the row covers kept for files that have changed or gone. Disk work. */
+    fun sweep(context: Context, songs: Collection<Song>) {
+        if (swept || songs.isEmpty()) return
+        swept = true
+        val live = songs.mapTo(HashSet()) { key(it) }
+        for (file in File(context.cacheDir, "thumbs").listFiles().orEmpty()) {
+            // Song covers start with id and file date; folder and album ones with a word.
+            val parts = file.name.split('_')
+            if (parts.size >= 3 && parts[0].toLongOrNull() != null && "${parts[0]}_${parts[1]}" !in live) file.delete()
+        }
     }
 
     /** After a scan, songs once found without a cover are looked at again. */

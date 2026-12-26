@@ -478,6 +478,7 @@ object Library {
         if (removed.isNotEmpty() || changed.isNotEmpty() || _songs.value == null) {
             publish(sorted(merged.values))
         }
+        Art.sweep(context, merged.values)
         // Its end waits for this scan's lock, so the songs are saved before their years.
         YearFill.start(unread, prefs) { years -> scanLock.withLock { keepYears(years) } }
         db.apply(changed, removed)
