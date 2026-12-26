@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
+import app.rsmusa.data.Song
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.delay
@@ -49,7 +50,11 @@ internal object FullMotion : MotionDurationScale {
     override val scaleFactor = 1f
 }
 
-/** The songs lying directly in [folder]. The song [target] is scrolled to and blinks. */
+/**
+ * The songs lying directly in [folder]. The song [target] is scrolled to and blinks.
+ * An opened album, artist or genre uses it too: [folder] is then only its key, [heading] its name and
+ * [member] says which songs belong.
+ */
 @Composable
 fun FolderPage(
     state: PlayState,
@@ -59,16 +64,22 @@ fun FolderPage(
     onPlayer: () -> Unit,
     onFolder: (String, Long) -> Unit,
     bar: @Composable () -> Unit,
+    heading: String? = null,
+    member: ((Song) -> Boolean)? = null,
 ) {
     val library by Library.songs.collectAsStateWithLifecycle()
     // Already sorted by title, like the whole library.
     val own = remember(library, folder) {
-        library?.all?.filter { it.path.lastIndexOf('/') == folder.length && it.path.startsWith(folder) }
+        val belongs = member ?: { song: Song ->
+            song.path.lastIndexOf('/') == folder.length && song.path.startsWith(folder)
+        }
+        // A folder shows what it holds; a group only songs from the chosen folders, as its tab counts them.
+        (if (member == null) library?.all else library?.list)?.filter(belongs)
     }
     var query by rememberSaveable(folder) { mutableStateOf("") }
     var sorting by remember { mutableStateOf(false) }
-    val (choice, setChoice) = rememberSortChoice("sort_folder")
-    val sorted = rememberSorted("folder", own, choice)
+    val (choice, setChoice) = rememberSortChoice(if (member == null) "sort_folder" else "sort_group")
+    val sorted = rememberSorted(if (member == null) "folder" else "group", own, choice)
     val list = rememberFound(sorted.list, query, ::matches)
     val ids = remember(list) { idsOf(list) }
     // A new order starts at its top.
@@ -102,7 +113,7 @@ fun FolderPage(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ShotButton(Icons.Back, "Back", 80f, onBack)
-            Label(title(folder), Modifier.weight(1f), size = shotText(47f), bold = true)
+            Label(heading ?: title(folder), Modifier.weight(1f), size = shotText(47f), bold = true)
             ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
         }
         val total = remember(own) { own?.sumOf { it.durationMs } ?: 0L }
@@ -113,7 +124,7 @@ fun FolderPage(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ShotButton(Icons.Shuffle, "Shuffle folder", 68f) { Playback.shuffleAll(ids) }
+            ShotButton(Icons.Shuffle, "Shuffle", 68f) { Playback.shuffleAll(ids) }
             ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
             ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
         }

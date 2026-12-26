@@ -19,6 +19,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +63,12 @@ fun Pages() {
     var folderQuery by rememberSaveable { mutableStateOf("") }
     // The list open on the Playlists tab, or "" for the tab itself.
     var playlist by rememberSaveable { mutableStateOf("") }
+    // The album, artist and genre open on their tabs, or "" for the tab itself.
+    var album by rememberSaveable { mutableStateOf("") }
+    var artist by rememberSaveable { mutableStateOf("") }
+    var genre by rememberSaveable { mutableStateOf("") }
+    // Keeps a tab's place and search while something on it is open.
+    val tabs = rememberSaveableStateHolder()
     var menu by remember { mutableStateOf(false) }
 
     fun go(place: Int) {
@@ -90,6 +97,9 @@ fun Pages() {
                 } else {
                     if (it == FOLDERS) folder = ""
                     if (it == ALL_SONGS) playlist = ""
+                    if (it == ALBUMS) album = ""
+                    if (it == ARTISTS) artist = ""
+                    if (it == GENRES) genre = ""
                     go(it)
                 }
             }
@@ -97,9 +107,33 @@ fun Pages() {
         Box(Modifier.fillMaxSize()) {
             when (BUILT[index]) {
                 QUEUE -> QueuePage(state, shown, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
-                ALBUMS -> AlbumsPage(state, bar)
-                ARTISTS -> ArtistsPage(state, bar)
-                GENRES -> GenresPage(state, bar)
+                ALBUMS -> if (album.isEmpty()) {
+                    tabs.SaveableStateProvider("albums") { AlbumsPage(state, onOpen = { album = it }, bar = bar) }
+                } else {
+                    val back = { album = "" }
+                    BackHandler(enabled = shown, onBack = back)
+                    key(album) {
+                        FolderPage(state, album, 0L, back, toPlayer, openFolder, bar, albumName(album), albumMember(album))
+                    }
+                }
+                ARTISTS -> if (artist.isEmpty()) {
+                    tabs.SaveableStateProvider("artists") { ArtistsPage(state, onOpen = { artist = it }, bar = bar) }
+                } else {
+                    val back = { artist = "" }
+                    BackHandler(enabled = shown, onBack = back)
+                    key(artist) {
+                        FolderPage(state, artist, 0L, back, toPlayer, openFolder, bar, groupName(artist), groupMember(artist))
+                    }
+                }
+                GENRES -> if (genre.isEmpty()) {
+                    tabs.SaveableStateProvider("genres") { GenresPage(state, onOpen = { genre = it }, bar = bar) }
+                } else {
+                    val back = { genre = "" }
+                    BackHandler(enabled = shown, onBack = back)
+                    key(genre) {
+                        FolderPage(state, genre, 0L, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre))
+                    }
+                }
                 PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
                 ALL_SONGS -> if (playlist.isEmpty()) {
                     PlaylistsPage(state, onOpen = { playlist = it.name }, bar = bar)

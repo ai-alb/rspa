@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
@@ -84,6 +83,17 @@ private fun groupsOf(songs: Songs, field: GroupField): List<Group> =
         Group(name, own.size, own.sumOf { it.durationMs }, own.maxOf { it.modified })
     }.sortedWith(compareBy<Group, Any>(nameOrder()) { it.name })
 
+/** The name in an opened artist's or genre's key. */
+fun groupName(key: String): String = key.substringAfter('\n')
+
+/** Which songs belong to the artist or genre of [key]. */
+fun groupMember(key: String): (Song) -> Boolean {
+    val kind = key.substringBefore('\n')
+    val field = GroupField.entries.firstOrNull { it.name == kind } ?: GroupField.ARTIST
+    val name = groupName(key)
+    return { field.of(it).ifEmpty { "<unknown>" } == name }
+}
+
 /** [list], already in name order, sorted as [choice] says. Equal ones stay in name order. */
 private fun sortGroups(list: List<Group>, choice: Int): List<Group> {
     val up = when (GroupSort.entries.getOrElse(choice / 2) { GroupSort.NAME }) {
@@ -97,24 +107,28 @@ private fun sortGroups(list: List<Group>, choice: Int): List<Group> {
 
 /** The Artists tab: artists, album-artists or composers, whichever button is chosen. */
 @Composable
-fun ArtistsPage(state: PlayState, bar: @Composable () -> Unit) {
+fun ArtistsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -> Unit) {
     val field = when (TabSettings.artistKind) {
         1 -> GroupField.ALBUM_ARTIST
         2 -> GroupField.COMPOSER
         else -> GroupField.ARTIST
     }
-    GroupsPage(state, field, bar)
+    GroupsPage(state, field, onOpen, bar)
 }
 
 /** The Genres tab. */
 @Composable
-fun GenresPage(state: PlayState, bar: @Composable () -> Unit) {
-    GroupsPage(state, GroupField.GENRE, bar)
+fun GenresPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -> Unit) {
+    GroupsPage(state, GroupField.GENRE, onOpen, bar)
 }
 
 @Composable
-private fun GroupsPage(state: PlayState, field: GroupField, bar: @Composable () -> Unit) {
-    val context = LocalContext.current
+private fun GroupsPage(
+    state: PlayState,
+    field: GroupField,
+    onOpen: (String) -> Unit,
+    bar: @Composable () -> Unit,
+) {
     val genres = field == GroupField.GENRE
     val songs by Library.songs.collectAsStateWithLifecycle()
     val made by produceState(madeGroups[field], songs, field) {
@@ -190,7 +204,7 @@ private fun GroupsPage(state: PlayState, field: GroupField, bar: @Composable () 
                                 Modifier
                                     .fillMaxWidth()
                                     .height(shot(121f))
-                                    .clickable { later(context) }
+                                    .clickable { onOpen("${field.name}\n${list[index].name}") }
                                     .padding(start = shot(21f), end = shot(56f)),
                                 contentAlignment = Alignment.CenterStart,
                             ) {

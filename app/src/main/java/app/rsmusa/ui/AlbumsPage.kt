@@ -76,6 +76,16 @@ private fun albumsOf(songs: Songs): List<Album> =
         Album(id, name, own, stamp, own.sumOf { it.durationMs }, own.maxOf { it.modified })
     }.sortedWith(compareBy<Album, Any>(nameOrder()) { it.name }.thenBy { it.id })
 
+/** The name in an opened album's key. */
+fun albumName(key: String): String = key.substringAfter('\n')
+
+/** Which songs belong to the album of [key]. */
+fun albumMember(key: String): (Song) -> Boolean {
+    val id = key.substringBefore('\n').toLongOrNull()
+    val name = albumName(key)
+    return { it.albumId == id && it.album == name }
+}
+
 /** [list], already in name order, sorted as [choice] says. Equal ones stay in name order. */
 private fun sortAlbums(list: List<Album>, choice: Int): List<Album> {
     val up = when (AlbumSort.entries.getOrElse(choice / 2) { AlbumSort.NAME }) {
@@ -92,8 +102,7 @@ private fun sortAlbums(list: List<Album>, choice: Int): List<Album> {
 
 /** Every album, as a grid of covers. */
 @Composable
-fun AlbumsPage(state: PlayState, bar: @Composable () -> Unit) {
-    val context = LocalContext.current
+fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -> Unit) {
     val songs by Library.songs.collectAsStateWithLifecycle()
     val albums by produceState(made?.second, songs) {
         val library = songs ?: return@produceState
@@ -158,7 +167,7 @@ fun AlbumsPage(state: PlayState, bar: @Composable () -> Unit) {
                         contentPadding = PaddingValues(top = shot(24f)),
                     ) {
                         items(list.size, key = { list[it].first().let { album -> "${album.id}/${album.name}" } }) { index ->
-                            AlbumRow(list[index], columns) { later(context) }
+                            AlbumRow(list[index], columns) { onOpen("${it.id}\n${it.name}") }
                         }
                     }
                     Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
