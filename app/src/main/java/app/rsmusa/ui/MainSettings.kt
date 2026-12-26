@@ -59,7 +59,7 @@ enum class SettingsAt(val title: String) {
 }
 
 /** The box open over the Advanced page. */
-private enum class AdvancedBox { PREVIOUS, BACK, SHUFFLE, RANDOMIZE, SAME_NAME, NUMBERS, PLAY_PERCENT, IDLE_CLOSE }
+private enum class AdvancedBox { PREVIOUS, BACK, SHUFFLE, RANDOMIZE, SAME_NAME, NUMBERS, PLAY_PERCENT, IDLE_CLOSE, SEEK_BUTTONS, FORWARD, REWIND }
 
 private const val PREVIOUS_TITLE = "Previous-song button behaviour"
 private const val PREVIOUS_ABOUT =
@@ -80,7 +80,10 @@ private const val PERCENT_ABOUT = "Minimum duration of playback required before 
 private val PERCENTS = listOf(10, 30, 50, 90)
 private val PERCENT_CHOICES = PERCENTS.map { "$it% of its duration" }
 
-private const val IDLE_TITLE = "Close app automatically if not playing"
+private const val IDLE_TITLE = "Close app automatically if not playing music"
+private const val IDLE_ABOUT = "Close the app after specific time if the app is not visible and not playing music"
+private const val FORWARD_TITLE = "Fast-Forward duration"
+private const val REWIND_TITLE = "Rewind duration"
 private val IDLE_MINUTES = listOf(2, 5, 10, 30, 60, 120, 0)
 private val IDLE_CHOICES = listOf("2 minutes", "5 minutes", "10 minutes", "30 minutes", "1 hour", "2 hours", "Never")
 
@@ -277,8 +280,9 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 CheckRow("Instead of showing title of the songs, Show their file-names everywhere", SongNames.files) {
                     SongNames.show(context, it)
                 }
+                SettingRow(SEEK_TITLE, SEEK_ABOUT) { box = AdvancedBox.SEEK_BUTTONS }
                 SettingRow(PERCENT_TITLE, PERCENT_ABOUT) { box = AdvancedBox.PLAY_PERCENT }
-                SettingRow(IDLE_TITLE, IDLE_CHOICES[idleChosen]) { box = AdvancedBox.IDLE_CLOSE }
+                SettingRow(IDLE_TITLE, IDLE_ABOUT) { box = AdvancedBox.IDLE_CLOSE }
                 SettingRow(PREVIOUS_TITLE, PREVIOUS_ABOUT) { box = AdvancedBox.PREVIOUS }
                 SettingRow(BACK_TITLE, BACK_CHOICES[backChosen]) { box = AdvancedBox.BACK }
                 CheckRow(
@@ -296,6 +300,8 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                     Behaviour.loadArt,
                     Behaviour::useLoadArt,
                 )
+                SettingRow(FORWARD_TITLE, "${Behaviour.forwardSeconds} seconds") { box = AdvancedBox.FORWARD }
+                SettingRow(REWIND_TITLE, "${Behaviour.rewindSeconds} seconds") { box = AdvancedBox.REWIND }
                 Divider()
                 Section("Sort")
                 SettingRow("Advanced shuffle") { at = SettingsAt.SHUFFLE }
@@ -334,6 +340,11 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                     Behaviour.useIdleCloseMinutes(IDLE_MINUTES[it])
                     IdleClose.restart()
                 }, onClose = close)
+                AdvancedBox.SEEK_BUTTONS -> SeekButtonsBox(close)
+                AdvancedBox.FORWARD ->
+                    SecondsBox(FORWARD_TITLE, Behaviour.forwardSeconds, Behaviour::useForwardSeconds, close)
+                AdvancedBox.REWIND ->
+                    SecondsBox(REWIND_TITLE, Behaviour.rewindSeconds, Behaviour::useRewindSeconds, close)
                 AdvancedBox.NUMBERS -> TagsBox(
                     "Alphanumeric sorting",
                     ALPHANUMERIC_ABOUT,

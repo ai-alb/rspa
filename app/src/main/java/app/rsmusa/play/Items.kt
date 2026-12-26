@@ -37,14 +37,30 @@ fun offloadPreferences(on: Boolean): AudioOffloadPreferences =
         .setIsGaplessSupportRequired(true)
         .build()
 
-/** [player] with the skip commands of the notification and headset sent through [Playback]. */
-fun skipsThroughPlayback(player: Player): Player =
-    object : ForwardingPlayer(player) {
-        override fun seekToNext() = Playback.next()
+/**
+ * [target] with the skip commands of the notification and headset sent through [Playback], or,
+ * if the settings say so, moving within the song.
+ */
+fun skipsThroughPlayback(target: Player): Player =
+    object : ForwardingPlayer(target) {
+        override fun seekToNext() = skipForward(target)
 
-        override fun seekToNextMediaItem() = Playback.next()
+        override fun seekToNextMediaItem() = skipForward(target)
 
-        override fun seekToPrevious() = Playback.previous()
+        override fun seekToPrevious() = skipBack(target)
 
-        override fun seekToPreviousMediaItem() = Playback.previous()
+        override fun seekToPreviousMediaItem() = skipBack(target)
     }
+
+private fun skipForward(player: Player) {
+    if (!Behaviour.buttonsSeek) return Playback.next()
+    val to = player.currentPosition + Behaviour.forwardSeconds * 1000L
+    // The length is negative while unknown.
+    val end = player.duration
+    player.seekTo(if (end > 0) to.coerceAtMost(end) else to)
+}
+
+private fun skipBack(player: Player) {
+    if (!Behaviour.buttonsSeek) return Playback.previous()
+    player.seekTo((player.currentPosition - Behaviour.rewindSeconds * 1000L).coerceAtLeast(0))
+}
