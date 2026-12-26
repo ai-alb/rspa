@@ -292,6 +292,24 @@ abstract class QueueEdits {
         }
     }
 
+    /** Before the file of song [id] is written: pauses it if it plays. True if it did. */
+    fun hold(id: Long): Boolean {
+        val playing = queue?.let { it.id(it.at) == id } == true && player.playWhenReady
+        if (playing) player.pause()
+        return playing
+    }
+
+    /** The file of song [id] has been written: what the player read of it is read again. */
+    fun reread(id: Long, resume: Boolean) {
+        val q = queue ?: return
+        if (player.mediaItemCount == 0) return
+        if (q.id(q.at) == id) {
+            load(player.currentPosition, resume || player.playWhenReady)
+        } else {
+            rewindow()
+        }
+    }
+
     /** Takes songs whose files are gone out of every queue. */
     fun forget(gone: Set<Long>) {
         if (gone.isEmpty()) return

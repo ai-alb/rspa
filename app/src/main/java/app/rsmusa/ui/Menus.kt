@@ -277,7 +277,10 @@ private fun SongMenu(
             }
             // In a queue it came above, with "Stop after this song".
             if (onRemove == null) MenuItem(Icons.Preview, "Preview", start, preview)
-            MenuItem(Icons.Edit, "Edit tags", start, soon)
+            MenuItem(Icons.Edit, "Edit tags", start) {
+                close()
+                ToEdit.ask(song)
+            }
             MenuItem(Icons.FolderMove, "Move to a folder", start) {
                 close()
                 ToMove.ask(listOf(song))
@@ -357,7 +360,10 @@ fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
                 if (song != null) ToPlaylists.ask(listOf(song.path))
             }
             MenuDivider(inset = 76f)
-            MenuItem(Icons.Edit, "Edit tags", start, soon)
+            MenuItem(Icons.Edit, "Edit tags", start) {
+                onClose()
+                if (song != null) ToEdit.ask(song)
+            }
             MenuItem(Icons.FolderMove, "Move to a folder", start) {
                 onClose()
                 if (song != null) ToMove.ask(listOf(song))

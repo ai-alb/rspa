@@ -389,7 +389,16 @@ private fun Options(
                         act({ Stats.setFavorite(picked.map { it.path }, false) })
                     }
                     MenuDivider(inset = 63f)
-                    MenuItem(Icons.Edit, "Edit tags", onClick = soon)
+                    MenuItem(Icons.Edit, "Edit tags") {
+                        // One song so far; many at once come later.
+                        val one = picked.singleOrNull()
+                        if (one == null) {
+                            later(context)
+                        } else {
+                            ToEdit.ask(one)
+                            onClose()
+                        }
+                    }
                     MenuItem(Icons.FolderMove, "Move to a folder") {
                         // The picks stay until a folder is chosen: leaving the box loses nothing.
                         ToMove.ask(picked) { selection.clear() }

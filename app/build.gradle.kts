@@ -14,8 +14,10 @@ android {
         applicationId = "app.rsmusa"
         minSdk = 36
         targetSdk = 36
-        versionCode = 131
-        versionName = "1.31"
+        versionCode = 132
+        versionName = "1.32"
+        // The phone's processor kind only; the tag library ships four.
+        ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {
         if (keystorePath != null) {
@@ -40,8 +42,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging {
-        // Prebuilt library that cannot be stripped without the NDK: package it as is.
-        jniLibs.keepDebugSymbols += "**/libandroidx.graphics.path.so"
+        // Prebuilt libraries that cannot be stripped without the NDK: package them as they are.
+        jniLibs.keepDebugSymbols += setOf("**/libandroidx.graphics.path.so", "**/libtaglib.so")
     }
     buildFeatures {
         compose = true
@@ -57,4 +59,5 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.extractor)
     implementation(libs.media3.session)
+    implementation(libs.taglib)
 }

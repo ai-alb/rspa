@@ -1,0 +1,253 @@
+package app.rsmusa.ui
+
+import android.content.Context
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import app.rsmusa.data.Art
+import app.rsmusa.data.Library
+import app.rsmusa.data.Song
+import app.rsmusa.data.TagWriter
+import app.rsmusa.play.Playback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** "Edit tags": the song whose tags are being edited. */
+object ToEdit {
+    var song by mutableStateOf<Song?>(null)
+        private set
+
+    fun ask(of: Song) {
+        song = of
+    }
+
+    fun done() {
+        song = null
+    }
+}
+
+/** The fields, as TagLib names them and as they are shown. */
+private val FIELDS = listOf(
+    "TITLE" to "Title",
+    "ALBUM" to "Album",
+    "ARTIST" to "Artist",
+    "ALBUMARTIST" to "Album-Artist",
+    "COMPOSER" to "Composer",
+    "GENRE" to "Genre",
+    "LYRICIST" to "Lyricist",
+    "TRACKNUMBER" to "Track number",
+    "DISCNUMBER" to "Disc number",
+    "DATE" to "Year",
+    "COMMENT" to "Comment",
+)
+
+private val Head = Color(0xFF181818)
+private val UnderLine = Color(0xFFB0B0B0)
+
+private class Read(val tags: Map<String, String>?)
+
+/** The tag editor, over the whole screen. Nothing is written before the check mark. */
+@Composable
+fun TagEditor() {
+    val song = ToEdit.song ?: return
+    val context = LocalContext.current
+    key(song.id) {
+        val read by produceState<Read?>(null) {
+            value = withContext(Dispatchers.IO) { Read(TagWriter.read(song.path)) }
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .noSwipe()
+                .pointerInput(Unit) { detectTapGestures {} },
+        ) {
+            val got = read
+            val tags = got?.tags
+            if (tags != null) {
+                Page(context, song, tags)
+            } else {
+                BackHandler(onBack = ToEdit::done)
+                if (got != null) {
+                    LaunchedEffect(Unit) {
+                        Toast.makeText(context, "The tags of this file cannot be edited", Toast.LENGTH_LONG).show()
+                        ToEdit.done()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Page(context: Context, song: Song, tags: Map<String, String>) {
+    val fields = remember { FIELDS.map { TextFieldState(tags[it.first].orEmpty()) } }
+    val cover by produceState(Art.cachedFull(song, COVER_PX)) { value = Art.full(context, song, COVER_PX) }
+
+    /** Only the fields typed in: the others are left exactly as the file has them. */
+    fun changes(): Map<String, String> = buildMap {
+        FIELDS.forEachIndexed { i, (name, _) ->
+            val now = fields[i].text.toString()
+            if (now != tags[name].orEmpty()) put(name, now.trim())
+        }
+    }
+
+    fun leave() {
+        if (changes().isEmpty()) ToEdit.done() else ToConfirm.ask("Discard changes?", ToEdit::done)
+    }
+
+    fun save() {
+        val changed = changes()
+        ToEdit.done()
+        if (changed.isEmpty()) return
+        val app = context.applicationContext
+        val resume = Playback.hold(song.id)
+        Library.retag(song, changed) { done ->
+            Playback.reread(song.id, resume)
+            Toast.makeText(app, if (done) "Done" else "Not saved", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    BackHandler { leave() }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().background(Head).statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().height(shot(145f)), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(shot(24f)))
+                HeadButton(Icons.Back, "Back", Grey, ::leave)
+                Spacer(Modifier.width(shot(66f)))
+                Label("Tag editor", Modifier.weight(1f), size = shotText(52f), medium = true)
+                HeadButton(Icons.Check, "Save", Green, ::save)
+                Spacer(Modifier.width(shot(14f)))
+            }
+        }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = shot(22f))
+                    .size(shot(577f))
+                    .background(Color(0xFF333333)),
+                contentAlignment = Alignment.Center,
+            ) {
+                val art = cover
+                if (art != null) {
+                    Image(art.asImageBitmap(), "Album art", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(shot(46f))) {
+                    CoverButton(Icons.Edit, "Change album art") { later(context) }
+                    CoverButton(Icons.Delete, "Remove album art") { later(context) }
+                }
+            }
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(vertical = shot(45f))
+                    .clickable { later(context) }
+                    .padding(horizontal = shot(30f), vertical = shot(20f)),
+            ) {
+                Label(
+                    "EDIT EMBEDDED LYRICS",
+                    size = shotText(36f),
+                    color = Green,
+                    medium = true,
+                    spacing = shotText(3f),
+                )
+            }
+            Spacer(Modifier.height(shot(10f)))
+            FIELDS.forEachIndexed { i, (_, name) -> TagField(name, fields[i]) }
+        }
+    }
+}
+
+@Composable
+private fun TagField(name: String, state: TextFieldState) {
+    Label(name, Modifier.padding(start = shot(127f)), size = shotText(38f))
+    Column(Modifier.fillMaxWidth().padding(start = shot(137f), end = shot(139f), top = shot(28f))) {
+        Box(Modifier.fillMaxWidth()) {
+            if (state.text.isEmpty()) Label(name, size = shotText(48f), color = Grey)
+            BasicTextField(
+                state = state,
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = TextStyle(color = Color.White, fontSize = shotText(48f)),
+                lineLimits = if (name == "Comment") {
+                    TextFieldLineLimits.MultiLine(1, 6)
+                } else {
+                    TextFieldLineLimits.SingleLine
+                },
+                cursorBrush = SolidColor(Green),
+            )
+        }
+        Box(Modifier.padding(top = shot(12f)).fillMaxWidth().height(shot(3f)).background(UnderLine))
+    }
+    Spacer(Modifier.height(shot(56f)))
+}
+
+@Composable
+private fun HeadButton(icon: ImageVector, name: String, tint: Color, onClick: () -> Unit) {
+    Box(
+        Modifier.size(shot(104f)).clickable(onClickLabel = name, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(icon, name, Modifier.size(shot(66f)), colorFilter = ColorFilter.tint(tint))
+    }
+}
+
+@Composable
+private fun CoverButton(icon: ImageVector, name: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(shot(122f)).background(Color(0x99000000), CircleShape).clickable(onClickLabel = name, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(icon, name, Modifier.size(shot(60f)), colorFilter = ColorFilter.tint(Color.White))
+    }
+}
+
+private const val COVER_PX = 576

@@ -190,7 +190,10 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onClose: () -> Unit) {
                 }
                 Box(Modifier.fillMaxWidth().height(shot(3f)).background(Color(0xFF4A4A4A)))
                 Row(Modifier.fillMaxWidth().padding(horizontal = shot(30f))) {
-                    Action("EDIT TAGS") { later(context) }
+                    Action("EDIT TAGS") {
+                        onClose()
+                        ToEdit.ask(song)
+                    }
                     Spacer(Modifier.weight(1f))
                     Action("DONE", onClose)
                 }

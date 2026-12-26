@@ -112,6 +112,7 @@ object Library {
         scanLock.tryLock()
         scope.launch {
             try {
+                TagWriter.recover(app)
                 val start = SystemClock.elapsedRealtime()
                 val saved = db.all()
                 val read = SystemClock.elapsedRealtime() - start
@@ -264,6 +265,52 @@ object Library {
     }
 
     /**
+     * Writes [changes] into the tags of [song] and reads the library afresh. [onDone] runs on the
+     * main thread and is told whether the file took them.
+     */
+    fun retag(song: Song, changes: Map<String, String>, onDone: (Boolean) -> Unit) {
+        _moving.value = "Saving\u2026"
+        scope.launch {
+            var done = false
+            scanLock.lock()
+            try {
+                val tags = TagWriter.save(context, song.path, changes)
+                if (tags != null) {
+                    done = true
+                    index(listOf(song.path))
+                    scan()
+                    keepYear(song.path, yearIn(tags["DATE"]))
+                }
+            } catch (e: Exception) {
+                ErrorLog.add("tags saved, library not read again: ${song.path}", e)
+            } finally {
+                _scanning.value = null
+                scanLock.unlock()
+                _moving.value = null
+            }
+            withContext(Dispatchers.Main) { onDone(done) }
+        }
+    }
+
+    private fun yearIn(date: String?): Int =
+        date?.let { Regex("""(?<!\d)[12]\d{3}(?!\d)""").find(it) }?.value?.toInt() ?: 0
+
+    /**
+     * TagLib saves MP3 tags as ID3 2.4, whose year Android's index does not read: the year the file
+     * has is set here, and scans keep it while the file stays as it is.
+     */
+    private fun keepYear(path: String, year: Int) {
+        val changed = synchronized(this) {
+            val all = _songs.value?.all.orEmpty()
+            val song = all.firstOrNull { it.path == path && it.year != year } ?: return
+            val new = song.copy(year = year)
+            publish(all.map { if (it.id == new.id) new else it })
+            new
+        }
+        db.apply(listOf(changed), emptyList())
+    }
+
+    /**
      * After files of [songs] changed place ([paths]: old to new): carries over what is kept by path,
      * reads the library afresh and notes the songs Android gave a new id or lost. Needs the scan lock.
      */
@@ -327,7 +374,11 @@ object Library {
         val listed = Scanner.list(context)
         val queried = SystemClock.elapsedRealtime() - start
         currentCoroutineContext().ensureActive()
-        val merged = listed.associateBy { it.id }
+        // Android gives no year for some tags (see keepYear): an unchanged file keeps the one known.
+        val merged = listed.map { new ->
+            val was = old[new.id]
+            if (new.year == 0 && was != null && was.modified == new.modified) new.copy(year = was.year) else new
+        }.associateBy { it.id }
         val changed = merged.values.filter { old[it.id] != it }
         val removed = old.keys.filter { it !in merged }
         _scanning.value = ScanProgress(merged.size, merged.size, listed.lastOrNull()?.path.orEmpty().substringBeforeLast('/'))
