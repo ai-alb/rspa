@@ -125,7 +125,7 @@ fun LyricsView(
                 "Could not find embedded lyrics in tags of \"${song.path.substringAfterLast('/')}\" file."
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
-                Line(LyricLine(null, none), false, style)
+                Line(LyricLine(null, none), false, style, spaced = false)
             }
         } else if (shown != null) {
             Words(song, shown.lines, style, picks, { picked = it }, Modifier.fillMaxWidth().weight(1f))
