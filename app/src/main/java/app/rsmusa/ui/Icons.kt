@@ -91,6 +91,8 @@ object Icons {
     val AlignLeft = icon("M15,15H3v2h12zM15,7H3v2h12zM3,13h18v-2H3zM3,21h18v-2H3zM3,3v2h18V3z")
     val AlignCenter = icon("M7,15v2h10v-2zM3,21h18v-2H3zM3,13h18v-2H3zM7,7v2h10V7zM3,3v2h18V3z")
     val AlignRight = icon("M3,21h18v-2H3zM9,17h12v-2H9zM3,13h18v-2H3zM9,9h12V7H9zM3,3v2h18V3z")
+    val Rewind = icon("M11,18V6l-8.5,6zM11.5,12l8.5,6V6z")
+    val FastForward = icon("M4,18l8.5,-6L4,6zM13,6v12l8.5,-6z")
     val Paste = icon("M19,2h-4.18C14.4,0.84 13.3,0 12,0c-1.3,0 -2.4,0.84 -2.82,2H5c-1.1,0 -2,0.9 -2,2v16c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM12,2c0.55,0 1,0.45 1,1s-0.45,1 -1,1s-1,-0.45 -1,-1s0.45,-1 1,-1zM19,20H5V4h2v3h10V4h2z")
     val Check = icon("M9,16.17L4.83,12l-1.42,1.41L9,19L21,7l-1.41,-1.41z")
     val Cancel = icon("M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10s10,-4.47 10,-10S17.53,2 12,2zM17,15.59L15.59,17L12,13.41L8.41,17L7,15.59L10.59,12L7,8.41L8.41,7L12,10.59L15.59,7L17,8.41L13.41,12z")
