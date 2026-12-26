@@ -207,8 +207,8 @@ fun QueuePage(
                             if (selection.active) {
                                 selection.toggle(it.song.id)
                             } else {
+                                // Plays it and stays here, as the reference does.
                                 Playback.jump(it.place)
-                                onPlayer()
                             }
                         },
                     )
