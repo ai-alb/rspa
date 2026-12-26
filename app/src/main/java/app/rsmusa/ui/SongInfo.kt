@@ -65,9 +65,9 @@ enum class TagLink { ALBUM, ARTIST, ALBUM_ARTIST, COMPOSER, GENRE }
 /** Opens the page of a song's tag. */
 val LocalOpenTag = staticCompositionLocalOf<(TagLink, Song) -> Unit> { { _, _ -> } }
 
-/** Where the song is and what it is. [onLyrics] is given where its words can be shown. */
+/** Where the song is and what it is. */
 @Composable
-fun SongInfo(song: Song, onFolder: (String) -> Unit, onLyrics: (() -> Unit)? = null, onClose: () -> Unit) {
+fun SongInfo(song: Song, onFolder: (String) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val art by produceState<Pair<Bitmap?, Boolean>>(null to false, song.id) {
         val found = Art.full(context, song, 256)
@@ -79,6 +79,8 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onLyrics: (() -> Unit)? = n
     val stats by Stats.all.collectAsStateWithLifecycle()
     val openTag = LocalOpenTag.current
     var whole by remember { mutableStateOf(false) }
+    var lrcShown by remember(song.id) { mutableStateOf(false) }
+    var commentShown by remember(song.id) { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val bar = rememberBarAlpha(scroll)
     val folder = song.path.substringBeforeLast('/')
@@ -162,15 +164,8 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onLyrics: (() -> Unit)? = n
                     Field("Composer", song.composer) { open(TagLink.COMPOSER) }
                     Field("Genre", song.genre) { open(TagLink.GENRE) }
                     details?.let { found ->
-                        if (found.hasLrc && onLyrics != null) {
-                            Box(
-                                Modifier
-                                    .padding(top = shot(34f))
-                                    .clickable {
-                                        onClose()
-                                        onLyrics()
-                                    },
-                            ) {
+                        if (found.lrc != null) {
+                            Box(Modifier.padding(top = shot(34f)).clickable { lrcShown = true }) {
                                 Label(
                                     ".LRC file",
                                     size = shotText(38f),
@@ -184,8 +179,7 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onLyrics: (() -> Unit)? = n
                         Field("Track number", found.track)
                         Field("Disc number", found.disc)
                         Field("Year", found.year)
-                        val link = found.comment.startsWith("http://") || found.comment.startsWith("https://")
-                        Field("Comment", found.comment, if (link) ({ browse(context, found.comment) }) else null)
+                        Field("Comment", found.comment, if (found.comment.isNotEmpty()) ({ commentShown = true }) else null)
                         Rule()
                         Field("Duration", time(song.durationMs))
                         Field("Bitrate", if (found.bitrate > 0) "${(found.bitrate + 500) / 1000} kbps" else "")
@@ -215,6 +209,13 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onLyrics: (() -> Unit)? = n
             }
         }
         if (whole) WholeCover(song) { whole = false }
+        val lrc = details?.lrc
+        if (lrcShown && lrc != null) TextBox(lrc.name, lrc.text, "CLOSE", { lrcShown = false })
+        val comment = details?.comment.orEmpty()
+        if (commentShown) {
+            val link = comment.startsWith("http://") || comment.startsWith("https://")
+            TextBox("Comment", comment, "OK", { commentShown = false }, if (link) ({ browse(context, comment) }) else null)
+        }
     }
 }
 

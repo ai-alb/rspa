@@ -169,12 +169,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
         if (repeatOpen) RepeatPanel(state.rules, Playback::setRules) { repeatOpen = false }
         if (moreOpen) PlayerMenu(song, onInfo = { infoFor = song }) { moreOpen = false }
         infoFor?.let { shown ->
-            SongInfo(
-                shown,
-                onFolder = { onFolder(it, shown.id) },
-                // The words on the player are those of the current song only.
-                onLyrics = if (shown.id == song?.id) ({ lyrics = true }) else null,
-            ) { infoFor = null }
+            SongInfo(shown, onFolder = { onFolder(it, shown.id) }) { infoFor = null }
         }
         presses.Boxes()
     }

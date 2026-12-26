@@ -6,6 +6,9 @@ import java.io.IOException
 /** One line of a song's words; [atMs] is null when the file has no times. */
 data class LyricLine(val atMs: Long?, val text: String)
 
+/** A `.lrc` file as it is written. */
+data class LrcFile(val name: String, val text: String)
+
 /** The `.lrc` file lying next to a song under the same name. Reads the disk: not for the main thread. */
 object Lyrics {
     private const val MAX_BYTES = 1L * 1024 * 1024
@@ -13,14 +16,17 @@ object Lyrics {
     private val offset = Regex("""^\[offset:\s*([+-]?\d{1,9})\s*\]""", RegexOption.IGNORE_CASE)
     private val about = Regex("""^\[[a-zA-Z#]+:.*\]$""")
 
-    fun load(songPath: String): List<LyricLine> {
+    fun load(songPath: String): List<LyricLine> = raw(songPath)?.let { parse(it.text) }.orEmpty()
+
+    /** The file's own text, or null when there is none that can be read. */
+    fun raw(songPath: String): LrcFile? {
         val base = songPath.substringBeforeLast('.')
-        val file = listOf("$base.lrc", "$base.LRC").map(::File).firstOrNull { it.isFile } ?: return emptyList()
+        val file = listOf("$base.lrc", "$base.LRC").map(::File).firstOrNull { it.isFile } ?: return null
         return try {
-            if (file.length() > MAX_BYTES) emptyList() else parse(decode(file.readBytes()))
+            if (file.length() > MAX_BYTES) null else LrcFile(file.name, decode(file.readBytes()))
         } catch (e: IOException) {
             ErrorLog.add("lyrics not read", e)
-            emptyList()
+            null
         }
     }
 
