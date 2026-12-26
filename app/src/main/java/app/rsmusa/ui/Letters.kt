@@ -1,0 +1,125 @@
+package app.rsmusa.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
+import java.text.Normalizer
+
+private const val LETTERS = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+private val BigLetter = Color(0xFF1ED760)
+
+/** How much room the strip takes, in screenshot pixels; rows move left by this. */
+const val STRIP_PIXELS = 56f
+
+/** Whether the list is longer than the screen. */
+@Composable
+fun rememberScrolls(listState: LazyListState): Boolean {
+    val scrolls by remember(listState) {
+        derivedStateOf { listState.canScrollForward || listState.canScrollBackward }
+    }
+    return scrolls
+}
+
+/** The strip's letter for a name. Accents are dropped; anything outside A to Z is `#`. */
+private fun initial(name: String): Char {
+    val first = name.firstOrNull() ?: return '#'
+    val plain = Normalizer.normalize(first.toString(), Normalizer.Form.NFD).first().uppercaseChar()
+    return if (plain in 'A'..'Z') plain else '#'
+}
+
+/**
+ * Letters down the right side of a list that is sorted by [name]. Pressing or sliding over them
+ * jumps to the first entry of the letter, or of the next letter that has one, and shows it large.
+ */
+@Composable
+fun LetterStrip(
+    listState: LazyListState,
+    count: Int,
+    descending: Boolean,
+    name: (Int) -> String,
+    bottom: Dp,
+) {
+    val letters = if (descending) LETTERS.reversed() else LETTERS
+    // Made at the first touch: the first place of each letter.
+    val firsts = remember(count, name) {
+        lazy {
+            val places = HashMap<Char, Int>()
+            for (i in 0 until count) places.getOrPut(initial(name(i))) { i }
+            places
+        }
+    }
+    var held by remember { mutableStateOf<Char?>(null) }
+    val pick by rememberUpdatedState { fraction: Float ->
+        val slot = (fraction * letters.length).toInt().coerceIn(0, letters.lastIndex)
+        held = letters[slot]
+        val place = (slot..letters.lastIndex).firstNotNullOfOrNull { firsts.value[letters[it]] }
+        listState.requestScrollToItem(place ?: (count - 1).coerceAtLeast(0))
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .align(Alignment.CenterEnd)
+                // Left of the scroll handle.
+                .padding(end = shot(44f), bottom = bottom)
+                .width(shot(STRIP_PIXELS))
+                .fillMaxHeight()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        pick(down.position.y / size.height)
+                        try {
+                            while (true) {
+                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                change.consume()
+                                if (!change.pressed) break
+                                pick(change.position.y / size.height)
+                            }
+                        } finally {
+                            held = null
+                        }
+                    }
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            for (letter in letters) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Label(letter.toString(), size = shotText(28f), color = if (letter == held) BigLetter else Grey)
+                }
+            }
+        }
+        held?.let { letter ->
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .size(shot(280f))
+                    .background(Color(0xE6222222), RoundedCornerShape(shot(40f))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Label(letter.toString(), size = shotText(180f), color = BigLetter, bold = true)
+            }
+        }
+    }
+}

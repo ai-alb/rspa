@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Art
 import app.rsmusa.data.Library
@@ -161,13 +162,20 @@ fun FoldersPage(
                     color = Grey,
                 )
             } else {
+                // Letters only make sense while the folders are in name order.
+                val scrolls = rememberScrolls(listState)
+                val strip = choice / 2 == 0 && scrolls
                 LazyColumn(Modifier.fillMaxSize(), state = listState) {
                     items(list.size, key = { list[it].path }) { index ->
                         val folder = list[index]
-                        FolderLine(folder) { onOpen(folder.path) }
+                        FolderLine(folder, if (strip) STRIP_PIXELS else 0f) { onOpen(folder.path) }
                     }
                 }
                 Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
+                if (strip) {
+                    val name = remember(list) { { i: Int -> list[i].name } }
+                    LetterStrip(listState, list.size, choice % 2 == 1, name, 0.dp)
+                }
             }
         }
         if (state.message != null) {
@@ -186,7 +194,7 @@ fun FoldersPage(
 }
 
 @Composable
-private fun FolderLine(folder: MusicFolder, onClick: () -> Unit) {
+private fun FolderLine(folder: MusicFolder, room: Float, onClick: () -> Unit) {
     val context = LocalContext.current
     val artSize = shot(105f)
     val px = with(LocalDensity.current) { artSize.roundToPx() }
@@ -200,7 +208,7 @@ private fun FolderLine(folder: MusicFolder, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(shot(157f))
             .clickable(onClick = onClick)
-            .padding(start = shot(26f), end = shot(58f)),
+            .padding(start = shot(26f), end = shot(58f + room)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(artSize).clip(RoundedCornerShape(shot(18f))), contentAlignment = Alignment.Center) {

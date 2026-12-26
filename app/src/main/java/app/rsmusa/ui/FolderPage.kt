@@ -116,6 +116,10 @@ fun FolderPage(
                     color = Grey,
                 )
             } else {
+                // Letters only make sense while the songs are in title or file name order.
+                val scrolls = rememberScrolls(listState)
+                val byFile = sorted.choice / 2 == 1
+                val strip = sorted.choice / 2 <= 1 && scrolls
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = listState,
@@ -133,6 +137,7 @@ fun FolderPage(
                             song,
                             fade,
                             selected = song.id in selection.ids,
+                            end = if (strip) 40f + STRIP_PIXELS else 40f,
                             onMenu = { menus.row = song },
                             onLongClick = { selection.start(song.id) },
                         ) {
@@ -146,6 +151,10 @@ fun FolderPage(
                     }
                 }
                 Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
+                if (strip) {
+                    val name = remember(list, byFile) { { i: Int -> if (byFile) list[i].fileName else list[i].title } }
+                    LetterStrip(listState, list.size, sorted.choice % 2 == 1, name, selectionSpace(selection))
+                }
             }
         }
         if (state.message != null) {
