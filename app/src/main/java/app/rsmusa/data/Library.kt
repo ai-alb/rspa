@@ -159,7 +159,8 @@ object Library {
     }
 
     /**
-     * Deletes the files of [songs] for good and drops them from the library. [onDone] runs on the
+     * Deletes the files of [songs] for good, with their `.lrc` files, and drops them from the
+     * library. [onDone] runs on the
      * main thread with the ids that are gone and the number of files that could not be deleted.
      */
     fun delete(songs: List<Song>, onDone: (Set<Long>, Int) -> Unit) {
@@ -169,6 +170,7 @@ object Library {
             try {
                 for (song in songs) if (deleteFile(song)) gone.add(song.id)
                 if (gone.isNotEmpty()) {
+                    deleteLyrics(songs.filter { it.id in gone }, gone)
                     synchronized(this@Library) {
                         _songs.value?.let { now -> publish(now.all.filter { it.id !in gone }) }
                     }
@@ -193,6 +195,17 @@ object Library {
     } catch (e: Exception) {
         ErrorLog.add("delete failed: ${song.path}", e)
         false
+    }
+
+    /**
+     * Deletes the `.lrc` files of the [deleted] songs. One stays while a song that is not [gone],
+     * of the same folder and name, still uses it.
+     */
+    private fun deleteLyrics(deleted: List<Song>, gone: Set<Long>) {
+        // Storage takes no notice of letter case in names.
+        fun stem(song: Song) = song.path.substringBeforeLast('.').lowercase()
+        val used = _songs.value?.all.orEmpty().filter { it.id !in gone }.mapTo(HashSet(), ::stem)
+        for (song in deleted) if (stem(song) !in used) Mover.deleteLyrics(File(song.path))
     }
 
     /**

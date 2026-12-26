@@ -4,7 +4,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
-/** Moving or copying a song's file to another folder. Reads and writes the disk: not for the main thread. */
+/** Moving, copying and tidying up after a song's file. Reads and writes the disk: not for the main thread. */
 object Mover {
     /**
      * Moves the file of [song] into [dir] and returns its new path, or null if it stayed where it
@@ -48,6 +48,18 @@ object Mover {
         // Copying is what a shared words file gets: the old one stays.
         lyrics(from, to, shared = true)
         return to.path
+    }
+
+    /** Deletes the `.lrc` file of the song file [from], if it has one. */
+    fun deleteLyrics(from: File) {
+        for (end in listOf("lrc", "LRC")) {
+            val words = File(from.parentFile, "${from.nameWithoutExtension}.$end")
+            try {
+                if (words.isFile && !words.delete()) ErrorLog.add("lyrics file not deleted: ${words.path}")
+            } catch (e: SecurityException) {
+                ErrorLog.add("lyrics file not deleted: ${words.path}", e)
+            }
+        }
     }
 
     /** The words are worth a line in the log if they stay behind, but the song has moved. */
