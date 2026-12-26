@@ -49,7 +49,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import app.rsmusa.data.Art
 import app.rsmusa.data.ArtInfo
-import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -243,10 +242,8 @@ private fun save(context: Context, song: Song, bytes: ByteArray): Boolean {
         }
     } catch (e: IOException) {
         done = false
-        ErrorLog.add("cover not saved", e)
     } catch (e: RuntimeException) {
         done = false
-        ErrorLog.add("cover not saved", e)
     } finally {
         // A half written picture is not left behind.
         if (!done) made?.let { resolver.delete(it, null, null) }

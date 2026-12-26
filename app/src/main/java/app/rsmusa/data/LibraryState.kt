@@ -1,12 +1,5 @@
 package app.rsmusa.data
 
-/** How long the last start and scan took, shown to the user. */
-data class Timings(
-    val loadMs: Long = 0,
-    val listMs: Long = 0,
-    val error: String? = null,
-)
-
 /**
  * How far a running scan is: [found] of [total] files are done. [path] is the folder last read,
  * empty before the first.

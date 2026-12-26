@@ -1,6 +1,5 @@
 package app.rsmusa.ui
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,7 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -426,7 +424,6 @@ fun Scrollbar(
 
 @Composable
 fun SettingsDialog(state: PlayState, onPick: () -> Unit, onClose: () -> Unit) {
-    val timings by Library.timings.collectAsStateWithLifecycle()
     Dialog(onDismissRequest = onClose) {
         Column(
             Modifier
@@ -450,11 +447,6 @@ fun SettingsDialog(state: PlayState, onPick: () -> Unit, onClose: () -> Unit) {
                 Choice("Offload on", state.offload) { Playback.setOffload(true) }
                 Choice("Offload off", !state.offload) { Playback.setOffload(false) }
             }
-            Label("Timings", Modifier.padding(top = 10.dp), size = 16.sp, bold = true)
-            Label("Saved library load: ${timings.loadMs} ms", color = Grey)
-            Label("File list: ${timings.listMs} ms", color = Grey)
-            timings.error?.let { Label("Scan failed: $it", color = Color(0xFFFF8080), lines = 4) }
-            LogSection()
         }
     }
 }

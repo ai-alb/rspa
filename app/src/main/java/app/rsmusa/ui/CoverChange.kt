@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import app.rsmusa.data.CoverEdit
-import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Song
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -233,10 +232,8 @@ private fun read(context: Context, uri: Uri): PickedCover? = try {
     }
     bytes?.let { picked(it) }
 } catch (e: IOException) {
-    ErrorLog.add("picture not read", e)
     null
 } catch (e: SecurityException) {
-    ErrorLog.add("picture not read", e)
     null
 }
 

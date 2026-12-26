@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Song
 
 /** More than this many addresses can be too much to hand to another app in one go. */
@@ -73,8 +72,6 @@ internal fun share(context: Context, songs: List<Song>) {
     try {
         context.startActivity(Intent.createChooser(send, null))
     } catch (e: ActivityNotFoundException) {
-        ErrorLog.add("no app to share with", e)
     } catch (e: RuntimeException) {
-        ErrorLog.add("songs not shared", e)
     }
 }

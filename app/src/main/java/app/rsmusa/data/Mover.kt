@@ -18,10 +18,8 @@ object Mover {
             if (!from.isFile || to.exists()) return null
             transfer(from, to)
         } catch (e: IOException) {
-            ErrorLog.add("not moved: ${song.path}", e)
             return null
         } catch (e: SecurityException) {
-            ErrorLog.add("not moved: ${song.path}", e)
             return null
         }
         lyrics(from, to, shared)
@@ -64,10 +62,8 @@ object Mover {
             if (!from.isFile || to.exists()) return null
             write(from, to)
         } catch (e: IOException) {
-            ErrorLog.add("not copied: ${song.path}", e)
             return null
         } catch (e: SecurityException) {
-            ErrorLog.add("not copied: ${song.path}", e)
             return null
         }
         // Copying is what a shared words file gets: the old one stays.
@@ -80,9 +76,8 @@ object Mover {
         for (end in listOf("lrc", "LRC")) {
             val words = File(from.parentFile, "${from.nameWithoutExtension}.$end")
             try {
-                if (words.isFile && !words.delete()) ErrorLog.add("lyrics file not deleted: ${words.path}")
+                if (words.isFile) words.delete()
             } catch (e: SecurityException) {
-                ErrorLog.add("lyrics file not deleted: ${words.path}", e)
             }
         }
     }
@@ -96,9 +91,7 @@ object Mover {
                 if (!old.isFile || new.exists()) continue
                 if (shared) old.copyTo(new) else transfer(old, new)
             } catch (e: IOException) {
-                ErrorLog.add("lyrics file left behind: ${old.path}", e)
             } catch (e: SecurityException) {
-                ErrorLog.add("lyrics file left behind: ${old.path}", e)
             }
         }
     }

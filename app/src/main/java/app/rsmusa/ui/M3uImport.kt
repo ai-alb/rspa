@@ -10,7 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
-import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Library
 import app.rsmusa.data.Playlists
 import app.rsmusa.data.m3uFind
@@ -48,7 +47,6 @@ fun rememberM3uImport(): () -> Unit {
             launcher.launch(arrayOf("*/*"))
             Toast.makeText(context, "Select a '.m3u' file", Toast.LENGTH_SHORT).show()
         } catch (e: ActivityNotFoundException) {
-            ErrorLog.add("no app to pick a file with", e)
         }
     }
 }
@@ -71,11 +69,9 @@ private fun bring(context: Context, uri: Uri): String {
         Playlists.create(file.substringBeforeLast('.').ifBlank { "Playlist" }, found.paths)
         if (found.paths.size < found.entries) "${found.paths.size} of ${found.entries} songs added" else "Done"
     } catch (e: IOException) {
-        ErrorLog.add("playlist file not read", e)
         failed
     } catch (e: RuntimeException) {
         // The app that holds the file can throw nearly anything.
-        ErrorLog.add("playlist file not read", e)
         failed
     }
 }

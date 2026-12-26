@@ -48,7 +48,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Art
 import app.rsmusa.data.Details
-import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Song
 import app.rsmusa.data.Stats
 import java.text.SimpleDateFormat
@@ -314,7 +313,6 @@ private fun browse(context: Context, address: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
     } catch (e: ActivityNotFoundException) {
-        ErrorLog.add("no app for a web address", e)
     }
 }
 

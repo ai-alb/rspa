@@ -46,7 +46,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import app.rsmusa.data.Art
-import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Song
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.delay
@@ -107,7 +106,6 @@ internal fun rememberPreviewPlayer(uri: Uri, name: String, onError: () -> Unit):
         player.setHandleAudioBecomingNoisy(true)
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                ErrorLog.add("preview: ${error.errorCodeName}, file=$name", error)
                 Toast.makeText(context, "Cannot play this file", Toast.LENGTH_SHORT).show()
                 failed()
             }

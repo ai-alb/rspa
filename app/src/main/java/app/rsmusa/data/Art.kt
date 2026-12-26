@@ -178,9 +178,7 @@ object Art {
                 part.delete()
             }
         } catch (e: IOException) {
-            ErrorLog.addOnce("art: row cover not saved", e)
         } catch (e: RuntimeException) {
-            ErrorLog.addOnce("art: row cover not saved", e)
         }
     }
 
@@ -190,32 +188,27 @@ object Art {
         // The usual answer for a song without a cover.
         null
     } catch (e: RuntimeException) {
-        ErrorLog.addOnce("art: thumbnail failed: ${song.path}", e)
         null
     }
 
     /** The first embedded picture that decodes: each reader can give a different one, or a damaged one. */
     private fun embedded(path: String, px: Int): Bitmap? {
-        var failed = ""
-        for ((name, reader) in readers) {
+        for (reader in readers) {
             val bytes = reader(path) ?: continue
             decode(bytes, px)?.let { return it }
-            val start = bytes.take(4).joinToString(" ") { "%02x".format(it) }
-            failed += " $name ${bytes.size} bytes, starts $start;"
         }
-        if (failed.isNotEmpty()) ErrorLog.addOnce("art: embedded picture not decoded: $path:$failed")
         return null
     }
 
-    private val readers: List<Pair<String, (String) -> ByteArray?>> = listOf(
-        "Android" to { path -> platformPicture(path) },
-        "Ogg" to { path -> OggArt.picture(path) },
-        "ID3" to { path -> Id3Art.picture(path) },
+    private val readers: List<(String) -> ByteArray?> = listOf(
+        { path -> platformPicture(path) },
+        { path -> OggArt.picture(path) },
+        { path -> Id3Art.picture(path) },
     )
 
     private fun folder(path: String, px: Int): Bitmap? {
         val bytes = FolderArt.picture(path) ?: return null
-        return decode(bytes, px) ?: null.also { ErrorLog.addOnce("art: folder picture not decoded: $path") }
+        return decode(bytes, px)
     }
 
     private fun decode(bytes: ByteArray, px: Int): Bitmap? {

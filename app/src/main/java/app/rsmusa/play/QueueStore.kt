@@ -1,7 +1,6 @@
 package app.rsmusa.play
 
 import android.content.Context
-import app.rsmusa.data.ErrorLog
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -13,7 +12,7 @@ class QueueStore(context: Context, name: String) {
     private val temp = File(context.filesDir, "$name.tmp")
 
     fun delete() {
-        if (file.exists() && !file.delete()) ErrorLog.add("queue not removed")
+        file.delete()
     }
 
     fun write(ids: LongArray, order: IntArray) {
@@ -23,9 +22,8 @@ class QueueStore(context: Context, name: String) {
                 for (id in ids) out.writeLong(id)
                 for (i in order) out.writeInt(i)
             }
-            if (!temp.renameTo(file)) ErrorLog.add("queue not saved: rename failed")
+            temp.renameTo(file)
         } catch (e: IOException) {
-            ErrorLog.add("queue not saved", e)
         }
     }
 
@@ -41,7 +39,6 @@ class QueueStore(context: Context, name: String) {
                 if (order.any { it < 0 || it >= n }) null else ids to order
             }
         } catch (e: IOException) {
-            ErrorLog.add("queue not read", e)
             null
         }
     }

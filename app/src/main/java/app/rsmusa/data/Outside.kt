@@ -47,7 +47,6 @@ object Outside {
                 reader.embeddedPicture,
             )
         } catch (e: RuntimeException) {
-            ErrorLog.add("preview: tags not read: $uri", e)
             Tags(name, "", "", 0L, null)
         } finally {
             reader.release()

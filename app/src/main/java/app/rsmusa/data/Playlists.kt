@@ -29,7 +29,7 @@ object Playlists {
 
     fun init(context: Context) {
         db = PlaylistDb(context)
-        change("playlists not read") {}
+        change {}
     }
 
     /** Makes a playlist called [name], holding [paths]. [onMade] gets its id, on the main thread. */
@@ -40,35 +40,34 @@ object Playlists {
                 _all.value = db.all()
                 withContext(Dispatchers.Main) { onMade(id) }
             } catch (e: SQLException) {
-                ErrorLog.add("playlist not saved", e)
             }
         }
     }
 
-    fun rename(id: Long, name: String) = change("playlist not renamed") {
+    fun rename(id: Long, name: String) = change {
         db.rename(id, name)
     }
 
-    fun remove(id: Long) = change("playlist not removed") {
+    fun remove(id: Long) = change {
         db.remove(id)
     }
 
     /** Takes [paths] out of the playlist. The files stay. */
-    fun take(id: Long, paths: Set<String>) = change("playlist not saved") {
+    fun take(id: Long, paths: Set<String>) = change {
         db.take(id, paths)
     }
 
     /** Points every playlist at the new paths of moved files ([paths]: old to new). */
     fun moved(paths: Map<String, String>) {
         val kept = HashMap(paths)
-        change("playlists not moved") { db.moved(kept) }
+        change { db.moved(kept) }
     }
 
     /**
      * Gives the playlist the order [paths]. [seen] are the songs that were on screen: one of them
      * missing from [paths] was taken out. The others, such as files not on the phone now, stay, at the end.
      */
-    fun order(id: Long, paths: List<String>, seen: Set<String>) = change("playlist not saved") {
+    fun order(id: Long, paths: List<String>, seen: Set<String>) = change {
         db.order(id, paths, seen)
     }
 
@@ -86,21 +85,20 @@ object Playlists {
     /** Keeps the playlists in the order they are in now. */
     fun saveOrder() {
         val ids = _all.value.map { it.id }
-        change("playlist order not saved") { db.sequence(ids) }
+        change { db.sequence(ids) }
     }
 
     /** Puts [paths] at the end of each playlist in [ids]; a song already there stays where it is. */
-    fun add(ids: Set<Long>, paths: List<String>) = change("playlist not saved") {
+    fun add(ids: Set<Long>, paths: List<String>) = change {
         db.add(ids, paths)
     }
 
-    private fun change(failed: String, edit: () -> Unit) {
+    private fun change(edit: () -> Unit) {
         scope.launch {
             try {
                 edit()
                 _all.value = db.all()
             } catch (e: Exception) {
-                ErrorLog.add(failed, e)
             }
         }
     }

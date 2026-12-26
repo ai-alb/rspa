@@ -21,7 +21,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import app.rsmusa.data.ErrorLog
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -136,7 +135,6 @@ private fun TextPeek(file: File, onClose: () -> Unit) {
                     String(chars, 0, count)
                 }
             } catch (e: Exception) {
-                ErrorLog.add("file not read: ${file.path}", e)
                 null
             }
         }

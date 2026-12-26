@@ -58,8 +58,10 @@ object Library {
     /** Null until the saved library has been loaded. */
     val songs: StateFlow<Songs?> = _songs
 
-    private val _timings = MutableStateFlow(Timings())
-    val timings: StateFlow<Timings> = _timings
+    private val _scanError = MutableStateFlow<String?>(null)
+
+    /** Why the last scan failed, or null. */
+    val scanError: StateFlow<String?> = _scanError
 
     private val _scanning = MutableStateFlow<ScanProgress?>(null)
     /** Null while no scan runs. */
@@ -94,16 +96,8 @@ object Library {
         scope.launch {
             try {
                 TagWriter.recover(app)
-                val start = SystemClock.elapsedRealtime()
                 val saved = db.all()
-                val read = SystemClock.elapsedRealtime() - start
                 if (saved.isNotEmpty()) publish(sorted(saved))
-                val load = SystemClock.elapsedRealtime() - start
-                _timings.value = _timings.value.copy(loadMs = load)
-                ErrorLog.add(
-                    "library load: ${saved.size} songs from the app's saved copy, " +
-                        "read $read ms, sorted and shown $load ms",
-                )
             } finally {
                 scanLock.unlock()
             }
@@ -123,8 +117,7 @@ object Library {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                ErrorLog.add("scan failed", e)
-                _timings.value = _timings.value.copy(error = e.message ?: e.javaClass.simpleName)
+                _scanError.value = e.message ?: e.javaClass.simpleName
             } finally {
                 // Lists wait for a first library, also after a scan that failed or was stopped.
                 if (_songs.value == null) publish(emptyList())
@@ -158,7 +151,6 @@ object Library {
                     db.apply(emptyList(), gone.toList())
                 }
             } catch (e: Exception) {
-                ErrorLog.add("delete not saved", e)
             } finally {
                 scanLock.unlock()
             }
@@ -174,7 +166,6 @@ object Library {
         context.contentResolver.delete(song.uri, "${MediaStore.Audio.Media.DATA} = ?", arrayOf(song.path))
         !file.exists() || file.delete()
     } catch (e: Exception) {
-        ErrorLog.add("delete failed: ${song.path}", e)
         false
     }
 
@@ -211,7 +202,6 @@ object Library {
                 }
                 follow(wanted, paths, ids, gone)
             } catch (e: Exception) {
-                ErrorLog.add("move not finished", e)
             } finally {
                 _scanning.value = null
                 scanLock.unlock()
@@ -242,7 +232,6 @@ object Library {
                     scan()
                 }
             } catch (e: Exception) {
-                ErrorLog.add("copy not finished", e)
             } finally {
                 _scanning.value = null
                 scanLock.unlock()
@@ -271,7 +260,6 @@ object Library {
                     if (song.year != 0) keepYears(mapOf(it to song.year))
                 }
             } catch (e: Exception) {
-                ErrorLog.add("duplicate not finished: ${song.path}", e)
             } finally {
                 _scanning.value = null
                 scanLock.unlock()
@@ -307,7 +295,6 @@ object Library {
                     follow(inside, inside.associate { it.path to now(it.path) }, ids, gone)
                 }
             } catch (e: Exception) {
-                ErrorLog.add("folder not renamed: $path", e)
             } finally {
                 _scanning.value = null
                 scanLock.unlock()
@@ -356,7 +343,6 @@ object Library {
                     keepYears(years)
                 }
             } catch (e: Exception) {
-                ErrorLog.add("tag write not finished", e)
             } finally {
                 _scanning.value = null
                 scanLock.unlock()
@@ -447,10 +433,8 @@ object Library {
     }
 
     private suspend fun scan() {
-        val start = SystemClock.elapsedRealtime()
         val old = _songs.value?.byId.orEmpty()
         val listed = Scanner.list(context)
-        val queried = SystemClock.elapsedRealtime() - start
         currentCoroutineContext().ensureActive()
         // Android gives no year for some tags (see keepYears): an unchanged file keeps the one known.
         val merged = listed.map { new ->
@@ -463,19 +447,8 @@ object Library {
         if (removed.isNotEmpty() || changed.isNotEmpty() || _songs.value == null) {
             publish(sorted(merged.values))
         }
-        val shown = SystemClock.elapsedRealtime() - start
         db.apply(changed, removed)
-        val total = SystemClock.elapsedRealtime() - start
-        _timings.value = _timings.value.copy(listMs = total, error = null)
-        // Counts of tags too, so that a fast scan can be seen to have read them.
-        ErrorLog.add(
-            "scan: ${merged.size} songs from Android's media index in $queried ms, no song file opened; " +
-                "${changed.size} new or changed, ${removed.size} gone; sorted $shown ms, saved $total ms; " +
-                "with artist ${merged.values.count { it.artist.isNotEmpty() }}, " +
-                "album ${merged.values.count { it.album.isNotEmpty() }}, " +
-                "genre ${merged.values.count { it.genre.isNotEmpty() }}, " +
-                "composer ${merged.values.count { it.composer.isNotEmpty() }}",
-        )
+        _scanError.value = null
     }
 
     private fun sorted(songs: Collection<Song>): List<Song> {

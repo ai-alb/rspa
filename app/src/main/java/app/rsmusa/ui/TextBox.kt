@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 
 /**
  * A box that shows a text from a file as it is, under [title]. [onOpen] is given when the text is
- * something that can be opened. [atEnd] starts at the last line, for a text that grows downwards.
+ * something that can be opened.
  */
 @Composable
 fun TextBox(
@@ -20,11 +20,10 @@ fun TextBox(
     close: String,
     onClose: () -> Unit,
     onOpen: (() -> Unit)? = null,
-    atEnd: Boolean = false,
 ) {
     // Line by line, so that a long file is only laid out where it is looked at.
     val lines = text.lines()
-    val list = rememberLazyListState(if (atEnd) lines.lastIndex else 0)
+    val list = rememberLazyListState()
     Popup(onClose) {
         Label(
             title,

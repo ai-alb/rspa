@@ -47,10 +47,8 @@ object LyricsSearch {
                 link.disconnect()
             }
         } catch (e: IOException) {
-            ErrorLog.add("lyrics search failed", e)
             LyricsAnswer(problem = "Cannot reach the lyrics site")
         } catch (e: JSONException) {
-            ErrorLog.add("lyrics search: answer not understood", e)
             LyricsAnswer(problem = "The lyrics site sent an answer that was not understood")
         }
     }

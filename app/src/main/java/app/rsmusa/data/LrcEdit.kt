@@ -51,7 +51,6 @@ object LrcEdit {
             if (!beside.renameTo(file)) throw IOException("rename refused")
             true
         } catch (e: IOException) {
-            ErrorLog.add("lyrics not saved", e)
             beside.delete()
             false
         }

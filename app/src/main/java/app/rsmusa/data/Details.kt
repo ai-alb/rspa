@@ -69,7 +69,6 @@ data class Details(
                     bits = tag(MediaMetadataRetriever.METADATA_KEY_BITS_PER_SAMPLE).toIntOrNull() ?: 0,
                 )
             } catch (e: RuntimeException) {
-                ErrorLog.add("details not read: $path", e)
                 Details(
                     year = fourDigits.find(id3?.date ?: ogg["DATE"].orEmpty())?.value.orEmpty(),
                     comment = comment?.trim().orEmpty(),
@@ -99,10 +98,8 @@ data class Details(
                     encoding = encoding(mime, rate),
                 )
             } catch (e: IOException) {
-                ErrorLog.add("format not read: $path", e)
                 found
             } catch (e: RuntimeException) {
-                ErrorLog.add("format not read: $path", e)
                 found
             } finally {
                 extractor.release()
@@ -134,7 +131,6 @@ data class Details(
                 null,
             )?.use { if (it.moveToFirst()) it.getLong(0) else 0L } ?: 0L
         } catch (e: RuntimeException) {
-            ErrorLog.add("date added not read: ${song.path}", e)
             0L
         }
     }

@@ -117,6 +117,7 @@ private fun ScanBox(
     val context = LocalContext.current
     val library by Library.songs.collectAsStateWithLifecycle()
     val scanning by Library.scanning.collectAsStateWithLifecycle()
+    val error by Library.scanError.collectAsStateWithLifecycle()
     scanning?.let {
         Popup(onClose) { ScanRunning(it, Library::cancelScan, onClose) }
         return
@@ -142,6 +143,7 @@ private fun ScanBox(
         ) {
             Label("SCAN NOW", color = Color.Black, size = shotText(38f), bold = true)
         }
+        error?.let { Label("Scan failed: $it", Modifier.padding(horizontal = shot(63f)), color = Color(0xFFFF8080), lines = 4) }
         ScanLine("Advanced scan") { later(context) }
         Box(Modifier.height(shot(30f)))
         ScanLine("Total songs in library: $total")

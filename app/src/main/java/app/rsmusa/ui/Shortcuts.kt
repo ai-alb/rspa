@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.rsmusa.R
-import app.rsmusa.data.ErrorLog
 
 private const val PLAYLIST_ID = "app.rsmusa.PLAYLIST"
 
@@ -69,10 +68,8 @@ private fun <T> changeShortcuts(context: Context, change: (ShortcutManager) -> T
     return try {
         change(manager)
     } catch (e: IllegalArgumentException) {
-        ErrorLog.add("shortcut not changed", e)
         null
     } catch (e: IllegalStateException) {
-        ErrorLog.add("shortcut not changed", e)
         null
     }
 }

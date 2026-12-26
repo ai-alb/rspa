@@ -23,10 +23,8 @@ object TagWriter {
     fun read(path: String): Map<String, String>? = try {
         properties(File(path))?.mapValues { joined(it.value) }
     } catch (e: IOException) {
-        ErrorLog.add("tags not read: $path", e)
         null
     } catch (e: RuntimeException) {
-        ErrorLog.add("tags not read: $path", e)
         null
     }
 
@@ -59,13 +57,10 @@ object TagWriter {
             if (!named.renameTo(mark)) throw IOException("the copy could not be noted")
             write(file, changes, cover)
         } catch (e: IOException) {
-            ErrorLog.add("tags not saved: $path", e)
             null
         } catch (e: RuntimeException) {
-            ErrorLog.add("tags not saved: $path", e)
             null
         } catch (e: LinkageError) {
-            ErrorLog.add("tag library not loaded", e)
             null
         }.also { saved ->
             if (mark.exists()) {
@@ -91,18 +86,14 @@ object TagWriter {
             val path = mark.readText()
             val file = File(path)
             if (backup.isFile && file.isFile) {
-                ErrorLog.add("putting back a file left half written: $path")
                 restore(file, backup, mark, 0L)
             } else {
                 // The file has gone from there; the copy is kept, out of the way.
-                ErrorLog.add("unfinished tag write, copy kept in the app: $path")
                 if (backup.isFile) backup.renameTo(File(dir, "kept-${System.currentTimeMillis()}-${file.name}"))
                 mark.delete()
             }
         } catch (e: IOException) {
-            ErrorLog.add("unfinished tag write not looked at", e)
         } catch (e: SecurityException) {
-            ErrorLog.add("unfinished tag write not looked at", e)
         }
     }
 
@@ -117,7 +108,6 @@ object TagWriter {
         val after = properties(file)?.mapValues { joined(it.value) } ?: return null
         val wrong = changes.filter { (name, value) -> !same(name, value, after[name].orEmpty()) }
         if (wrong.isNotEmpty()) {
-            ErrorLog.add("tags not kept by this file: ${wrong.keys.joinToString()}: ${file.path}")
             return null
         }
         return after
@@ -137,7 +127,6 @@ object TagWriter {
             TagLib.getMetadata(it.dup().detachFd(), true)?.pictures
         } ?: return false
         val kept = if (bytes == null) got.isEmpty() else got.any { it.data.contentEquals(bytes) }
-        if (!kept) ErrorLog.add("cover not kept by this file: ${file.path}")
         return kept
     }
 
@@ -161,9 +150,7 @@ object TagWriter {
             if (modified > 0) file.setLastModified(modified)
             if (mark.delete()) backup.delete()
         } catch (e: IOException) {
-            ErrorLog.add("file not put back, its copy is kept in the app: ${file.path}", e)
         } catch (e: SecurityException) {
-            ErrorLog.add("file not put back, its copy is kept in the app: ${file.path}", e)
         }
     }
 

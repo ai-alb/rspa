@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
-import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Song
 import app.rsmusa.data.csv
 import app.rsmusa.data.m3u
@@ -62,7 +61,6 @@ private fun rememberSongExport(
             try {
                 launcher.launch(fileName)
             } catch (e: ActivityNotFoundException) {
-                ErrorLog.add("no app to save a file with", e)
             }
         }
     }
@@ -76,10 +74,8 @@ private fun save(context: Context, uri: Uri, songs: List<Song>, text: (List<Song
             it.write(text(songs).toByteArray(Charsets.UTF_8))
         } != null
     } catch (e: IOException) {
-        ErrorLog.add("file not saved", e)
         false
     } catch (e: RuntimeException) {
-        ErrorLog.add("file not saved", e)
         false
     }
 }

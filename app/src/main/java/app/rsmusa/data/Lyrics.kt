@@ -41,7 +41,6 @@ object Lyrics {
         return try {
             if (file.length() > MAX_BYTES) null else LrcFile(file.name, decode(file.readBytes()))
         } catch (e: IOException) {
-            ErrorLog.add("lyrics not read", e)
             null
         }
     }

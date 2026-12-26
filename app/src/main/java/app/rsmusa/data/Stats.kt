@@ -30,7 +30,6 @@ object Stats {
             try {
                 _all.value = db.all()
             } catch (e: Exception) {
-                ErrorLog.add("stats not read", e)
             }
         }
     }
@@ -44,7 +43,6 @@ object Stats {
                 db.putAll(changed)
                 _all.value = _all.value + changed
             } catch (e: Exception) {
-                ErrorLog.add("stats not saved", e)
             }
         }
     }
@@ -59,7 +57,6 @@ object Stats {
                 db.clearHistory(paths, changed)
                 _all.value = _all.value + changed
             } catch (e: Exception) {
-                ErrorLog.add("history not cleared", e)
             }
         }
     }
@@ -72,7 +69,6 @@ object Stats {
                 db.moved(kept)
                 _all.value = db.all()
             } catch (e: Exception) {
-                ErrorLog.add("stats not moved", e)
             }
         }
     }
@@ -86,7 +82,6 @@ object Stats {
             try {
                 db.addPlay(path, at)
             } catch (e: Exception) {
-                ErrorLog.add("play not saved", e)
             }
         }
         change(path) { it.copy(plays = it.plays + 1) }
@@ -97,7 +92,6 @@ object Stats {
         try {
             db.playsSince(from)
         } catch (e: Exception) {
-            ErrorLog.add("plays not read", e)
             emptyMap()
         }
     }
@@ -109,7 +103,6 @@ object Stats {
                 db.put(path, new)
                 _all.value = _all.value + (path to new)
             } catch (e: Exception) {
-                ErrorLog.add("stats not saved", e)
             }
         }
     }
