@@ -107,6 +107,7 @@ fun SmartListPage(
     val menus = remember { Menus() }
     var settings by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
+    var artists by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
@@ -125,7 +126,7 @@ fun SmartListPage(
             if (kind == SmartList.MOST) {
                 Row(Modifier.fillMaxWidth().height(shot(153f)), verticalAlignment = Alignment.CenterVertically) {
                     Summary(own?.size ?: 0, total, Modifier.weight(1f))
-                    ArtistsButton { later(context) }
+                    ArtistsButton { artists = true }
                 }
             } else {
                 Summary(own?.size ?: 0, total, Modifier.fillMaxWidth().height(shot(if (ranges.isEmpty()) 93f else 109f)))
@@ -198,6 +199,9 @@ fun SmartListPage(
         }
         SelectionLayer(selection, list.orEmpty(), onPlayer)
         MenuLayer(menus, selection, ids, onPlayer, onFolder)
+        if (artists) {
+            picked?.let { ArtistShare(ranges[range].name, it.songs, it.plays) { artists = false } }
+        }
         if (sorting) SortBox("Sort songs by\u2026", SONG_SORTS, choice, setChoice) { sorting = false }
     }
     if (settings) {
