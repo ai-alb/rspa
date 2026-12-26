@@ -86,6 +86,7 @@ fun QueuePage(
     val listState = rememberLazyListState()
     val menus = remember { Menus() }
     var more by remember { mutableStateOf(false) }
+    var tip by remember { mutableStateOf(false) }
     var menuPlace by remember { mutableIntStateOf(0) }
     val selection = selectionOf("queue")
     var sorting by remember { mutableStateOf(false) }
@@ -197,7 +198,17 @@ fun QueuePage(
             onFolder,
             onRemove = { Playback.remove(menuPlace, it.id) },
         )
-        if (more) QueueMore(all.map { it.song }, export, selection::begin) { more = false }
+        if (more) {
+            QueueMore(
+                all.map { it.song },
+                export,
+                onSelect = {
+                    selection.begin()
+                    tip = selectTipDue(context)
+                },
+            ) { more = false }
+        }
+        if (tip) SelectTip(context) { tip = false }
         if (sorting) {
             // Nothing is marked: each pick reorders the queue once.
             SortBox("Sort songs in selected queue", QUEUE_SORTS, -1, { choice ->
