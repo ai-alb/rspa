@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -27,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -201,7 +203,7 @@ private fun FolderLine(folder: MusicFolder, onClick: () -> Unit) {
             .padding(start = shot(26f), end = shot(58f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(artSize), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(artSize).clip(RoundedCornerShape(shot(18f))), contentAlignment = Alignment.Center) {
             if (cover != null) {
                 Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else if (looked) {
