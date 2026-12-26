@@ -72,6 +72,9 @@ object ResumeOnConnect {
         if (player.playWhenReady && !stopped) return
         // Android refuses to start a service from the background. The player has been told to
         // play by then, and a service that is still running takes over.
-        runCatching { Playback.toggle() }
+        try {
+            Playback.toggle()
+        } catch (e: Exception) {
+        }
     }
 }
