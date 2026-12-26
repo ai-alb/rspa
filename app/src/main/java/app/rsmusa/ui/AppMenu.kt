@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -151,12 +153,21 @@ internal fun ScanBox(
         }
         error?.let { Label("Scan failed: $it", Modifier.padding(horizontal = shot(63f)), color = Color(0xFFFF8080), lines = 4) }
         ScanLine(if (advanced) "Normal scan" else "Advanced scan") { advanced = !advanced }
-        Box(Modifier.height(shot(30f)))
-        ScanLine("Total songs in library: $total")
-        ScanLine("Total accessible songs in library: $shown")
-        ScanLine("Excluded or missing: ${total - shown}", onExcluded)
-        val folders = library?.folders?.size?.toString() ?: "All"
-        ScanLine("Folders to scan: $folders", onFolders)
+        // Scrolls where the screen is too low for all lines, as in landscape.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Box(Modifier.height(shot(30f)))
+            ScanLine("Total songs in library: $total")
+            ScanLine("Total accessible songs in library: $shown")
+            ScanLine("Excluded or missing: ${total - shown}", onExcluded)
+            // One line for each cause; a tap opens what sets it.
+            library?.let {
+                if (it.outside > 0) ScanLine("  Outside folders to scan: ${it.outside}", onFolders)
+                if (it.inExcluded > 0) ScanLine("  In excluded folders: ${it.inExcluded}", onExcluded)
+                if (it.tooShort > 0) ScanLine("  Too short: ${it.tooShort}", onSettings)
+            }
+            val folders = library?.folders?.size?.toString() ?: "All"
+            ScanLine("Folders to scan: $folders", onFolders)
+        }
         Box(Modifier.fillMaxWidth().height(shot(150f)), contentAlignment = Alignment.CenterEnd) {
             Box(Modifier.clickable(onClick = onClose).padding(horizontal = shot(52f), vertical = shot(30f))) {
                 Label("CLOSE", color = Green, size = shotText(38f), bold = true)
