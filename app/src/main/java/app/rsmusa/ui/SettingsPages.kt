@@ -41,7 +41,8 @@ private val TrackOn = Color(0xFF205032)
 private val TrackOff = Color(0xFF4D4D4D)
 private val Disabled = Color(0xFF555555)
 
-private val GRID_SIZES = listOf("Small" to 4, "Medium" to 3, "Large" to 2)
+// Names as the reference app; the value is the number of columns.
+private val GRID_SIZES = listOf("Smaller" to 5, "Small" to 4, "Medium" to 3, "Big" to 2, "Bigger" to 1)
 
 /** The settings of the Folders tab. */
 @Composable
@@ -92,8 +93,9 @@ fun AlbumSettings(onClose: () -> Unit) {
         SwitchRow("Quick search box", TabSettings.albumSearch, TabSettings::showAlbumSearch)
     }
     if (mode) {
-        ChoiceBox("Album view mode", listOf("Grid view", "List view"), 0, {
-            if (it != 0) later(context)
+        val modes = listOf("List without thumbnail", "List with thumbnail", "Grid view")
+        ChoiceBox("Album view mode", modes, modes.lastIndex, {
+            if (it != modes.lastIndex) later(context)
         }) { mode = false }
     }
     if (sizes) {
