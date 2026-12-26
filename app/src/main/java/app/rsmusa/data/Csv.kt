@@ -18,6 +18,10 @@ fun csv(songs: List<Song>, plays: Map<String, Int>): String = buildString {
 }
 
 private fun StringBuilder.row(cells: List<String>) {
-    cells.joinTo(this, ",") { "\"" + it.replace("\"", "\"\"") + "\"" }
+    cells.joinTo(this, ",") {
+        // A spreadsheet runs a cell starting like this as a formula; the ' makes it plain text.
+        val text = if (it.isNotEmpty() && it[0] in "=+-@") "'$it" else it
+        "\"" + text.replace("\"", "\"\"") + "\""
+    }
     append("\r\n")
 }

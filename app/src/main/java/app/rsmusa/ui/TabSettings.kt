@@ -61,7 +61,7 @@ object TabSettings {
     var albumInfo by mutableIntStateOf(0)
         private set
 
-    /** Saved for the page of one album, which is not built yet. */
+    /** For the page of one album. */
     var albumSplit by mutableStateOf(true)
         private set
     var albumColumns by mutableIntStateOf(3)
@@ -79,7 +79,7 @@ object TabSettings {
     var playlistSearch by mutableStateOf(true)
         private set
 
-    /** Saved for the pages of one artist and one genre, which are not built yet. */
+    /** For the pages of one artist and one genre. */
     var artistSplit by mutableStateOf(true)
         private set
     var genreSplit by mutableStateOf(true)

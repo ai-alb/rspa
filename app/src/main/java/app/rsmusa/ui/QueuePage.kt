@@ -171,7 +171,9 @@ fun QueuePage(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Row {
-                        val at = if (all.isEmpty()) 0 else (draggedPlace ?: state.place) + 1
+                        // Counted among the rows shown: songs no longer in the library are left out of them.
+                        val at = if (all.isEmpty()) 0 else
+                            (draggedPlace ?: all.indexOfFirst { it.place == state.place }) + 1
                         Label("$at", size = shotText(38f), bold = true)
                         Label(" / ${all.size}", size = shotText(38f))
                     }

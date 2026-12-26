@@ -182,10 +182,10 @@ object Library {
             scanLock.lock()
             try {
                 // Songs of one folder and one name share one `.lrc` file.
-                val users = _songs.value?.all.orEmpty().groupingBy { it.path.substringBeforeLast('.') }.eachCount()
+                val users = _songs.value?.all.orEmpty().groupingBy { it.path.substringBeforeLast('.').lowercase() }.eachCount()
                 wanted.forEachIndexed { i, song ->
                     _moving.value = "Moving ${i + 1} / ${wanted.size}"
-                    val shared = (users[song.path.substringBeforeLast('.')] ?: 0) > 1
+                    val shared = (users[song.path.substringBeforeLast('.').lowercase()] ?: 0) > 1
                     Mover.move(song, dir, shared)?.let {
                         paths[song.path] = it
                         // At once: the app can be killed before the last file is done.

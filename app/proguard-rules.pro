@@ -1,2 +1,2 @@
-# Keep real names in crash traces, so the error log can be read.
+# Keep real names in crash traces, so that Android crash traces can be read.
 -dontobfuscate
