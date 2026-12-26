@@ -83,6 +83,11 @@ object Playback {
 
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+            ) {
+                main.launch { SleepTimer.songPlayed() }
+            }
             if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
                 reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
             ) return
@@ -99,7 +104,10 @@ object Playback {
         override fun onPlaybackStateChanged(playbackState: Int) {
             // With stop-at-end on, songEnded() deals with the last song.
             if (playbackState == Player.STATE_ENDED && !player.pauseAtEndOfMediaItems) {
-                main.launch { queueEnded(player.playWhenReady) }
+                main.launch {
+                    SleepTimer.songPlayed()
+                    queueEnded(player.playWhenReady)
+                }
             }
             if (playbackState == Player.STATE_READY) {
                 failures = 0
@@ -377,9 +385,12 @@ object Playback {
     private fun songEnded() {
         val marked = stopAfter != null && current()?.id == stopAfter
         if (marked) stopAfter = null
+        // The sleep timer's last song: stop here, and the timer is done with.
+        val slept = SleepTimer.lastSong()
+        if (slept) SleepTimer.reset() else SleepTimer.songPlayed()
         if (rules.songEnd == SongEnd.STOP || rules.songEnd == SongEnd.ONE) {
             player.seekTo(0)
-        } else if (rules.songEnd == SongEnd.PAUSE_NEXT || marked) {
+        } else if (rules.songEnd == SongEnd.PAUSE_NEXT || marked || slept) {
             if (player.hasNextMediaItem()) player.seekToNextMediaItem() else queueEnded(false)
         }
         applyRules()
@@ -417,10 +428,11 @@ object Playback {
     /** Whether the song after the last one is the first one, loaded ahead so it is gapless. */
     private fun wraps() = rules.again && !reshuffles()
 
-    private fun applyRules() {
+    internal fun applyRules() {
         player.pauseAtEndOfMediaItems =
             rules.songEnd == SongEnd.STOP || rules.songEnd == SongEnd.PAUSE_NEXT ||
-            (stopAfter != null && current()?.id == stopAfter)
+            (stopAfter != null && current()?.id == stopAfter) ||
+            SleepTimer.lastSong()
     }
 
     fun setOffload(on: Boolean) {

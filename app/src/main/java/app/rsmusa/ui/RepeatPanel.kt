@@ -185,7 +185,7 @@ private fun Option(on: Boolean, icon: ImageVector, text: String, onClick: () -> 
 }
 
 @Composable
-private fun Check(on: Boolean, text: String, indent: Float = 0f, onClick: () -> Unit) {
+internal fun Check(on: Boolean, text: String, indent: Float = 0f, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = shot(126f)).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,

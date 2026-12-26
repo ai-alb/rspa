@@ -126,6 +126,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
     var infoFor by remember { mutableStateOf<Song?>(null) }
 
     var moreOpen by remember { mutableStateOf(false) }
+    var sleepOpen by remember { mutableStateOf(false) }
     var lyrics by rememberSaveable { mutableStateOf(false) }
     val (lyricsStyle, setLyricsStyle) = rememberLyricsStyle()
     var styleOpen by remember { mutableStateOf(false) }
@@ -147,7 +148,12 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
                     Spacer(Modifier.weight(1f))
                 }
                 Titles(song, state.message)
-                Actions(state, onInfo = { infoFor = song }, onMore = { moreOpen = true }) { repeatOpen = true }
+                Actions(
+                    state,
+                    onInfo = { infoFor = song },
+                    onSleep = { sleepOpen = true },
+                    onMore = { moreOpen = true },
+                ) { repeatOpen = true }
                 Seek(song)
                 Transport(state) { volumeOpen = !volumeOpen }
             }
@@ -163,6 +169,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
             ) { volumeOpen = false }
         }
         if (styleOpen) LyricsStyleBox(lyricsStyle, setLyricsStyle) { styleOpen = false }
+        if (sleepOpen) SleepBox { sleepOpen = false }
         if (repeatOpen) RepeatPanel(state.rules, Playback::setRules) { repeatOpen = false }
         if (moreOpen) PlayerMenu(song, onInfo = { infoFor = song }) { moreOpen = false }
         infoFor?.let { shown ->
@@ -246,7 +253,7 @@ private fun Actions(state: PlayState, onInfo: () -> Unit, onMore: () -> Unit, on
         }
         IconButton(Icons.Info, "Song info", left, shot(64f), onClick = onInfo)
         IconButton(Icons.PlaylistAdd, "Add to playlist", left, shot(66f)) { later(context) }
-        IconButton(Icons.Sleep, "Sleep timer", left, shot(65f)) { later(context) }
+        IconButton(Icons.Sleep, "Sleep timer", left, shot(65f), onClick = onSleep)
         IconButton(Icons.MoreBox, "More", left, shot(72f), onClick = onMore)
         Spacer(Modifier.weight(1f))
         val right = Modifier.size(shot(100f), shot(126f))
