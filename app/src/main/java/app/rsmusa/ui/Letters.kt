@@ -3,6 +3,7 @@ package app.rsmusa.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -61,6 +63,7 @@ fun initial(name: String): Char {
 fun LetterStrip(
     listState: LazyListState,
     count: Int,
+    reveal: Reveal,
     descending: Boolean,
     name: (Int) -> String,
     bottom: Dp,
@@ -90,6 +93,7 @@ fun LetterStrip(
         listState.requestScrollToItem(place ?: (count - 1).coerceAtLeast(0))
     }
 
+    val alpha = reveal.alpha()
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -98,12 +102,22 @@ fun LetterStrip(
                 .padding(end = shot(44f), bottom = bottom)
                 .width(shot(STRIP_PIXELS))
                 .fillMaxHeight()
+                .graphicsLayer { this.alpha = alpha.value }
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
-                        down.consume()
-                        pick(down.position.y, size.height)
+                        val wasShown = reveal.shown
+                        reveal.press()
                         try {
+                            // Hidden: a tap only brings the strip up; it takes a move to jump.
+                            var at = down
+                            if (wasShown) {
+                                down.consume()
+                            } else {
+                                at = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                                    ?: return@awaitEachGesture
+                            }
+                            pick(at.position.y, size.height)
                             while (true) {
                                 val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                                 change.consume()
@@ -112,6 +126,7 @@ fun LetterStrip(
                             }
                         } finally {
                             held = null
+                            reveal.lift()
                         }
                     }
                 },

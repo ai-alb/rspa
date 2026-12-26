@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -116,7 +117,8 @@ fun SongsPage(
             ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
             ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        val reveal = rememberReveal()
+        Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal)) {
             if (list == null || list.isEmpty()) {
                 Label(
                     when {
@@ -152,7 +154,7 @@ fun SongsPage(
                 }
                 val byFile = sorted.choice / 2 == 1
                 val name = remember(list, byFile) { { i: Int -> if (byFile) list[i].fileName else list[i].title } }
-                Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd), name.takeIf { sorted.choice / 2 <= 1 })
+                Scrollbar(listState, list.size, reveal, Modifier.align(Alignment.CenterEnd), name.takeIf { sorted.choice / 2 <= 1 })
             }
         }
         if (state.message != null) {
@@ -298,6 +300,7 @@ private fun Modifier.selectedBack(gap: Dp): Modifier = drawBehind {
 fun Scrollbar(
     listState: LazyListState,
     count: Int,
+    reveal: Reveal,
     modifier: Modifier,
     /** Names of the entries, when the list is in their order: the held handle then shows the letter. */
     name: ((Int) -> String)? = null,
@@ -308,6 +311,7 @@ fun Scrollbar(
     var held by remember { mutableStateOf(false) }
     val length = shot(111f)
     val thumb = with(LocalDensity.current) { length.toPx() }
+    val alpha = reveal.alpha()
     Box(
         modifier
             .fillMaxHeight()
@@ -322,6 +326,7 @@ fun Scrollbar(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     held = true
+                    reveal.press()
                     try {
                         val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
                         if (start != null) {
@@ -333,6 +338,7 @@ fun Scrollbar(
                         }
                     } finally {
                         held = false
+                        reveal.lift()
                     }
                 }
             },
@@ -345,6 +351,7 @@ fun Scrollbar(
                     val fraction = (listState.firstVisibleItemIndex.toFloat() / last).coerceIn(0f, 1f)
                     IntOffset(0, (fraction * (height - thumb)).toInt())
                 }
+                .graphicsLayer { this.alpha = alpha.value }
                 .width(shot(21f))
                 .height(length)
                 .background(if (held) HeldHandle else Color(0xFF555555), RoundedCornerShape(shot(11f))),

@@ -128,7 +128,8 @@ fun FolderPage(
             ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
             ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        val reveal = rememberReveal()
+        Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal)) {
             if (list == null || list.isEmpty()) {
                 Label(
                     if (list == null) "Loading\u2026" else "No songs found",
@@ -174,12 +175,13 @@ fun FolderPage(
                 Scrollbar(
                     listState,
                     list.size,
+                    reveal,
                     Modifier.align(Alignment.CenterEnd),
                     name.takeIf { sorted.choice / 2 <= 1 },
                     boxEnd = 44f + STRIP_PIXELS + 12f,
                 )
                 if (strip) {
-                    LetterStrip(listState, list.size, sorted.choice % 2 == 1, name, selectionSpace(selection))
+                    LetterStrip(listState, list.size, reveal, sorted.choice % 2 == 1, name, selectionSpace(selection))
                 }
             }
         }

@@ -140,7 +140,8 @@ fun SmartListPage(
                 if (sortable) ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
                 ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            val reveal = rememberReveal()
+            Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal)) {
                 val shown = list
                 if (shown == null || shown.isEmpty()) {
                     Label(
@@ -179,6 +180,7 @@ fun SmartListPage(
                     Scrollbar(
                         listState,
                         shown.size,
+                        reveal,
                         Modifier.align(Alignment.CenterEnd),
                         name.takeIf { sortable && sorted.choice / 2 <= 1 },
                     )

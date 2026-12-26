@@ -185,7 +185,8 @@ private fun GroupsPage(
                 ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
             }
             Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            val reveal = rememberReveal()
+            Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal)) {
                 val list = found
                 if (list == null || list.isEmpty()) {
                     Label(
@@ -212,7 +213,7 @@ private fun GroupsPage(
                             }
                         }
                     }
-                    Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
+                    Scrollbar(listState, list.size, reveal, Modifier.align(Alignment.CenterEnd))
                 }
             }
             if (state.message != null) {

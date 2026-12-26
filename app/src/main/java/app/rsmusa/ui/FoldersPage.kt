@@ -153,7 +153,8 @@ fun FoldersPage(
             ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
         }
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        val reveal = rememberReveal()
+        Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal)) {
             val list = found
             if (list == null || list.isEmpty()) {
                 Label(
@@ -175,12 +176,13 @@ fun FoldersPage(
                 Scrollbar(
                     listState,
                     list.size,
+                    reveal,
                     Modifier.align(Alignment.CenterEnd),
                     name.takeIf { choice / 2 == 0 },
                     boxEnd = 44f + STRIP_PIXELS + 12f,
                 )
                 if (strip) {
-                    LetterStrip(listState, list.size, choice % 2 == 1, name, 0.dp)
+                    LetterStrip(listState, list.size, reveal, choice % 2 == 1, name, 0.dp)
                 }
             }
         }

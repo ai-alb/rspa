@@ -98,7 +98,8 @@ fun SearchPage(
                 }
                 if (query.isNotEmpty()) ShotButton(Icons.Cancel, "Clear search", 48f) { query = "" }
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            val reveal = rememberReveal()
+            Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal)) {
                 if (query.isBlank()) {
                     LazyColumn(Modifier.fillMaxSize()) {
                         items(history.size, key = { history[it] }) { index ->
@@ -143,7 +144,7 @@ fun SearchPage(
                             }
                         }
                     }
-                    Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
+                    Scrollbar(listState, list.size, reveal, Modifier.align(Alignment.CenterEnd))
                 }
             }
             if (state.message != null) {

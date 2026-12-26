@@ -152,7 +152,8 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
                 ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
             }
             Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            val reveal = rememberReveal()
+            Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal)) {
                 val list = rows
                 if (list == null || list.isEmpty()) {
                     Label(
@@ -170,7 +171,7 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
                             AlbumRow(list[index], columns) { onOpen("${it.id}\n${it.name}") }
                         }
                     }
-                    Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
+                    Scrollbar(listState, list.size, reveal, Modifier.align(Alignment.CenterEnd))
                 }
             }
             if (state.message != null) {
