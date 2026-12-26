@@ -3,6 +3,8 @@ package app.rsmusa.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -33,13 +35,9 @@ import java.text.Normalizer
 
 private const val LETTERS = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 private val SpotifyGreen = Color(0xFF1ED760)
-private const val HANDLE_PIXELS = 44f
 
 /** How much room the strip takes, in screenshot pixels; rows move left by this. */
 const val STRIP_PIXELS = 56f
-
-/** The scroll handle's room right of the strip, in screenshot pixels; there only while it is up. */
-fun handleRoom(reveal: Reveal): Float = if (reveal.shown) HANDLE_PIXELS else 0f
 
 /** Whether the list is longer than the screen. */
 @Composable
@@ -60,7 +58,8 @@ fun initial(name: String): Char {
 /**
  * Letters down the right side of a list that is sorted by [name]. Pressing or sliding over them
  * jumps to the first entry of the letter, or of the next letter that has one, and shows it large
- * in a box beside the strip that moves with the finger.
+ * in a box beside the strip that moves with the finger. The scroll handle is drawn over the strip:
+ * a finger that comes down on it, while it is up, drags it instead.
  */
 @Composable
 fun LetterStrip(
@@ -100,33 +99,50 @@ fun LetterStrip(
         reveal.strip = true
         onDispose { reveal.strip = false }
     }
-    // The strip stays; it sits at the edge until the scroll handle needs that room.
-    val room = handleRoom(reveal)
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = shot(room), bottom = bottom)
+                .padding(bottom = bottom)
                 .width(shot(STRIP_PIXELS))
                 .fillMaxHeight()
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
-                        // A handle that is up stays up, so the strip does not move under the finger.
-                        val wasShown = reveal.shown
-                        if (wasShown) reveal.press()
-                        try {
-                            down.consume()
-                            pick(down.position.y, size.height)
-                            while (true) {
-                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                                change.consume()
-                                if (!change.pressed) break
-                                pick(change.position.y, size.height)
+                        down.consume()
+                        val handle = reveal.handle
+                        val onHandle = reveal.shown && handle != null &&
+                            down.position.y - handle.top() in 0f..handle.size
+                        if (handle != null && onHandle) {
+                            reveal.held = true
+                            reveal.press()
+                            try {
+                                val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ ->
+                                    change.consume()
+                                }
+                                if (start != null) {
+                                    handle.dragTo(start.position.y)
+                                    verticalDrag(start.id) {
+                                        handle.dragTo(it.position.y)
+                                        it.consume()
+                                    }
+                                }
+                            } finally {
+                                reveal.held = false
+                                reveal.lift()
                             }
-                        } finally {
-                            held = null
-                            if (wasShown) reveal.lift()
+                        } else {
+                            try {
+                                pick(down.position.y, size.height)
+                                while (true) {
+                                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                    change.consume()
+                                    if (!change.pressed) break
+                                    pick(change.position.y, size.height)
+                                }
+                            } finally {
+                                held = null
+                            }
                         }
                     }
                 },
@@ -142,7 +158,7 @@ fun LetterStrip(
             LetterBox(
                 letter,
                 // Just left of the strip.
-                end = room + STRIP_PIXELS + 12f,
+                end = STRIP_PIXELS + 12f,
                 fingerY = { fingerY },
                 height = { stripHeight },
                 modifier = Modifier.align(Alignment.TopEnd),

@@ -174,24 +174,25 @@ fun FoldersPage(
                         val folder = list[index]
                         FolderLine(
                             folder,
-                            // With the handle away, the words take its room.
-                            if (strip) STRIP_PIXELS - 44f + handleRoom(reveal) else 0f,
+                            // The strip is at the edge and the handle moves over it.
+                            if (strip) STRIP_PIXELS - 44f else 0f,
                             onLongClick = { held = folder },
                         ) { onOpen(folder.path) }
                     }
                 }
                 val name = remember(list) { { i: Int -> list[i].name } }
+                if (strip) {
+                    LetterStrip(listState, list.size, reveal, choice % 2 == 1, name, 0.dp)
+                }
+                // After the strip, so that the handle is on top of it.
                 Scrollbar(
                     listState,
                     list.size,
                     reveal,
                     Modifier.align(Alignment.CenterEnd),
                     name.takeIf { choice / 2 == 0 },
-                    boxEnd = 44f + STRIP_PIXELS + 12f,
+                    boxEnd = STRIP_PIXELS + 12f,
                 )
-                if (strip) {
-                    LetterStrip(listState, list.size, reveal, choice % 2 == 1, name, 0.dp)
-                }
             }
         }
         if (state.message != null) {

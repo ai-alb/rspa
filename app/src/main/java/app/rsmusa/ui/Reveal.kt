@@ -30,6 +30,9 @@ private const val EDGE_PIXELS = 150f
 /** How long a lifted finger's fling has to start before the list counts as still. */
 private const val FLING_START_MS = 100L
 
+/** What a letter strip needs to know of the handle drawn over it; [top] and [size] in real pixels. */
+class Handle(val top: () -> Float, val size: Float, val dragTo: (Float) -> Unit)
+
 /** Whether the scroll handle of one list is up. It starts hidden. */
 class Reveal {
     var shown by mutableStateOf(false)
@@ -37,8 +40,13 @@ class Reveal {
     private var busy by mutableStateOf(false)
     private var lifts by mutableIntStateOf(0)
 
-    /** The list has a letter strip; a finger on it does not bring the handle up. */
-    var strip = false
+    /** The list has a letter strip, which then takes the touches for the handle too. */
+    var strip by mutableStateOf(false)
+
+    /** The handle is being held. */
+    var held by mutableStateOf(false)
+
+    var handle: Handle? = null
 
     /** A finger is on the edge: show, and stay while it is down. */
     fun press() {
@@ -115,9 +123,7 @@ fun Modifier.revealAtEdge(reveal: Reveal): Modifier = pointerInput(reveal) {
         if (down.position.x < size.width - edge) return@awaitEachGesture
         if (reveal.strip) {
             val pixel = size.width / 1080f
-            val right = size.width - handleRoom(reveal) * pixel
-            val left = right - STRIP_PIXELS * pixel
-            if (down.position.x >= left && down.position.x < right) return@awaitEachGesture
+            if (down.position.x >= size.width - STRIP_PIXELS * pixel) return@awaitEachGesture
         }
         var moving = false
         try {

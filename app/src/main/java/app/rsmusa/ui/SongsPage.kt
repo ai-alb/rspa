@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -348,50 +349,59 @@ fun Scrollbar(
     boxEnd: Float = 56f,
 ) {
     var height by remember { mutableIntStateOf(0) }
-    var held by remember { mutableStateOf(false) }
+    val held = reveal.held
     val length = shot(111f)
     val thumb = with(LocalDensity.current) { length.toPx() }
     val alpha = reveal.alpha()
-    reveal.ShowWhileScrolling(listState) { held }
+    reveal.ShowWhileScrolling(listState) { reveal.held }
+    // Where the top of the handle is, and the way to drag it to where a finger is.
+    val top = {
+        val last = (count - listState.layoutInfo.visibleItemsInfo.size).coerceAtLeast(1)
+        val fraction = (listState.firstVisibleItemIndex.toFloat() / last).coerceIn(0f, 1f)
+        fraction * (height - thumb)
+    }
+    val dragTo = { y: Float ->
+        val track = (height - thumb).coerceAtLeast(1f)
+        val fraction = ((y - thumb / 2) / track).coerceIn(0f, 1f)
+        listState.requestScrollToItem((fraction * (count - 1)).toInt())
+    }
+    SideEffect { reveal.handle = Handle(top, thumb, dragTo) }
+    // Over a letter strip the handle is only drawn: the strip below takes its touches.
+    val touch = if (reveal.strip) {
+        Modifier
+    } else {
+        Modifier.pointerInput(count, listState) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                reveal.held = true
+                reveal.press()
+                try {
+                    val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                    if (start != null) {
+                        dragTo(start.position.y)
+                        verticalDrag(start.id) {
+                            dragTo(it.position.y)
+                            it.consume()
+                        }
+                    }
+                } finally {
+                    reveal.held = false
+                    reveal.lift()
+                }
+            }
+        }
+    }
     Box(
         modifier
             .fillMaxHeight()
             .width(shot(44f))
             .onSizeChanged { height = it.height }
-            .pointerInput(count) {
-                fun move(y: Float) {
-                    val track = (size.height - thumb).coerceAtLeast(1f)
-                    val fraction = ((y - thumb / 2) / track).coerceIn(0f, 1f)
-                    listState.requestScrollToItem((fraction * (count - 1)).toInt())
-                }
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    held = true
-                    reveal.press()
-                    try {
-                        val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
-                        if (start != null) {
-                            move(start.position.y)
-                            verticalDrag(start.id) {
-                                move(it.position.y)
-                                it.consume()
-                            }
-                        }
-                    } finally {
-                        held = false
-                        reveal.lift()
-                    }
-                }
-            },
+            .then(touch),
         contentAlignment = Alignment.TopCenter,
     ) {
         Box(
             Modifier
-                .offset {
-                    val last = (count - listState.layoutInfo.visibleItemsInfo.size).coerceAtLeast(1)
-                    val fraction = (listState.firstVisibleItemIndex.toFloat() / last).coerceIn(0f, 1f)
-                    IntOffset(0, (fraction * (height - thumb)).toInt())
-                }
+                .offset { IntOffset(0, top().toInt()) }
                 .graphicsLayer { this.alpha = alpha.value }
                 .width(shot(21f))
                 .height(length)
@@ -405,11 +415,7 @@ fun Scrollbar(
                 letter,
                 end = boxEnd,
                 // The middle of the handle.
-                fingerY = {
-                    val last = (count - listState.layoutInfo.visibleItemsInfo.size).coerceAtLeast(1)
-                    val fraction = (listState.firstVisibleItemIndex.toFloat() / last).coerceIn(0f, 1f)
-                    fraction * (height - thumb) + thumb / 2
-                },
+                fingerY = { top() + thumb / 2 },
                 height = { height.toFloat() },
                 // Wider than the handle's column, so it reaches out to the left of it.
                 modifier = Modifier.align(Alignment.TopEnd).wrapContentSize(Alignment.TopEnd, unbounded = true),

@@ -198,9 +198,9 @@ fun FolderPage(
                             fade,
                             selected = song.id in selection.ids,
                             picking = selection.active,
-                            // With the handle away, the words take its room.
-                            end = if (strip) 40f + STRIP_PIXELS - 44f + handleRoom(reveal) else 40f,
-                            gap = if (strip) handleRoom(reveal) else 44f,
+                            // The strip is at the edge and the handle moves over it.
+                            end = if (strip) 40f + STRIP_PIXELS - 44f else 40f,
+                            gap = if (strip) 0f else 44f,
                             onMenu = { menus.row = song },
                             onLongClick = { selection.start(song.id) },
                         ) {
@@ -214,17 +214,18 @@ fun FolderPage(
                     }
                 }
                 val entry = remember(list, byFile) { { i: Int -> if (byFile) list[i].fileName else list[i].title } }
+                if (strip) {
+                    LetterStrip(listState, list.size, reveal, sorted.choice % 2 == 1, entry, selectionSpace(selection))
+                }
+                // After the strip, so that the handle is on top of it.
                 Scrollbar(
                     listState,
                     list.size,
                     reveal,
                     Modifier.align(Alignment.CenterEnd),
                     entry.takeIf { byName },
-                    boxEnd = 44f + STRIP_PIXELS + 12f,
+                    boxEnd = STRIP_PIXELS + 12f,
                 )
-                if (strip) {
-                    LetterStrip(listState, list.size, reveal, sorted.choice % 2 == 1, entry, selectionSpace(selection))
-                }
             }
         }
         if (state.message != null) {
