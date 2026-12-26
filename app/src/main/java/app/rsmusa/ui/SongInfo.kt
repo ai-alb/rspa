@@ -56,6 +56,7 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onClose: () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(Color(0x99000000))
+            .noSwipe()
             .pointerInput(Unit) { detectTapGestures { onClose() } },
     ) {
         Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {

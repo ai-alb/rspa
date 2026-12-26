@@ -68,7 +68,7 @@ fun SearchPage(
         history = words
         prefs.edit().putString(HISTORY, words.joinToString("\n")).apply()
     }
-    fun remember() {
+    fun keepQuery() {
         val word = query.trim()
         if (word.isNotEmpty()) keep((listOf(word) + history.filter { it != word }).take(KEPT))
     }
@@ -90,7 +90,7 @@ fun SearchPage(
                         "Search by title, album, artist",
                         shotText(47f),
                         Modifier.fillMaxWidth().padding(bottom = shot(14f)).focusRequester(field),
-                        onSearch = { remember() },
+                        onSearch = { keepQuery() },
                     )
                     Box(Modifier.fillMaxWidth().height(shot(4f)).background(Green))
                 }
@@ -131,7 +131,7 @@ fun SearchPage(
                                 if (selection.active) {
                                     selection.toggle(song.id)
                                 } else {
-                                    remember()
+                                    keepQuery()
                                     Playback.play(ids, index)
                                     onPlayer()
                                 }

@@ -53,6 +53,7 @@ fun Pages() {
     var from by rememberSaveable { mutableStateOf(0) }
     // Kept here, so that the folder list is where it was on coming back.
     val folderList = rememberLazyListState()
+    var folderQuery by rememberSaveable { mutableStateOf("") }
 
     fun go(place: Int) {
         scope.launch { pager.scrollToPage(BUILT.indexOf(place)) }
@@ -88,6 +89,8 @@ fun Pages() {
                     FoldersPage(
                         state,
                         folderList,
+                        folderQuery,
+                        onQuery = { folderQuery = it },
                         onOpen = { path ->
                             folder = path
                             target = 0L

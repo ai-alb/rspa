@@ -38,7 +38,7 @@ import app.rsmusa.play.EndRules
 import app.rsmusa.play.QueueEnd
 import app.rsmusa.play.SongEnd
 
-private val Sheet = Color(0xFF222222)
+private val PanelFill = Color(0xFF222222)
 private val Line = Color(0xFF4A4A4A)
 private val Ring = Color(0xFF8C8C8C)
 
@@ -63,6 +63,7 @@ fun RepeatPanel(rules: EndRules, onChange: (EndRules) -> Unit, onClose: () -> Un
         Modifier
             .fillMaxSize()
             .background(Color(0x99000000))
+            .noSwipe()
             .pointerInput(Unit) { detectTapGestures { onClose() } },
     ) {
         Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
@@ -71,7 +72,7 @@ fun RepeatPanel(rules: EndRules, onChange: (EndRules) -> Unit, onClose: () -> Un
                 Modifier
                     .width(shot(940f))
                     .clip(shape)
-                    .background(Sheet)
+                    .background(PanelFill)
                     // A tap on the panel itself must not close it.
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
@@ -194,7 +195,7 @@ private fun Check(on: Boolean, text: String, indent: Float = 0f, onClick: () -> 
             val corner = CornerRadius(size.width * 0.1f)
             if (on) {
                 drawRoundRect(Green, cornerRadius = corner)
-                drawPath(tick(size.width), Sheet, style = Stroke(size.width * 0.13f))
+                drawPath(tick(size.width), PanelFill, style = Stroke(size.width * 0.13f))
             } else {
                 drawRoundRect(Ring, cornerRadius = corner, style = Stroke(size.width * 0.11f))
             }

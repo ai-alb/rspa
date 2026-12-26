@@ -107,6 +107,8 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
     // Kept from the moment it opens, so the next song does not replace what is being read.
     var infoFor by remember { mutableStateOf<Song?>(null) }
 
+    var moreOpen by remember { mutableStateOf(false) }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -121,13 +123,13 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
             Cover(cover, missing)
             Spacer(Modifier.weight(1f))
             Titles(song, state.message)
-            Actions(state, onInfo = { infoFor = song }) { repeatOpen = true }
+            Actions(state, onInfo = { infoFor = song }, onMore = { moreOpen = true }) { repeatOpen = true }
             Seek(song)
             Transport(state) { volumeOpen = !volumeOpen }
             bar()
         }
         if (volumeOpen) {
-            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { volumeOpen = false } })
+            Box(Modifier.fillMaxSize().noSwipe().pointerInput(Unit) { detectTapGestures { volumeOpen = false } })
             VolumeCard(
                 Modifier
                     .align(Alignment.BottomStart)
@@ -136,6 +138,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
             ) { volumeOpen = false }
         }
         if (repeatOpen) RepeatPanel(state.rules, Playback::setRules) { repeatOpen = false }
+        if (moreOpen) PlayerMenu(onInfo = { infoFor = song }) { moreOpen = false }
         infoFor?.let { shown ->
             SongInfo(shown, onFolder = { onFolder(it, shown.id) }) { infoFor = null }
         }
@@ -182,7 +185,7 @@ private fun Titles(song: Song?, message: String?) {
 }
 
 @Composable
-private fun Actions(state: PlayState, onInfo: () -> Unit, onRepeat: () -> Unit) {
+private fun Actions(state: PlayState, onInfo: () -> Unit, onMore: () -> Unit, onRepeat: () -> Unit) {
     val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().padding(start = shot(10.5f), end = shot(24f)),
@@ -193,7 +196,7 @@ private fun Actions(state: PlayState, onInfo: () -> Unit, onRepeat: () -> Unit) 
         IconButton(Icons.Info, "Song info", left, shot(64f), onClick = onInfo)
         IconButton(Icons.PlaylistAdd, "Add to playlist", left, shot(66f)) { later(context) }
         IconButton(Icons.Sleep, "Sleep timer", left, shot(65f)) { later(context) }
-        IconButton(Icons.MoreBox, "More", left, shot(72f)) { later(context) }
+        IconButton(Icons.MoreBox, "More", left, shot(72f), onClick = onMore)
         Spacer(Modifier.weight(1f))
         val right = Modifier.size(shot(100f), shot(126f))
         val rules = state.rules

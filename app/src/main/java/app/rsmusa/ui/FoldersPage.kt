@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,26 +42,53 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** A folder with songs lying directly in it. [first] stands for the folder when looking for a cover. */
-private class MusicFolder(val path: String, val name: String, val shown: String, val first: Song)
+private class MusicFolder(
+    val path: String,
+    val name: String,
+    val shown: String,
+    val first: Song,
+    val count: Int,
+    val durationMs: Long,
+    /** The date of its newest song. */
+    val modified: Long,
+)
+
+private enum class FolderSort(val title: String) {
+    NAME("Folder name"),
+    PATH("Folder address"),
+    COUNT("Number of songs"),
+    DURATION("Duration"),
+    MODIFIED("Date updated"),
+}
+
+private val FOLDER_SORTS: List<String> = FolderSort.entries.flatMap { directions(it.title) }
 
 /** The last list made, so that coming back to the tab does not start from an empty page. */
 private var made: Pair<Songs, List<MusicFolder>>? = null
 
 private fun musicFolders(songs: Songs): List<MusicFolder> {
     val phone = Environment.getExternalStorageDirectory().path
-    val firsts = LinkedHashMap<String, Song>()
-    for (song in songs.list) {
-        val dir = song.path.substringBeforeLast('/')
-        if (dir !in firsts) firsts[dir] = song
-    }
-    return firsts.map { (path, first) ->
+    val inside = songs.list.groupBy { it.path.substringBeforeLast('/') }
+    return inside.map { (path, own) ->
         val onPhone = path == phone || path.startsWith("$phone/")
         val root = if (onPhone) phone else path.split('/').take(3).joinToString("/")
         val card = if (onPhone) "Phone" else "SD card"
         val name = if (path == root) card else path.substringAfterLast('/')
         val shown = card + path.removePrefix(root).replace("/", " \u203a ")
-        MusicFolder(path, name, shown, first)
+        MusicFolder(path, name, shown, own.first(), own.size, own.sumOf { it.durationMs }, own.maxOf { it.modified })
     }.sortedWith(compareBy<MusicFolder, String>(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.path })
+}
+
+/** [list], already in name order, sorted as [choice] says. Equal ones stay in name order. */
+private fun sortFolders(list: List<MusicFolder>, choice: Int): List<MusicFolder> {
+    val up = when (FolderSort.entries.getOrElse(choice / 2) { FolderSort.NAME }) {
+        FolderSort.NAME -> list
+        FolderSort.PATH -> list.sortedWith(compareBy<MusicFolder, String>(String.CASE_INSENSITIVE_ORDER) { it.path })
+        FolderSort.COUNT -> list.sortedBy { it.count }
+        FolderSort.DURATION -> list.sortedBy { it.durationMs }
+        FolderSort.MODIFIED -> list.sortedBy { it.modified }
+    }
+    return if (choice % 2 == 0) up else up.asReversed()
 }
 
 /** Every folder that holds music, all in one list. */
@@ -66,6 +96,8 @@ private fun musicFolders(songs: Songs): List<MusicFolder> {
 fun FoldersPage(
     state: PlayState,
     listState: LazyListState,
+    query: String,
+    onQuery: (String) -> Unit,
     onOpen: (String) -> Unit,
     bar: @Composable () -> Unit,
 ) {
@@ -82,26 +114,34 @@ fun FoldersPage(
         made = library to list
         value = list
     }
+    var sorting by remember { mutableStateOf(false) }
+    val (choice, setChoice) = rememberSortChoice("sort_folders")
+    // A few thousand folders at most, and only when the list or the choice changes.
+    val sorted = remember(folders, choice) { folders?.let { sortFolders(it, choice) } }
+    val found = rememberFound(sorted, query) { folder, words -> folder.name.contains(words, ignoreCase = true) }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         Row(
             Modifier.fillMaxWidth().height(shot(119f)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                Modifier.weight(1f).height(shot(119f)).clickable { later(context) }.padding(start = shot(41f)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(Icons.Search, "Search", Modifier.size(shot(53f)), alpha = 0.7f)
-                Spacer(Modifier.width(shot(32f)))
-                Label("Search a folder\u2026", color = Grey, size = shotText(38f))
-            }
-            ShotButton(Icons.Sort, "Sort", 52f) { later(context) }
+            SearchLine(
+                query,
+                {
+                    onQuery(it)
+                    if (it.isNotEmpty()) listState.requestScrollToItem(0)
+                },
+                "Search a folder\u2026",
+                119f,
+                Modifier.weight(1f),
+            )
+            ShotButton(Icons.Sort, "Sort", 52f) { sorting = true }
             ShotButton(Icons.Gear, "Settings", 54f) { later(context) }
         }
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            val list = folders
+            val list = found
             if (list == null || list.isEmpty()) {
                 Label(
                     if (list == null) "Loading\u2026" else "No folders found",
@@ -122,6 +162,13 @@ fun FoldersPage(
             Label(state.message, Modifier.padding(start = shot(41f), end = shot(41f)), color = Color(0xFFFF8080), lines = 2)
         }
         bar()
+    }
+    if (sorting) {
+        SortBox("Sort folders by\u2026", FOLDER_SORTS, choice, {
+            setChoice(it)
+            listState.requestScrollToItem(0)
+        }) { sorting = false }
+    }
     }
 }
 
