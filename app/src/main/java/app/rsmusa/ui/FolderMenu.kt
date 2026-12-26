@@ -11,7 +11,13 @@ import app.rsmusa.play.Playback
 
 /** The menu of a folder held down in the folder list. */
 @Composable
-fun FolderMenu(folder: MusicFolder, onPlayer: () -> Unit, onClose: () -> Unit) {
+fun FolderMenu(
+    folder: MusicFolder,
+    onPlayer: () -> Unit,
+    /** Opens the folder's page, for picking its songs there; null where that is not built. */
+    onOpen: (() -> Unit)? = null,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
     val soon = { later(context) }
     val start = 77f
@@ -52,7 +58,17 @@ fun FolderMenu(folder: MusicFolder, onPlayer: () -> Unit, onClose: () -> Unit) {
             MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
             MenuItem(Icons.Delete, "Delete permanently", start, soon)
             MenuDivider(inset = 76f)
-            MenuItem(Icons.SelectAll, "Select all songs in this folder", start, soon)
+            MenuItem(Icons.SelectAll, "Select all songs in this folder", start) {
+                if (onOpen == null) {
+                    soon()
+                } else {
+                    onClose()
+                    val selection = selectionOf("folder:${folder.path}")
+                    selection.begin()
+                    selection.pick(folder.songs.mapTo(HashSet()) { it.id })
+                    onOpen()
+                }
+            }
         }
     }
 }

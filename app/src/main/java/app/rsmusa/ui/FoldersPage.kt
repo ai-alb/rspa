@@ -214,7 +214,7 @@ fun FoldersPage(
             listState.requestScrollToItem(0)
         }) { sorting = false }
     }
-    held?.let { folder -> FolderMenu(folder, onPlayer) { held = null } }
+    held?.let { folder -> FolderMenu(folder, onPlayer, onOpen = { onOpen(folder.path) }) { held = null } }
     }
 }
 
