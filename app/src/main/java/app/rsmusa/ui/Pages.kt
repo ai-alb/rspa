@@ -427,7 +427,9 @@ private fun BottomBar(page: Int, onPage: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth().height(shot(142f)), verticalAlignment = Alignment.CenterVertically) {
             items.forEachIndexed { i, (icon, name) ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    val tint = if (i == page) Color.White else Color(0xFF808080)
+                    // Over the player's background a solid grey can match it and vanish (light covers).
+                    val rest = if (page == PLAYER) Color(0x80FFFFFF) else Color(0xFF808080)
+                    val tint = if (i == page) Color.White else rest
                     IconButton(icon, name, size = shot(if (icon == Icons.MoreVert) 68f else 64f), tint = tint) {
                         if (i in BUILT || i == MENU) onPage(i) else later(context)
                     }
