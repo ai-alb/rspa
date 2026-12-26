@@ -40,7 +40,7 @@ import app.rsmusa.play.Sleep
 import app.rsmusa.play.SleepTimer
 import kotlinx.coroutines.delay
 
-private enum class Page { PICK, TIME, SONGS }
+private enum class Page { PICK, TIME, SONGS, SONG }
 
 private val SleepEdge = Color(0xFF4A4A4A)
 
@@ -77,6 +77,7 @@ fun SleepBox(onClose: () -> Unit) {
         when {
             now != null -> Running(now, onClose)
             page == Page.TIME -> TimeEntry({ page = Page.PICK }) { minutes, last, fade -> time(minutes, last, fade) }
+            page == Page.SONG -> SleepSongs(onClose)
             page == Page.SONGS -> SongsEntry({ page = Page.PICK }) { count, fade -> songs(count, fade) }
             else -> {
                 Heading("Stop after hh:mm time")
@@ -91,7 +92,7 @@ fun SleepBox(onClose: () -> Unit) {
                     "N = 10" to { songs(10, false) },
                     "N = ?" to { page = Page.SONGS },
                 )
-                Box(Modifier.fillMaxWidth().clickable { later(context) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().clickable { page = Page.SONG }, contentAlignment = Alignment.Center) {
                     Label("After a specific song", Modifier.padding(shot(40f)), size = shotText(36f), color = Grey)
                 }
             }
