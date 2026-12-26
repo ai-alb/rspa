@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.Playlists
 import app.rsmusa.data.Song
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.launch
@@ -165,13 +166,15 @@ fun Pages() {
                     }
                     PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
                     ALL_SONGS -> if (playlist.isEmpty()) {
-                        PlaylistsPage(state, onOpen = { playlist = it.name }, bar = bar)
+                        PlaylistsPage(state, onOpen = { playlist = it.name }, onOpenOwn = { playlist = "$OWN$it" }, bar = bar)
                     } else {
                         val back = { playlist = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(playlist) {
-                            val kind = SmartList.valueOf(playlist)
-                            if (kind == SmartList.ALL) {
+                            val kind = SmartList.entries.firstOrNull { it.name == playlist }
+                            if (kind == null) {
+                                OwnPlaylistPage(state, playlist.removePrefix(OWN), back, toPlayer, openFolder, bar)
+                            } else if (kind == SmartList.ALL) {
                                 SongsPage(state, onBack = back, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                             } else {
                                 SmartListPage(state, kind, back, toPlayer, openFolder, bar)
@@ -210,6 +213,29 @@ fun Pages() {
     }
     // After the pages, so that Back closes it first.
     if (menu) AppMenu(state) { menu = false }
+}
+
+/** Marks the open entry of the Playlists tab as one of the user's own. */
+private const val OWN = "own:"
+
+@Composable
+private fun OwnPlaylistPage(
+    state: PlayState,
+    id: String,
+    onBack: () -> Unit,
+    onPlayer: () -> Unit,
+    onFolder: (String, Long) -> Unit,
+    bar: @Composable () -> Unit,
+) {
+    val playlists by Playlists.all.collectAsStateWithLifecycle()
+    // Empty until the playlists are read, after the app was closed with this page open.
+    val playlist = playlists.firstOrNull { it.id.toString() == id }
+    FolderPage(
+        state, "$OWN$id", 0L, onBack, onPlayer, onFolder, bar,
+        heading = playlist?.name.orEmpty(),
+        picking = "$OWN$id",
+        paths = playlist?.paths.orEmpty(),
+    )
 }
 
 /** The bottom bar of one page, moved against the swipe so that it seems to stay where it is. */

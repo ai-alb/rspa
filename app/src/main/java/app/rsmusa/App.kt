@@ -3,6 +3,7 @@ package app.rsmusa
 import android.app.Application
 import app.rsmusa.data.ErrorLog
 import app.rsmusa.data.Library
+import app.rsmusa.data.Playlists
 import app.rsmusa.data.Stats
 import app.rsmusa.play.Playback
 import app.rsmusa.ui.SongNames
@@ -17,6 +18,7 @@ class App : Application() {
         TabSettings.init(this)
         Library.init(this)
         Stats.init(this)
+        Playlists.init(this)
         Playback.init(this)
     }
 }

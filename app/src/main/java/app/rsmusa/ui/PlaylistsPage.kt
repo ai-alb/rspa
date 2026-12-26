@@ -17,11 +17,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.Playlists
 import app.rsmusa.play.PlayState
 
 /** The entries of the Playlists tab. All songs has its own page; the others share [SmartListPage]. */
@@ -44,8 +50,11 @@ private fun iconOf(list: SmartList): ImageVector = when (list) {
 }
 
 @Composable
-fun PlaylistsPage(state: PlayState, onOpen: (SmartList) -> Unit, bar: @Composable () -> Unit) {
+fun PlaylistsPage(state: PlayState, onOpen: (SmartList) -> Unit, onOpenOwn: (Long) -> Unit, bar: @Composable () -> Unit) {
     val context = LocalContext.current
+    val playlists by Playlists.all.collectAsStateWithLifecycle()
+    var naming by rememberSaveable { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = shot(12f))) {
             for (list in SmartList.entries) {
@@ -66,7 +75,19 @@ fun PlaylistsPage(state: PlayState, onOpen: (SmartList) -> Unit, bar: @Composabl
                 color = Green,
                 bold = true,
             )
-            Outlined("+  New Playlist") { later(context) }
+            for (playlist in playlists) {
+                Row(
+                    Modifier.fillMaxWidth().height(shot(148f)).clickable { onOpenOwn(playlist.id) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.padding(start = shot(49f)).size(shot(70f)), contentAlignment = Alignment.Center) {
+                        Image(Icons.Playlists, null, Modifier.fillMaxSize())
+                    }
+                    Label(playlist.name, Modifier.weight(1f).padding(start = shot(55f)), size = shotText(48f))
+                    Label("${playlist.paths.size}", Modifier.padding(horizontal = shot(41f)), size = shotText(36f), color = Grey)
+                }
+            }
+            Outlined("+  New Playlist") { naming = true }
             Box(Modifier.padding(vertical = shot(48f)).fillMaxWidth().height(shot(2f)).background(RowLine))
             Outlined("External playlists") { later(context) }
         }
@@ -74,6 +95,13 @@ fun PlaylistsPage(state: PlayState, onOpen: (SmartList) -> Unit, bar: @Composabl
             Label(state.message, Modifier.padding(horizontal = shot(41f)), color = Color(0xFFFF8080), lines = 2)
         }
         bar()
+    }
+    if (naming) {
+        NameBox(onName = {
+            Playlists.create(it)
+            naming = false
+        }) { naming = false }
+    }
     }
 }
 

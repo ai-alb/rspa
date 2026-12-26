@@ -1,0 +1,67 @@
+package app.rsmusa.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+
+/** Asks for the name of a new playlist. A blank name is not taken. */
+@Composable
+fun NameBox(onName: (String) -> Unit, onClose: () -> Unit) {
+    val text = rememberTextFieldState()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    fun done() {
+        val name = text.text.toString().trim()
+        if (name.isNotEmpty()) onName(name)
+    }
+    Popup(onClose) {
+        Label(
+            "Name of playlist",
+            Modifier.padding(start = shot(63f), top = shot(60f), bottom = shot(40f)),
+            size = shotText(48f),
+            bold = true,
+        )
+        BasicTextField(
+            state = text,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = shot(63f)).focusRequester(focus),
+            textStyle = TextStyle(color = Color.White, fontSize = shotText(44f)),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            cursorBrush = SolidColor(Green),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            onKeyboardAction = { done() },
+        )
+        Box(Modifier.padding(horizontal = shot(63f), vertical = shot(14f)).fillMaxWidth().height(shot(4f)).background(Green))
+        Row(Modifier.fillMaxWidth().padding(vertical = shot(20f))) {
+            Spacer(Modifier.weight(1f))
+            BoxButton("CANCEL", onClose)
+            BoxButton("OK", ::done)
+        }
+    }
+}
+
+/** A word to press at the foot of a box. */
+@Composable
+fun BoxButton(name: String, onClick: () -> Unit) {
+    Box(Modifier.clickable(onClick = onClick).padding(horizontal = shot(50f), vertical = shot(36f))) {
+        Label(name, size = shotText(36f), color = Green, bold = true)
+    }
+}

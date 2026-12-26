@@ -55,7 +55,8 @@ internal object FullMotion : MotionDurationScale {
 /**
  * The songs lying directly in [folder]. The song [target] is scrolled to and blinks.
  * An opened album, artist or genre uses it too: [folder] is then only its key, [heading] its name and
- * [member] says which songs belong.
+ * [member] says which songs belong. A playlist gives [paths] instead: its songs, in its own order,
+ * which stays until another sort than the first is picked.
  */
 @Composable
 fun FolderPage(
@@ -70,10 +71,17 @@ fun FolderPage(
     member: ((Song) -> Boolean)? = null,
     /** Which picking is this page's: an album, artist and genre can share a key. */
     picking: String = "folder:$folder",
+    paths: List<String>? = null,
 ) {
     val library by Library.songs.collectAsStateWithLifecycle()
     // Already sorted by title, like the whole library.
-    val own = remember(library, folder) {
+    val own = remember(library, folder, paths) {
+        if (paths != null) {
+            return@remember library?.all?.let { songs ->
+                val byPath = songs.associateBy { it.path }
+                paths.mapNotNull { byPath[it] }
+            }
+        }
         val belongs = member ?: { song: Song ->
             song.path.lastIndexOf('/') == folder.length && song.path.startsWith(folder)
         }
@@ -82,8 +90,10 @@ fun FolderPage(
     }
     var query by rememberSaveable(folder) { mutableStateOf("") }
     var sorting by remember { mutableStateOf(false) }
-    val (choice, setChoice) = rememberSortChoice(if (member == null) "sort_folder" else "sort_group")
-    val sorted = rememberSorted(if (member == null) "folder" else "group", own, choice)
+    val (choice, setChoice) = rememberSortChoice(
+        if (paths != null) "sort_playlist" else if (member == null) "sort_folder" else "sort_group",
+    )
+    val sorted = rememberSorted(if (paths != null) "playlist" else if (member == null) "folder" else "group", own, choice)
     val list = rememberFound(sorted.list, query, ::matches)
     val ids = remember(list) { idsOf(list) }
     // A new order starts at its top.
@@ -167,7 +177,9 @@ fun FolderPage(
                 // Letters only make sense while the songs are in title or file name order.
                 val scrolls = rememberScrolls(listState)
                 val byFile = sorted.choice / 2 == 1
-                val strip = sorted.choice / 2 <= 1 && scrolls
+                // A playlist in its own order has no letters to jump to.
+                val byName = sorted.choice / 2 <= 1 && !(paths != null && sorted.choice < 2)
+                val strip = byName && scrolls
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = listState,
@@ -206,7 +218,7 @@ fun FolderPage(
                     list.size,
                     reveal,
                     Modifier.align(Alignment.CenterEnd),
-                    entry.takeIf { sorted.choice / 2 <= 1 },
+                    entry.takeIf { byName },
                     boxEnd = 44f + STRIP_PIXELS + 12f,
                 )
                 if (strip) {
