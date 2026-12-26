@@ -66,7 +66,8 @@ object Art {
             val key = "dir_${image.path.hashCode()}_${image.lastModified()}"
             thumbs.get(key) ?: gate.withPermit {
                 val file = File(context.cacheDir, "thumbs/${key}_$px.jpg")
-                val bitmap = saved(file) ?: folder(inside, px)?.also { save(it, file) }
+                // The folder's own row: the setting is about covers of songs.
+                val bitmap = saved(file) ?: FolderArt.picture(inside)?.let { decode(it, px) }?.also { save(it, file) }
                 bitmap?.also { thumbs.put(key, it) }
             }
         }
@@ -150,7 +151,7 @@ object Art {
     /** The stored pictures of a song, the embedded ones first; the folder's comes with its name. */
     private fun stored(path: String): Sequence<Pair<ByteArray, String?>> = sequence {
         for (reader in readers) reader(path)?.let { yield(it to null) }
-        FolderArt.picture(path)?.let { yield(it to FolderArt.file(path)?.name) }
+        if (folderAllowed(path)) FolderArt.picture(path)?.let { yield(it to FolderArt.file(path)?.name) }
     }
 
     /** Halves the picture until no side is over [side]. */
@@ -182,8 +183,9 @@ object Art {
         }
     }
 
+    // Android's thumbnail can itself be the folder's picture, so it is asked only where that may be.
     private fun load(context: Context, song: Song, px: Int): Bitmap? = try {
-        context.contentResolver.loadThumbnail(song.uri, Size(px, px), null)
+        if (!folderAllowed(song.path)) null else context.contentResolver.loadThumbnail(song.uri, Size(px, px), null)
     } catch (_: IOException) {
         // The usual answer for a song without a cover.
         null
@@ -207,8 +209,37 @@ object Art {
     )
 
     private fun folder(path: String, px: Int): Bitmap? {
+        if (!folderAllowed(path)) return null
         val bytes = FolderArt.picture(path) ?: return null
         return decode(bytes, px)
+    }
+
+    /** Folders holding songs of one album only, for the library last looked at. */
+    @Volatile
+    private var single: Pair<List<Song>, Set<String>>? = null
+
+    private fun folderAllowed(path: String): Boolean = when (TagRules.folderPictures) {
+        TagRules.NEVER -> false
+        TagRules.ONE_ALBUM -> path.substringBeforeLast('/') in singleAlbumFolders()
+        else -> true
+    }
+
+    private fun singleAlbumFolders(): Set<String> {
+        val all = Library.songs.value?.all.orEmpty()
+        single?.let { (of, folders) -> if (of === all) return folders }
+        val folders = all.groupBy { it.path.substringBeforeLast('/') }
+            .filterValues { songs -> songs.all { it.album == songs.first().album } }
+            .keys
+        single = all to folders
+        return folders
+    }
+
+    /** Drops every kept cover, after the rule for them changed. Deletes files: not for the main thread. */
+    fun forget(context: Context) {
+        thumbs.evictAll()
+        covers.evictAll()
+        synchronized(none) { none.clear() }
+        File(context.cacheDir, "thumbs").deleteRecursively()
     }
 
     private fun decode(bytes: ByteArray, px: Int): Bitmap? {

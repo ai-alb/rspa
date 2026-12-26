@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -26,11 +27,14 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import app.rsmusa.data.Art
 import app.rsmusa.data.SortRules
 import app.rsmusa.data.TagRules
 import app.rsmusa.play.Behaviour
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** The pages of the settings. */
 enum class SettingsAt(val title: String) {
@@ -77,6 +81,9 @@ private val RANDOMIZE_CHOICES = listOf("Shuffle all songs in that queue", "Only 
 private const val SAME_NAME_TITLE =
     "When a queue with the same name as the source (playlist/album/artist/folder/genre) already exists..."
 private val SAME_NAME_CHOICES = listOf("Replace existing queue with the source", "Merge existing queue with the source")
+
+private const val PICTURES_TITLE = "Use folder.jpg, cover.jpg etc files when a song has no cover of its own"
+private val PICTURES_CHOICES = listOf("Never", "If folder contains songs of only 1 album", "Always")
 
 private val LYRICS_CHOICES = listOf("Embedded lyrics", ".LRC file")
 
@@ -171,6 +178,9 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
             var lyrics by remember { mutableStateOf(false) }
             var types by remember { mutableStateOf(false) }
             var devices by remember { mutableStateOf(false) }
+            var pictures by remember { mutableStateOf(false) }
+            val context = LocalContext.current
+            val scope = rememberCoroutineScope()
             val lyricsChosen = if (TagRules.embeddedFirst) 0 else 1
             SettingsPage(at.title, back) {
                 Section("Song library")
@@ -183,11 +193,20 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 CheckRow("Scan automatically when app starts", TagRules.autoScan, TagRules::useAutoScan)
                 Divider()
                 Section("Tags, AlbumArt, Lyrics")
+                SettingRow(PICTURES_TITLE, PICTURES_CHOICES[TagRules.folderPictures]) { pictures = true }
                 SettingRow("Preferred source of lyrics", LYRICS_CHOICES[lyricsChosen]) { lyrics = true }
                 Divider()
                 Section("Information")
                 SettingRow("Supported file types") { types = true }
                 SettingRow("Storage Devices") { devices = true }
+            }
+            if (pictures) {
+                ChoiceBox(PICTURES_TITLE, PICTURES_CHOICES, TagRules.folderPictures, {
+                    if (it != TagRules.folderPictures) {
+                        TagRules.useFolderPictures(it)
+                        scope.launch(Dispatchers.IO) { Art.forget(context) }
+                    }
+                }, onClose = { pictures = false })
             }
             if (lyrics) {
                 ChoiceBox("Preferred source of lyrics", LYRICS_CHOICES, lyricsChosen, {
