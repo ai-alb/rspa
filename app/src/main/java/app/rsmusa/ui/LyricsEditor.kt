@@ -62,6 +62,11 @@ import kotlinx.coroutines.withContext
 var lyricsSaves by mutableIntStateOf(0)
     private set
 
+/** For words saved from another file. */
+internal fun lyricsSaved() {
+    lyricsSaves++
+}
+
 private val FrameLine = Color(0xFF5E5E5E)
 private val Chosen = Color(0xFF0C1710)
 

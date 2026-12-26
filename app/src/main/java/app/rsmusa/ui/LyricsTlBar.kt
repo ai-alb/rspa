@@ -41,7 +41,7 @@ fun LyricsTlBar(song: Song, lines: List<LyricLine>) {
             scope.launch {
                 val result = withContext(Dispatchers.IO) { LyricsTl.apply(song.path, lines, text) }
                 say(result.message)
-                if (result.saved) lyricsSaves++
+                if (result.saved) lyricsSaved()
             }
         }
     }
