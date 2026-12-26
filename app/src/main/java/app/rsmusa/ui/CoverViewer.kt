@@ -8,7 +8,7 @@ import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -49,9 +49,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import kotlin.math.PI
+import kotlin.math.cos
 
+private const val MID_ZOOM = 1.75f
 private const val MAX_ZOOM = 3f
-private const val ZOOM_MS = 400
+private const val ZOOM_MS = 200
+
+/** Slow at both ends, as measured on the reference. */
+private val TapEasing = Easing { (cos((it + 1) * PI) / 2 + 0.5).toFloat() }
 
 /** How the cover is shown: its size against fitting the screen, and its shift from the centre. */
 private data class Zoom(val scale: Float = 1f, val shift: Offset = Offset.Zero)
@@ -89,18 +95,27 @@ fun WholeCover(song: Song, onClose: () -> Unit) {
                     onDoubleTap = { at ->
                         val from = zoom
                         val centre = Offset(size.width / 2f, size.height / 2f)
+                        // Each double tap goes one step further, then back to the whole cover.
+                        // A hair below a step counts as on it, for rounding.
+                        val next = when {
+                            from.scale < MID_ZOOM - 0.01f -> MID_ZOOM
+                            from.scale < MAX_ZOOM - 0.01f -> MAX_ZOOM
+                            else -> 1f
+                        }
                         // The tapped point stays under the finger, as far as the edges allow.
-                        val to = if (from.scale > 1f) {
+                        val tap = at - centre
+                        val to = if (next == 1f) {
                             Zoom()
                         } else {
-                            held(MAX_ZOOM, (at - centre) * (1f - MAX_ZOOM), size)
+                            held(next, tap - (tap - from.shift) * (next / from.scale), size)
                         }
                         moving[0]?.cancel()
                         moving[0] = scope.launch {
-                            animate(0f, 1f, animationSpec = tween(ZOOM_MS, easing = LinearOutSlowInEasing)) { t, _ ->
-                                zoom = Zoom(
+                            animate(0f, 1f, animationSpec = tween(ZOOM_MS, easing = TapEasing)) { t, _ ->
+                                zoom = held(
                                     from.scale + (to.scale - from.scale) * t,
                                     from.shift + (to.shift - from.shift) * t,
+                                    size,
                                 )
                             }
                         }
