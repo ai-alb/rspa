@@ -237,7 +237,7 @@ object Library {
     /** Has Android list [paths] afresh, and waits for it. False if it did not answer in time. */
     private suspend fun index(paths: Collection<String>): Boolean =
         withTimeoutOrNull(INDEX_WAIT_MS + paths.size * INDEX_EACH_MS) {
-            suspendCancellableCoroutine { waiting ->
+            suspendCancellableCoroutine<Unit> { waiting ->
                 val left = AtomicInteger(paths.size)
                 MediaScannerConnection.scanFile(context, paths.toTypedArray(), null) { _, _ ->
                     if (left.decrementAndGet() == 0) waiting.resume(Unit)

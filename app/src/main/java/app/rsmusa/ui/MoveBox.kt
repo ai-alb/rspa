@@ -151,11 +151,15 @@ private fun Folders(ask: ToMove.Ask, storage: Storage, onLeave: () -> Unit) {
             dir.listFiles { file -> file.isDirectory }.orEmpty().sortedWith { a, b -> order.compare(a.name, b.name) }
         }
     }
-    val up = {
+    fun up() {
         val parent = dir.parentFile
-        if (dir == storage.top || parent == null) onLeave() else dir = parent
+        if (dir == storage.top || parent == null) {
+            onLeave()
+        } else {
+            dir = parent
+        }
     }
-    BackHandler(onBack = up)
+    BackHandler { up() }
     Column(
         Modifier
             .fillMaxSize()
@@ -165,7 +169,7 @@ private fun Folders(ask: ToMove.Ask, storage: Storage, onLeave: () -> Unit) {
             .safeDrawingPadding(),
     ) {
         Row(Modifier.fillMaxWidth().height(shot(160f)), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(shot(130f)).clickable(onClickLabel = "Back", onClick = up), Alignment.Center) {
+            Box(Modifier.size(shot(130f)).clickable(onClickLabel = "Back") { up() }, Alignment.Center) {
                 Image(Icons.Back, "Back", Modifier.size(shot(62f)), colorFilter = ColorFilter.tint(Color.White))
             }
             Label(if (top) storage.name else dir.name, Modifier.weight(1f), size = shotText(48f), medium = true)
