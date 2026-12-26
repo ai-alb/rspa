@@ -314,6 +314,7 @@ fun Scrollbar(
     val length = shot(111f)
     val thumb = with(LocalDensity.current) { length.toPx() }
     val alpha = reveal.alpha()
+    reveal.ShowWhileScrolling(listState) { held }
     Box(
         modifier
             .fillMaxHeight()
