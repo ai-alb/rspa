@@ -121,6 +121,7 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onLyrics: (() -> Unit)? = n
                 Column(
                     Modifier
                         .weight(1f, fill = false)
+                        .fadingBar(scroll)
                         .verticalScroll(scroll)
                         .padding(start = shot(63f), end = shot(63f), bottom = shot(63f)),
                 ) {
