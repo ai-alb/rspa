@@ -200,18 +200,28 @@ private fun Titles(song: Song?, message: String?, still: Boolean) {
         value = ""
         if (song != null) value = Details.year(song)
     }
+    val cut = still || !NowPlayingLook.scrolling.on
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = if (NowPlayingLook.centred.on) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        Label(song?.shownTitle ?: "Nothing playing", scrollingLine(still), size = 18.sp, bold = true)
+        Label(song?.shownTitle ?: "Nothing playing", scrollingLine(cut), size = 18.sp, bold = true)
         @Composable
-        fun link(tag: TagLink) =
-            Modifier.clickable { if (song != null) openTag(tag, song) }.then(scrollingLine(still))
-        Label(song?.artist ?: "", link(TagLink.ARTIST), color = Grey)
+        fun line(tag: TagLink, icon: ImageVector, text: String) {
+            Row(
+                Modifier.clickable { if (song != null) openTag(tag, song) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (NowPlayingLook.icons.on && text.isNotEmpty()) {
+                    Image(icon, null, Modifier.padding(end = 6.dp).size(14.dp), colorFilter = ColorFilter.tint(Grey))
+                }
+                Label(text, scrollingLine(cut), color = Grey)
+            }
+        }
+        if (NowPlayingLook.artist.on) line(TagLink.ARTIST, Icons.Person, song?.artist ?: "")
         val album = song?.album ?: ""
-        val line = if (album.isEmpty() || year.isEmpty()) album else "$album ($year)"
-        Label(line, link(TagLink.ALBUM), color = Grey)
+        val withYear = if (album.isEmpty() || year.isEmpty()) album else "$album ($year)"
+        if (NowPlayingLook.album.on) line(TagLink.ALBUM, Icons.Album, withYear)
         if (message != null) Label(message, color = Color(0xFFFF8080), lines = 2)
     }
 }

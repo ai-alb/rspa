@@ -39,6 +39,7 @@ enum class SettingsAt(val title: String) {
     LIBRARY("Song library and tags"),
     HEADSET("Headset, Bluetooth and speakers"),
     ADVANCED("Advanced"),
+    NOW_PLAYING("Now playing"),
     FOLDERS_TAB("Folders"),
     ALBUMS_TAB("Albums"),
     ARTISTS_TAB("Artists"),
@@ -84,7 +85,7 @@ private const val ALPHANUMERIC_ABOUT =
 private fun above(at: SettingsAt): SettingsAt? = when (at) {
     SettingsAt.TOP -> null
     SettingsAt.INTERFACE, SettingsAt.AUDIO, SettingsAt.LIBRARY, SettingsAt.HEADSET, SettingsAt.ADVANCED -> SettingsAt.TOP
-    SettingsAt.FOLDERS_TAB, SettingsAt.ALBUMS_TAB, SettingsAt.ARTISTS_TAB, SettingsAt.GENRES_TAB -> SettingsAt.INTERFACE
+    SettingsAt.NOW_PLAYING, SettingsAt.FOLDERS_TAB, SettingsAt.ALBUMS_TAB, SettingsAt.ARTISTS_TAB, SettingsAt.GENRES_TAB -> SettingsAt.INTERFACE
     SettingsAt.TO_SCAN, SettingsAt.EXCLUDED -> SettingsAt.LIBRARY
     SettingsAt.SHUFFLE, SettingsAt.IGNORE_WORDS -> SettingsAt.ADVANCED
 }
@@ -120,6 +121,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
         }
         SettingsAt.INTERFACE -> SettingsPage(at.title, back) {
             Section("Individual tab\u2019s settings")
+            SettingRow("Now playing") { at = SettingsAt.NOW_PLAYING }
             SettingRow("Folders") { at = SettingsAt.FOLDERS_TAB }
             SettingRow("Albums") { at = SettingsAt.ALBUMS_TAB }
             SettingRow("Artists") { at = SettingsAt.ARTISTS_TAB }
@@ -222,6 +224,10 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
                     close,
                 )
             }
+        }
+        SettingsAt.NOW_PLAYING -> SettingsPage(at.title, back) {
+            Section("Show/hide/customize")
+            for (option in NowPlayingLook.options) OptionRow(option.title, null, option.on, option::use)
         }
         SettingsAt.FOLDERS_TAB -> FolderSettings(back)
         SettingsAt.ALBUMS_TAB -> AlbumSettings(back)
