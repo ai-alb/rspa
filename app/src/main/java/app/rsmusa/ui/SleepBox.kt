@@ -175,7 +175,7 @@ private fun SongsEntry(onBack: () -> Unit, onSet: (Int, Boolean) -> Unit) {
 
 /** A field for up to three digits. */
 @Composable
-private fun DigitField(value: String, hint: String, onChange: (String) -> Unit) {
+fun DigitField(value: String, hint: String, onChange: (String) -> Unit) {
     val text = rememberTextFieldState(value)
     LaunchedEffect(text) {
         snapshotFlow { text.text.toString() }.collect { onChange(it) }

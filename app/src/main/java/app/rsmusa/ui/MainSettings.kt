@@ -102,9 +102,12 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
             OptionRow("Audio offload", "Saves battery while the screen is off", state.offload, Playback::setOffload)
         }
         SettingsAt.LIBRARY -> SettingsPage(at.title, back) {
+            var short by remember { mutableStateOf(false) }
             Section("Song library")
             SettingRow("Folders to scan") { at = SettingsAt.TO_SCAN }
             SettingRow("Excluded folders") { at = SettingsAt.EXCLUDED }
+            SettingRow("Exclude small duration files") { short = true }
+            if (short) ShortSongsBox { short = false }
             Divider()
             Section("Scan")
             SettingRow("Scan", onClick = onScan)

@@ -26,11 +26,14 @@ import kotlin.coroutines.resume
 
 /**
  * The library, sorted by title. [list] is what is shown: the songs in [folders] and below, or all of
- * them when [folders] is null. [all] and [byId] keep every song, so a playing queue stays whole.
+ * them when [folders] is null, but none shorter than [minMs]. [all] and [byId] keep every song, so a
+ * playing queue stays whole.
  */
-class Songs(val all: List<Song>, val folders: Set<String>?, excluded: Set<String>) {
+class Songs(val all: List<Song>, val folders: Set<String>?, excluded: Set<String>, minMs: Long) {
     val list: List<Song> = all.filter {
-        (folders == null || inFolders(it.path, folders)) && !inFolders(it.path, excluded)
+        (folders == null || inFolders(it.path, folders)) && !inFolders(it.path, excluded) &&
+            // A length of zero is one not known, not a short song.
+            (it.durationMs <= 0 || it.durationMs >= minMs)
     }
     val byId: Map<Long, Song> = all.associateBy { it.id }
     val totalMs: Long = list.sumOf { it.durationMs }
@@ -80,6 +83,9 @@ object Library {
     /** Folders left out, with all below them. */
     var excludedFolders: Set<String> = emptySet()
         private set
+    /** Songs shorter than this are left out; zero leaves none out. */
+    var minDurationMs = 0L
+        private set
 
     fun init(app: Context) {
         context = app
@@ -90,6 +96,7 @@ object Library {
         }
         folders = chosenFolders.ifEmpty { null }
         excludedFolders = prefs.getStringSet("excluded", null)?.toSet().orEmpty()
+        minDurationMs = prefs.getLong("min_duration", 0L)
         db = Db(app)
         // Taken here, not inside the coroutine, so that a scan cannot start before the load.
         scanLock.tryLock()
@@ -424,12 +431,20 @@ object Library {
             .putStringSet("folders", chosen)
             .putStringSet("excluded", excluded)
             .apply()
-        _songs.value?.let { _songs.value = Songs(it.all, folders, excludedFolders) }
+        _songs.value?.let { publish(it.all) }
+    }
+
+    /** Leaves out songs shorter than [ms]. No file is touched. */
+    @Synchronized
+    fun setMinDuration(ms: Long) {
+        minDurationMs = ms
+        prefs.edit().putLong("min_duration", ms).apply()
+        _songs.value?.let { publish(it.all) }
     }
 
     @Synchronized
     private fun publish(all: List<Song>) {
-        _songs.value = Songs(all, folders, excludedFolders)
+        _songs.value = Songs(all, folders, excludedFolders, minDurationMs)
     }
 
     private suspend fun scan() {
