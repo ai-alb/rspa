@@ -399,11 +399,6 @@ fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
             )
             // No gap under this line: the next row starts at it.
             Box(Modifier.padding(horizontal = shot(13f)).fillMaxWidth().height(shot(5f)).background(ThickLine))
-            MenuItem(Icons.Camera, "Share ScreenShot", start) {
-                onClose()
-                // A moment for this menu to leave the screen.
-                shareShot(context, waitMs = 300)
-            }
             MenuItem(Icons.Flame, "Most played", start) {
                 onClose()
                 openMost()

@@ -1,6 +1,5 @@
 package app.rsmusa.ui
 
-import android.graphics.Rect
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -28,9 +27,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import app.rsmusa.data.Song
 import java.util.Locale
 
@@ -61,11 +57,8 @@ private fun percent(share: Float) = String.format(Locale.ROOT, "%.1f", share * 1
 /** The box behind the `Artists` button of Most played, for the time range called [range]. */
 @Composable
 fun ArtistShare(range: String, songs: List<Song>, plays: Map<String, Int>, onClose: () -> Unit) {
-    val context = LocalContext.current
     val parts = remember(songs, plays) { parts(songs, plays) }
     BackHandler(onBack = onClose)
-    // Where the box is on the screen, for its picture.
-    val area = remember { Rect() }
     Box(
         Modifier.fillMaxSize().noSwipe().background(Color.Black.copy(alpha = 0.6f))
             .pointerInput(Unit) { detectTapGestures { onClose() } }
@@ -76,10 +69,6 @@ fun ArtistShare(range: String, songs: List<Song>, plays: Map<String, Int>, onClo
             Modifier
                 .padding(horizontal = shot(70f), vertical = shot(40f))
                 .fillMaxWidth()
-                .onGloballyPositioned {
-                    val at = it.boundsInWindow()
-                    area.set(at.left.toInt(), at.top.toInt(), at.right.toInt(), at.bottom.toInt())
-                }
                 .background(Sheet, RoundedCornerShape(shot(20f)))
                 .pointerInput(Unit) { detectTapGestures {} },
         ) {
@@ -93,7 +82,6 @@ fun ArtistShare(range: String, songs: List<Song>, plays: Map<String, Int>, onClo
                 }
             }
             Row(Modifier.fillMaxWidth().height(shot(122f)), verticalAlignment = Alignment.CenterVertically) {
-                FootButton("SAVE / SHARE") { shareShot(context, area) }
                 Spacer(Modifier.weight(1f))
                 FootButton("CLOSE", onClose)
             }
