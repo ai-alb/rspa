@@ -281,6 +281,10 @@ private fun SongMenu(
                 close()
                 ToEdit.ask(song)
             }
+            MenuItem(Icons.FolderOutline, "Open in file manager", start) {
+                close()
+                openInFileManager(context, song)
+            }
             MenuItem(Icons.FolderMove, "Move to a folder", start) {
                 close()
                 ToMove.ask(listOf(song))
@@ -363,6 +367,10 @@ fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
             MenuItem(Icons.Edit, "Edit tags", start) {
                 onClose()
                 if (song != null) ToEdit.ask(song)
+            }
+            MenuItem(Icons.FolderOutline, "Open in file manager", start) {
+                onClose()
+                if (song != null) openInFileManager(context, song)
             }
             MenuItem(Icons.FolderMove, "Move to a folder", start) {
                 onClose()

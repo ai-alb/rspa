@@ -155,6 +155,7 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onClose: () -> Unit) {
                     Spacer(Modifier.height(shot(40f)))
                     Heading("Location") { onFolder(folder) }
                     Value(crumbs(folder))
+                    TextLink("Open in file manager") { openInFileManager(context, song) }
                     Rule()
                     Field("Title", song.title)
                     Field("Album", song.album) { open(TagLink.ALBUM) }

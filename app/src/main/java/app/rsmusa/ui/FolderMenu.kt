@@ -77,6 +77,10 @@ fun FolderMenu(
             }
             MenuDivider(inset = 76f)
             MenuItem(Icons.Edit, "Edit tags", start, soon)
+            MenuItem(Icons.FolderOutline, "Open in file manager", start) {
+                onClose()
+                openInFileManager(context, folder.path)
+            }
             MenuItem(Icons.FolderMove, "Move to a folder", start) {
                 onClose()
                 // Only the folder's own files: moving those of subfolders would mix them all together.
