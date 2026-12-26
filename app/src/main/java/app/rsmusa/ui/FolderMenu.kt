@@ -76,7 +76,10 @@ fun FolderMenu(
                 ToPlaylists.ask(folder.songs.map { it.path })
             }
             MenuDivider(inset = 76f)
-            MenuItem(Icons.Edit, "Edit tags", start, soon)
+            MenuItem(Icons.Edit, "Edit tags", start) {
+                onClose()
+                ToEdit.ask(folder.songs)
+            }
             MenuItem(Icons.FolderOutline, "Open in file manager", start) {
                 onClose()
                 openInFileManager(context, folder.path)

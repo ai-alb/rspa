@@ -135,7 +135,8 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
         if (tag != null) {
             val app = context.applicationContext
             val resume = Playback.hold(song.id)
-            Library.retag(song, mapOf(tag to words), null) { done ->
+            Library.retag(listOf(song), mapOf(tag to words), null) { count, _ ->
+                val done = count == 1
                 Playback.reread(song.id, resume)
                 saving = false
                 Toast.makeText(app, if (done) "Done" else "Not saved", Toast.LENGTH_SHORT).show()

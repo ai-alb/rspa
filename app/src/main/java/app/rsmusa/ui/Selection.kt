@@ -390,14 +390,9 @@ private fun Options(
                     }
                     MenuDivider(inset = 63f)
                     MenuItem(Icons.Edit, "Edit tags") {
-                        // One song so far; many at once come later.
-                        val one = picked.singleOrNull()
-                        if (one == null) {
-                            later(context)
-                        } else {
-                            ToEdit.ask(one)
-                            onClose()
-                        }
+                        // The picks stay: leaving the editor loses nothing.
+                        ToEdit.ask(picked)
+                        onClose()
                     }
                     MenuItem(Icons.FolderMove, "Move to a folder") {
                         // The picks stay until a folder is chosen: leaving the box loses nothing.

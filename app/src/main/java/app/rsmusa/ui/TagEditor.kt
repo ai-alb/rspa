@@ -62,6 +62,10 @@ object ToEdit {
     var song by mutableStateOf<Song?>(null)
         private set
 
+    /** Several songs whose tags are being edited together. */
+    var many by mutableStateOf<List<Song>?>(null)
+        private set
+
     /** The editor is to open with "Change album art" already up. */
     var picture = false
         private set
@@ -71,13 +75,24 @@ object ToEdit {
         song = of
     }
 
+    /** One song gets the editor of one; more get the editor for all of them. */
+    fun ask(songs: List<Song>) {
+        val one = songs.singleOrNull()
+        if (one != null) {
+            ask(one)
+        } else if (songs.isNotEmpty()) {
+            many = songs.toList()
+        }
+    }
+
     fun done() {
         song = null
+        many = null
     }
 }
 
 /** The fields, as TagLib names them and as they are shown. */
-private val FIELDS = listOf(
+internal val FIELDS = listOf(
     "TITLE" to "Title",
     "ALBUM" to "Album",
     "ARTIST" to "Artist",
@@ -91,7 +106,7 @@ private val FIELDS = listOf(
     "COMMENT" to "Comment",
 )
 
-private val Head = Color(0xFF181818)
+internal val EditorHead = Color(0xFF181818)
 private val UnderLine = Color(0xFFB0B0B0)
 
 private class Read(val tags: Map<String, String>?)
@@ -99,6 +114,11 @@ private class Read(val tags: Map<String, String>?)
 /** The tag editor, over the whole screen. Nothing is written before the check mark. */
 @Composable
 fun TagEditor() {
+    val several = ToEdit.many
+    if (several != null) {
+        BatchTagEditor(several)
+        return
+    }
     val song = ToEdit.song ?: return
     val context = LocalContext.current
     key(song.id) {
@@ -159,15 +179,15 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
         if (changed.isEmpty() && picture == null) return
         val app = context.applicationContext
         val resume = Playback.hold(song.id)
-        Library.retag(song, changed, picture) { done ->
+        Library.retag(listOf(song), changed, picture) { done, _ ->
             Playback.reread(song.id, resume)
-            Toast.makeText(app, if (done) "Done" else "Not saved", Toast.LENGTH_SHORT).show()
+            Toast.makeText(app, if (done == 1) "Done" else "Not saved", Toast.LENGTH_SHORT).show()
         }
     }
 
     BackHandler { leave() }
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().background(Head).statusBarsPadding()) {
+        Box(Modifier.fillMaxWidth().background(EditorHead).statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(shot(145f)), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(shot(24f)))
                 HeadButton(Icons.Back, "Back", Grey, ::leave)
@@ -243,11 +263,11 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
 }
 
 @Composable
-private fun TagField(name: String, state: TextFieldState) {
+internal fun TagField(name: String, state: TextFieldState, hint: String = name) {
     Label(name, Modifier.padding(start = shot(127f)), size = shotText(38f))
     Column(Modifier.fillMaxWidth().padding(start = shot(137f), end = shot(139f), top = shot(28f))) {
         Box(Modifier.fillMaxWidth()) {
-            if (state.text.isEmpty()) Label(name, size = shotText(48f), color = Grey)
+            if (state.text.isEmpty()) Label(hint, size = shotText(48f), color = Grey)
             BasicTextField(
                 state = state,
                 modifier = Modifier.fillMaxWidth(),
@@ -266,7 +286,7 @@ private fun TagField(name: String, state: TextFieldState) {
 }
 
 @Composable
-private fun HeadButton(icon: ImageVector, name: String, tint: Color, onClick: () -> Unit) {
+internal fun HeadButton(icon: ImageVector, name: String, tint: Color, onClick: () -> Unit) {
     Box(
         Modifier.size(shot(104f)).clickable(onClickLabel = name, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -276,7 +296,7 @@ private fun HeadButton(icon: ImageVector, name: String, tint: Color, onClick: ()
 }
 
 @Composable
-private fun CoverButton(icon: ImageVector, name: String, onClick: () -> Unit) {
+internal fun CoverButton(icon: ImageVector, name: String, onClick: () -> Unit) {
     Box(
         Modifier.size(shot(122f)).background(Color(0x99000000), CircleShape).clickable(onClickLabel = name, onClick = onClick),
         contentAlignment = Alignment.Center,

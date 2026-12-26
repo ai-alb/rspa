@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -95,6 +96,13 @@ fun MoveBox() {
         // Nothing to press: it goes by itself, and Back does not leave the page under it.
         Popup({}) {
             Label(progress, Modifier.padding(shot(63f)), size = shotText(42f))
+            // A tag write to many files can be long: it can be stopped between two files.
+            if (progress.startsWith(Library.SAVING_MANY)) {
+                Row(Modifier.fillMaxWidth().padding(bottom = shot(20f))) {
+                    Spacer(Modifier.weight(1f))
+                    BoxButton("STOP", Library::stopRetag)
+                }
+            }
         }
         return
     }

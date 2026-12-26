@@ -46,25 +46,6 @@ fun inFolders(path: String, folders: Set<String>): Boolean {
     return false
 }
 
-/** How long the last start and scan took, shown to the user. */
-data class Timings(
-    val loadMs: Long = 0,
-    val listMs: Long = 0,
-    val error: String? = null,
-)
-
-/**
- * How far a running scan is: [found] of [total] files are done. [path] is the folder last read,
- * empty before the first.
- */
-data class ScanProgress(val found: Int = 0, val total: Int = 0, val path: String = "")
-
-/**
- * What a move did: [ids] maps the old id of a moved song to its new one where Android gave it
- * another, [gone] are the ids of moved songs Android no longer lists, [failed] stayed put.
- */
-class Moved(val ids: Map<Long, Long>, val gone: Set<Long>, val failed: Int)
-
 object Library {
     private lateinit var context: Context
     private lateinit var db: Db
@@ -286,8 +267,8 @@ object Library {
                 made?.let {
                     index(listOf(it))
                     scan()
-                    // A year the app holds for the file (see keepYear) is the copy's too.
-                    if (song.year != 0) keepYear(it, song.year)
+                    // A year the app holds for the file (see keepYears) is the copy's too.
+                    if (song.year != 0) keepYears(mapOf(it to song.year))
                 }
             } catch (e: Exception) {
                 ErrorLog.add("duplicate not finished: ${song.path}", e)
@@ -337,31 +318,51 @@ object Library {
         }
     }
 
+    /** Starts the progress words of a tag write to many files, which can be stopped. */
+    const val SAVING_MANY = "Saving "
+
+    @Volatile
+    private var stopWriting = false
+
+    /** No further file of a running tag write is begun; files already written stay so. */
+    fun stopRetag() {
+        stopWriting = true
+    }
+
     /**
-     * Writes [changes] into the tags of [song], and its [cover] if one is given, and reads the library afresh. [onDone] runs on the
-     * main thread and is told whether the file took them.
+     * Writes [changes] into the tags of [songs], and the [cover] if one is given, one file at a
+     * time, then reads the library afresh. [onDone] runs on the main thread with the number of
+     * files written and the number that did not take the change.
      */
-    fun retag(song: Song, changes: Map<String, String>, cover: CoverEdit?, onDone: (Boolean) -> Unit) {
+    fun retag(songs: List<Song>, changes: Map<String, String>, cover: CoverEdit?, onDone: (Int, Int) -> Unit) {
+        val wanted = songs.distinctBy { it.id }
+        stopWriting = false
         _moving.value = "Saving\u2026"
         scope.launch {
-            var done = false
+            val years = HashMap<String, Int>()
+            var failed = 0
             scanLock.lock()
             try {
-                val tags = TagWriter.save(context, song.path, changes, cover)
-                if (tags != null) {
-                    done = true
-                    index(listOf(song.path))
+                for ((i, song) in wanted.withIndex()) {
+                    if (stopWriting) break
+                    if (wanted.size > 1) _moving.value = "$SAVING_MANY${i + 1} / ${wanted.size}"
+                    val tags = TagWriter.save(context, song.path, changes, cover)
+                    if (tags == null) failed++ else years[song.path] = yearIn(tags["DATE"])
+                }
+                if (years.isNotEmpty()) {
+                    _moving.value = "Saving\u2026"
+                    index(years.keys)
                     scan()
-                    keepYear(song.path, yearIn(tags["DATE"]))
+                    keepYears(years)
                 }
             } catch (e: Exception) {
-                ErrorLog.add("tags saved, library not read again: ${song.path}", e)
+                ErrorLog.add("tag write not finished", e)
             } finally {
                 _scanning.value = null
                 scanLock.unlock()
                 _moving.value = null
             }
-            withContext(Dispatchers.Main) { onDone(done) }
+            withContext(Dispatchers.Main) { onDone(years.size, failed) }
         }
     }
 
@@ -370,17 +371,21 @@ object Library {
 
     /**
      * TagLib saves MP3 tags as ID3 2.4, whose year Android's index does not read: the year the file
-     * has is set here, and scans keep it while the file stays as it is.
+     * has is set here, and scans keep it while the file stays as it is. [years] is by path.
      */
-    private fun keepYear(path: String, year: Int) {
+    private fun keepYears(years: Map<String, Int>) {
         val changed = synchronized(this) {
             val all = _songs.value?.all.orEmpty()
-            val song = all.firstOrNull { it.path == path && it.year != year } ?: return
-            val new = song.copy(year = year)
-            publish(all.map { if (it.id == new.id) new else it })
+            val new = all.mapNotNull { song ->
+                val year = years[song.path]
+                if (year == null || year == song.year) null else song.copy(year = year)
+            }
+            if (new.isEmpty()) return
+            val byId = new.associateBy { it.id }
+            publish(all.map { byId[it.id] ?: it })
             new
         }
-        db.apply(listOf(changed), emptyList())
+        db.apply(changed, emptyList())
     }
 
     /**
@@ -447,7 +452,7 @@ object Library {
         val listed = Scanner.list(context)
         val queried = SystemClock.elapsedRealtime() - start
         currentCoroutineContext().ensureActive()
-        // Android gives no year for some tags (see keepYear): an unchanged file keeps the one known.
+        // Android gives no year for some tags (see keepYears): an unchanged file keeps the one known.
         val merged = listed.map { new ->
             val was = old[new.id]
             if (new.year == 0 && was != null && was.modified == new.modified) new.copy(year = was.year) else new

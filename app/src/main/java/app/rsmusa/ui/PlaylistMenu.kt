@@ -131,7 +131,7 @@ fun PlaylistMenuLayer(
                     MenuItem(Icons.Queue, "Add to a queue", onClick = item { ToQueue.ask(songs.map { it.id }) })
                     MenuItem(Icons.PlaylistAdd, "Add to playlists", onClick = item { ToPlaylists.ask(songs.map { it.path }) })
                     MenuDivider(inset = 63f)
-                    MenuItem(Icons.Edit, "Edit tags", onClick = item { later(context) })
+                    MenuItem(Icons.Edit, "Edit tags", onClick = item { ToEdit.ask(songs) })
                     MenuItem(Icons.Share, "Share", onClick = item { share(context, songs) })
                     MenuDivider(inset = 63f)
                     MenuItem(
