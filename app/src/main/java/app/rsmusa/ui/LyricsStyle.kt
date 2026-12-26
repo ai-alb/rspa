@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,7 +79,7 @@ fun rememberLyricsStyle(): Pair<LyricsStyle, (LyricsStyle) -> Unit> {
 @Composable
 fun LyricsStyleBox(style: LyricsStyle, onChange: (LyricsStyle) -> Unit, onClose: () -> Unit) {
     Popup(onClose) {
-        Column(Modifier.padding(shot(55f))) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(shot(55f))) {
             Label("Lyrics appearance", size = shotText(48f), bold = true)
             Choices {
                 listOf(28f, 40f, 54f).forEachIndexed { i, pixels ->

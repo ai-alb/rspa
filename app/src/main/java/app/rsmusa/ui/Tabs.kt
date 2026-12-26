@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -85,52 +87,55 @@ fun ArrangeTabsBox(onClose: () -> Unit) {
             size = shotText(52f),
             bold = true,
         )
-        FixedTab(Icons.Queue, "Queues")
-        FixedTab(Icons.Player, "Now playing")
-        for (tab in tabs) {
-            key(tab) {
-                if (tab == HIDE) {
-                    // Playlists is always shown, so it stays over the line.
-                    FixedTab(Icons.Playlists, "Playlists")
-                    Box(Modifier.fillMaxWidth().height(step).padding(start = shot(39f)), Alignment.CenterStart) {
-                        Label(
-                            "Tabs below this position will be hidden.",
-                            size = shotText(37f),
-                            color = Grey,
-                            decoration = TextDecoration.Underline,
-                        )
-                    }
-                } else {
-                    Row(Modifier.fillMaxWidth().height(step), verticalAlignment = Alignment.CenterVertically) {
-                        Column(
-                            Modifier
-                                .pointerInput(tab) {
-                                    var moved = 0f
-                                    detectVerticalDragGestures(onDragStart = { moved = 0f }) { change, amount ->
-                                        change.consume()
-                                        moved += amount
-                                        val height = step.toPx()
-                                        val from = tabs.indexOf(tab)
-                                        val to = when {
-                                            moved > 0 -> from + 1
-                                            else -> from - 1
-                                        }
-                                        if (to in tabs.indices) {
-                                            // The hide line has the Playlists row with it.
-                                            val span = if (tabs[to] == HIDE) height * 2 else height
-                                            if (abs(moved) > span / 2) {
-                                                tabs = tabs.toMutableList().apply { add(to, removeAt(from)) }
-                                                moved -= span * (to - from)
+        // Scrolls where the screen is too low for all rows, as in landscape.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            FixedTab(Icons.Queue, "Queues")
+            FixedTab(Icons.Player, "Now playing")
+            for (tab in tabs) {
+                key(tab) {
+                    if (tab == HIDE) {
+                        // Playlists is always shown, so it stays over the line.
+                        FixedTab(Icons.Playlists, "Playlists")
+                        Box(Modifier.fillMaxWidth().height(step).padding(start = shot(39f)), Alignment.CenterStart) {
+                            Label(
+                                "Tabs below this position will be hidden.",
+                                size = shotText(37f),
+                                color = Grey,
+                                decoration = TextDecoration.Underline,
+                            )
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth().height(step), verticalAlignment = Alignment.CenterVertically) {
+                            Column(
+                                Modifier
+                                    .pointerInput(tab) {
+                                        var moved = 0f
+                                        detectVerticalDragGestures(onDragStart = { moved = 0f }) { change, amount ->
+                                            change.consume()
+                                            moved += amount
+                                            val height = step.toPx()
+                                            val from = tabs.indexOf(tab)
+                                            val to = when {
+                                                moved > 0 -> from + 1
+                                                else -> from - 1
+                                            }
+                                            if (to in tabs.indices) {
+                                                // The hide line has the Playlists row with it.
+                                                val span = if (tabs[to] == HIDE) height * 2 else height
+                                                if (abs(moved) > span / 2) {
+                                                    tabs = tabs.toMutableList().apply { add(to, removeAt(from)) }
+                                                    moved -= span * (to - from)
+                                                }
                                             }
                                         }
                                     }
-                                }
-                                .padding(horizontal = shot(44f), vertical = shot(45f)),
-                            verticalArrangement = Arrangement.spacedBy(shot(10f)),
-                        ) {
-                            repeat(2) { Box(Modifier.size(shot(40f), shot(6f)).background(Color.White)) }
+                                    .padding(horizontal = shot(44f), vertical = shot(45f)),
+                                verticalArrangement = Arrangement.spacedBy(shot(10f)),
+                            ) {
+                                repeat(2) { Box(Modifier.size(shot(40f), shot(6f)).background(Color.White)) }
+                            }
+                            TabName(ICONS.getValue(tab), NAMES[tab].orEmpty())
                         }
-                        TabName(ICONS.getValue(tab), NAMES[tab].orEmpty())
                     }
                 }
             }

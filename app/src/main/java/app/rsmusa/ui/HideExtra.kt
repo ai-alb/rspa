@@ -1,9 +1,12 @@
 package app.rsmusa.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +51,9 @@ fun HideExtraSettings(title: String, onClose: () -> Unit) {
                 bold = true,
                 lines = 2,
             )
-            Label(ABOUT, Modifier.padding(horizontal = shot(63f)), size = shotText(37f), lines = 30)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                Label(ABOUT, Modifier.padding(horizontal = shot(63f)), size = shotText(37f), lines = 30)
+            }
             Row(Modifier.fillMaxWidth().padding(vertical = shot(20f))) {
                 Spacer(Modifier.weight(1f))
                 BoxButton("GOT IT") { about = false }

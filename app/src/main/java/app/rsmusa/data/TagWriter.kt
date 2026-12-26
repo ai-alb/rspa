@@ -2,6 +2,8 @@ package app.rsmusa.data
 
 import android.content.Context
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.widget.Toast
 import com.kyant.taglib.Picture
 import com.kyant.taglib.PropertyMap
 import com.kyant.taglib.TagLib
@@ -44,7 +46,10 @@ object TagWriter {
         val backup = File(dir, "backup")
         val mark = File(dir, "path")
         // A copy that could not be put back must not be written over.
-        if (mark.exists()) return null
+        if (mark.exists()) {
+            warn(context, mark)
+            return null
+        }
         val file = File(path)
         val modified = file.lastModified()
         return try {
@@ -69,6 +74,7 @@ object TagWriter {
                     if (mark.delete()) backup.delete()
                 } else {
                     restore(file, backup, mark, modified)
+                    if (mark.exists()) warn(context, mark)
                 }
             } else {
                 backup.delete()
@@ -150,8 +156,27 @@ object TagWriter {
             if (modified > 0) file.setLastModified(modified)
             if (mark.delete()) backup.delete()
         } catch (e: IOException) {
+            problem = e.message
         } catch (e: SecurityException) {
+            problem = e.message
         }
+    }
+
+    /** While a copy waits to be put back no tags can be saved: says which file, and why. */
+    private fun warn(context: Context, mark: File) {
+        // Once for a batch of files, not once for each.
+        val now = SystemClock.elapsedRealtime()
+        if (now - warnedAt < WARN_GAP_MS) return
+        warnedAt = now
+        val name = try {
+            File(mark.readText()).name
+        } catch (e: IOException) {
+            "a file"
+        }
+        val why = problem?.let { " ($it)" }.orEmpty()
+        val said = "No tags can be saved until the old copy of $name is put back$why"
+        val app = context.applicationContext
+        app.mainExecutor.execute { Toast.makeText(app, said, Toast.LENGTH_LONG).show() }
     }
 
     private fun copy(from: File, to: File) {
@@ -164,4 +189,7 @@ object TagWriter {
     }
 
     private const val DIR = "tagedit"
+    private const val WARN_GAP_MS = 10_000L
+    private var warnedAt = -WARN_GAP_MS
+    private var problem: String? = null
 }
