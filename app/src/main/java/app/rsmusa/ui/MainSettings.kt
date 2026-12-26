@@ -283,6 +283,12 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 SettingRow(RANDOMIZE_TITLE, RANDOMIZE_CHOICES[randomizeChosen]) { box = AdvancedBox.RANDOMIZE }
                 SettingRow(SAME_NAME_TITLE, SAME_NAME_CHOICES[sameNameChosen]) { box = AdvancedBox.SAME_NAME }
                 OptionRow("Start playback when app is started", null, Behaviour.playOnStart, Behaviour::usePlayOnStart)
+                OptionRow(
+                    "Load album arts",
+                    "If disabled, Album art will not be loaded anywhere in the app.",
+                    Behaviour.loadArt,
+                    Behaviour::useLoadArt,
+                )
                 Divider()
                 Section("Sort")
                 SettingRow("Advanced shuffle") { at = SettingsAt.SHUFFLE }

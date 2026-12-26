@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.util.LruCache
 import android.util.Size
+import app.rsmusa.play.Behaviour
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -28,14 +29,16 @@ object Art {
     // The file date is part of the key, so a changed file is read again.
     private fun key(song: Song) = "${song.id}_${song.modified}"
 
-    fun cached(song: Song): Bitmap? = thumbs.get(key(song))
+    fun cached(song: Song): Bitmap? = if (Behaviour.loadArt) thumbs.get(key(song)) else null
 
     /** True once a row cover was looked for and not found. Forgotten when the app closes. */
-    fun missing(song: Song): Boolean = synchronized(none) { key(song) in none }
+    fun missing(song: Song): Boolean = !Behaviour.loadArt || synchronized(none) { key(song) in none }
 
-    fun cachedFull(song: Song, px: Int): Bitmap? = covers.get("${key(song)}_$px")
+    fun cachedFull(song: Song, px: Int): Bitmap? =
+        if (Behaviour.loadArt) covers.get("${key(song)}_$px") else null
 
     suspend fun thumbnail(context: Context, song: Song, px: Int): Bitmap? {
+        if (!Behaviour.loadArt) return null
         val key = key(song)
         thumbs.get(key)?.let { return it }
         if (missing(song)) return null
@@ -57,6 +60,7 @@ object Art {
      * of a hierarchical row, whose [songs] may lie further down.
      */
     suspend fun folderCover(context: Context, songs: List<Song>, stamp: Long, px: Int, tree: String? = null): Bitmap? {
+        if (!Behaviour.loadArt) return null
         val first = songs.firstOrNull() ?: return null
         // FolderArt looks beside the path it is given.
         val inside = if (tree == null) first.path else "$tree/."
@@ -104,6 +108,7 @@ object Art {
      * covers, which are smaller. [stamp] changes when a song of the album does.
      */
     suspend fun albumCover(context: Context, songs: List<Song>, stamp: Long, px: Int): Bitmap? {
+        if (!Behaviour.loadArt) return null
         val key = "album_${stamp}_$px"
         thumbs.get(key)?.let { return it }
         if (synchronized(none) { key in none }) return null
@@ -127,20 +132,25 @@ object Art {
     }
 
     /** The large player cover: the embedded picture if there is one. */
-    suspend fun full(context: Context, song: Song, px: Int): Bitmap? =
-        cachedFull(song, px) ?: withContext(Dispatchers.IO) {
+    suspend fun full(context: Context, song: Song, px: Int): Bitmap? {
+        if (!Behaviour.loadArt) return null
+        return cachedFull(song, px) ?: withContext(Dispatchers.IO) {
             (embedded(song.path, px) ?: load(context, song, px) ?: folder(song.path, px))
                 ?.also { covers.put("${key(song)}_$px", it) }
         }
+    }
 
     /** The cover as stored and decoded large, for the whole-cover view. */
     class Original(val bytes: ByteArray, val bitmap: Bitmap, val file: String?)
 
     /** The embedded picture if one decodes, else the folder's. Not cached: it can be large. */
-    suspend fun original(song: Song): Original? = withContext(Dispatchers.IO) {
-        stored(song.path)
-            .mapNotNull { (bytes, file) -> decodeWithin(bytes, LARGEST_SIDE)?.let { Original(bytes, it, file) } }
-            .firstOrNull()
+    suspend fun original(song: Song): Original? {
+        if (!Behaviour.loadArt) return null
+        return withContext(Dispatchers.IO) {
+            stored(song.path)
+                .mapNotNull { (bytes, file) -> decodeWithin(bytes, LARGEST_SIDE)?.let { Original(bytes, it, file) } }
+                .firstOrNull()
+        }
     }
 
     /** What the picture of [original] is, without decoding it. */

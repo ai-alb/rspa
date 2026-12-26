@@ -27,6 +27,7 @@ object Behaviour {
     private const val SHUFFLE_SORT = "shuffle_sort_"
     private const val PLAY_PERCENT = "play_percent"
     private const val PLAY_ON_START = "play_on_start"
+    private const val LOAD_ART = "load_art"
 
     private lateinit var prefs: SharedPreferences
 
@@ -85,6 +86,10 @@ object Behaviour {
     var playOnStart by mutableStateOf(false)
         private set
 
+    /** Off: no cover is read or drawn anywhere in the app. */
+    var loadArt by mutableStateOf(true)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("behaviour", Context.MODE_PRIVATE)
         pauseOnDisconnect = prefs.getBoolean(PAUSE_ON_DISCONNECT, true)
@@ -105,6 +110,12 @@ object Behaviour {
         mergeQueues = prefs.getBoolean(MERGE_QUEUES, false)
         playPercent = prefs.getInt(PLAY_PERCENT, 30)
         playOnStart = prefs.getBoolean(PLAY_ON_START, false)
+        loadArt = prefs.getBoolean(LOAD_ART, true)
+    }
+
+    fun useLoadArt(on: Boolean) {
+        loadArt = on
+        prefs.edit().putBoolean(LOAD_ART, on).apply()
     }
 
     fun usePlayPercent(percent: Int) {
