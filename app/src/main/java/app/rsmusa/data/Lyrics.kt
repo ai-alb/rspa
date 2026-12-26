@@ -30,9 +30,12 @@ object Lyrics {
 
     fun embedded(path: String): String? = when (path.substringAfterLast('.').lowercase()) {
         "mp3" -> Id3Art.lyrics(path)
-        "opus", "ogg", "oga" -> OggArt.comments(path).let { it["LYRICS"] ?: it["UNSYNCEDLYRICS"] }
-        else -> null
+        "opus", "ogg", "oga" -> words(OggArt.comments(path))
+        // FLAC, M4A, WAV and the rest: TagLib reads them all.
+        else -> words(TagWriter.read(path).orEmpty())
     }?.takeIf { it.isNotBlank() }
+
+    private fun words(tags: Map<String, String>): String? = tags["LYRICS"] ?: tags["UNSYNCEDLYRICS"]
 
     /** The file's own text, or null when there is none that can be read. */
     fun raw(songPath: String): LrcFile? {

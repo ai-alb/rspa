@@ -44,24 +44,29 @@ data class Details(
 
         private fun tags(path: String): Details {
             val extension = path.substringAfterLast('.').lowercase()
-            val ogg = if (extension in setOf("opus", "ogg", "oga")) OggArt.comments(path) else emptyMap()
+            // Text tags by name; MP3 has its own reader below.
+            val named = when (extension) {
+                "mp3" -> emptyMap()
+                "opus", "ogg", "oga" -> OggArt.comments(path)
+                else -> TagWriter.read(path).orEmpty()
+            }
             val id3 = if (extension == "mp3") Id3Art.text(path) else null
-            val comment = if (extension == "mp3") id3?.comment else ogg["COMMENT"] ?: ogg["DESCRIPTION"]
+            val comment = if (extension == "mp3") id3?.comment else named["COMMENT"] ?: named["DESCRIPTION"]
             val r = MediaMetadataRetriever()
             return try {
                 r.setDataSource(path)
                 fun tag(key: Int) = r.extractMetadata(key)?.trim().orEmpty()
                 val date = listOf(
                     tag(MediaMetadataRetriever.METADATA_KEY_YEAR),
-                    ogg["DATE"].orEmpty(),
-                    ogg["YEAR"].orEmpty(),
+                    named["DATE"].orEmpty(),
+                    named["YEAR"].orEmpty(),
                     id3?.date.orEmpty(),
                     // Without a tag, MP4 files give the day they were made here.
                     if (extension == "m4a") "" else tag(MediaMetadataRetriever.METADATA_KEY_DATE),
                 ).firstNotNullOfOrNull { fourDigits.find(it)?.value }
                 Details(
                     year = date.orEmpty(),
-                    lyricist = tag(MediaMetadataRetriever.METADATA_KEY_WRITER).ifEmpty { ogg["LYRICIST"].orEmpty() },
+                    lyricist = tag(MediaMetadataRetriever.METADATA_KEY_WRITER).ifEmpty { named["LYRICIST"].orEmpty() },
                     track = tag(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER),
                     disc = tag(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER),
                     comment = comment?.trim().orEmpty(),
@@ -70,7 +75,7 @@ data class Details(
                 )
             } catch (e: RuntimeException) {
                 Details(
-                    year = fourDigits.find(id3?.date ?: ogg["DATE"].orEmpty())?.value.orEmpty(),
+                    year = fourDigits.find(id3?.date ?: named["DATE"].orEmpty())?.value.orEmpty(),
                     comment = comment?.trim().orEmpty(),
                 )
             } finally {

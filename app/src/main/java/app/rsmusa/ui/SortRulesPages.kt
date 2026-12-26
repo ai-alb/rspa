@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,14 +58,13 @@ private fun BoxTitle(text: String) {
 
 @Composable
 private fun WordsBox(onClose: () -> Unit) {
-    var text by remember { mutableStateOf(SortRules.words) }
+    val text = rememberTextFieldState(SortRules.words)
     Popup(onClose) {
         BoxTitle("Ignore these words at beginning")
         BasicTextField(
-            text,
-            { text = it },
-            Modifier.fillMaxWidth().padding(horizontal = shot(63f)).background(Panel).padding(shot(30f)),
-            singleLine = true,
+            state = text,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = shot(63f)).background(Panel).padding(shot(30f)),
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = TextStyle(color = Color.White, fontSize = shotText(40f)),
             cursorBrush = SolidColor(Green),
         )
@@ -77,7 +78,7 @@ private fun WordsBox(onClose: () -> Unit) {
             Spacer(Modifier.weight(1f))
             BoxButton("CANCEL", onClose)
             BoxButton("OK") {
-                SortRules.useWords(text)
+                SortRules.useWords(text.text.toString())
                 onClose()
             }
         }
