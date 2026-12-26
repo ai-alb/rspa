@@ -5,7 +5,7 @@ import android.provider.MediaStore
 
 /**
  * Lists audio and its tags from Android's index. Android fills the index with the same platform reader
- * the app would use, so no file is opened here.
+ * the app would use, so no file is opened to list them.
  */
 object Scanner {
 
@@ -63,6 +63,11 @@ object Scanner {
             out
         }
     }
+
+    /** Android's index has no year for an ID3 2.4 tag: an MP3 file's own year, or 0. Reads the disk. */
+    fun year(path: String): Int =
+        if (!path.endsWith(".mp3", ignoreCase = true)) 0
+        else Id3Art.text(path).date?.take(4)?.toIntOrNull() ?: 0
 
     private fun known(value: String?): String =
         if (value == null || value == MediaStore.UNKNOWN_STRING) "" else value.trim()

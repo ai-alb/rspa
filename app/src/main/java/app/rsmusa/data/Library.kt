@@ -465,9 +465,15 @@ object Library {
         val listed = Scanner.list(context)
         currentCoroutineContext().ensureActive()
         // Android gives no year for some tags (see keepYears): an unchanged file keeps the one known.
+        // Else the tag is read here, and once for every file that had none before this was done.
+        val yearsRead = prefs.getBoolean("years_read", false)
         val merged = listed.map { new ->
-            val was = old[new.id]
-            if (new.year == 0 && was != null && was.modified == new.modified) new.copy(year = was.year) else new
+            val was = old[new.id]?.takeIf { it.modified == new.modified }
+            when {
+                new.year != 0 -> new
+                was != null && (yearsRead || was.year != 0) -> new.copy(year = was.year)
+                else -> new.copy(year = Scanner.year(new.path))
+            }
         }.associateBy { it.id }
         val changed = merged.values.filter { old[it.id] != it }
         val removed = old.keys.filter { it !in merged }
@@ -476,6 +482,7 @@ object Library {
             publish(sorted(merged.values))
         }
         db.apply(changed, removed)
+        if (!yearsRead) prefs.edit().putBoolean("years_read", true).apply()
         _scanError.value = null
     }
 
