@@ -123,7 +123,8 @@ fun PlayerPage(
             dragChange = false
         }
     }
-    val fresh = remember(cover) { cover?.let { backdrop(it) } }
+    val blur = NowPlayingLook.blur
+    val fresh = remember(cover, blur) { cover?.let { backdrop(it, blur) } }
     // Holds the old background while it fades out.
     val held = remember { arrayOf(fresh) }
     if (shownId == song?.id) held[0] = fresh

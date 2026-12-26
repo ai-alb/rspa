@@ -20,8 +20,14 @@ import kotlin.math.roundToInt
 // The player's background: the cover itself, heavily blurred and shaded, filling the screen.
 // Blur and shade are fitted on screenshots of the screenshot app.
 
-/** The blurred picture's side. It is stretched to the screen, which the blur keeps smooth. */
-private const val SIDE = 48
+/** The strongest blur setting; the weaker ones are even parts of it. */
+const val MAX_BLUR = 3
+
+/**
+ * The picture's side at each blur setting, weakest first. It is stretched to the screen: the
+ * strong blur keeps a small one smooth, weaker ones need more pixels.
+ */
+private val SIDES = intArrayOf(384, 96, 48, 48)
 
 /** The blur's standard deviation as a part of the cover's width. */
 private const val BLUR = 0.16f
@@ -36,8 +42,12 @@ private const val MAX_LIGHT = 0.5f
 private val NoCover = listOf(0.6f, 0.45f, 0.5f, 0.8f).map { lerp(Color.DarkGray, Color.Black, it) }
 private val NoCoverStops = floatArrayOf(0.08f, 0.36f, 0.64f, 0.92f)
 
-/** The blurred and shaded middle square of a cover, or null if its pixels cannot be read. */
-fun backdrop(cover: Bitmap): ImageBitmap? {
+/**
+ * The shaded middle square of a cover, blurred by [level] of [MAX_BLUR], or null if its pixels
+ * cannot be read.
+ */
+fun backdrop(cover: Bitmap, level: Int): ImageBitmap? {
+    val size = SIDES[level.coerceIn(0, MAX_BLUR)]
     var small = if (cover.config == Bitmap.Config.HARDWARE) {
         cover.copy(Bitmap.Config.ARGB_8888, false) ?: return null
     } else {
@@ -48,40 +58,42 @@ fun backdrop(cover: Bitmap): ImageBitmap? {
         small = Bitmap.createBitmap(small, (small.width - side) / 2, (small.height - side) / 2, side, side)
     }
     // Halving keeps every pixel in the average; one big step would skip most of them.
-    while (small.width >= SIDE * 2) {
+    while (small.width >= size * 2) {
         small = Bitmap.createScaledBitmap(small, small.width / 2, small.height / 2, true)
     }
-    small = Bitmap.createScaledBitmap(small, SIDE, SIDE, true)
-    val pixels = IntArray(SIDE * SIDE)
-    small.getPixels(pixels, 0, SIDE, 0, 0, SIDE, SIDE)
+    small = Bitmap.createScaledBitmap(small, size, size, true)
+    val pixels = IntArray(size * size)
+    small.getPixels(pixels, 0, size, 0, 0, size, size)
 
-    val sigma = BLUR * SIDE
-    val radius = ceil(sigma * 2.5f).toInt()
-    val weights = FloatArray(radius * 2 + 1) {
-        val away = (it - radius) / sigma
-        exp(-0.5f * away * away)
-    }
-    val total = weights.sum()
     var channels = Array(3) { channel ->
-        FloatArray(SIDE * SIDE) { (pixels[it] shr (16 - channel * 8) and 0xFF).toFloat() }
+        FloatArray(size * size) { (pixels[it] shr (16 - channel * 8) and 0xFF).toFloat() }
     }
-    // Along the rows, then along the columns. Edge pixels repeat past the edge.
-    for (down in listOf(false, true)) {
-        channels = Array(3) { channel ->
-            val from = channels[channel]
-            FloatArray(SIDE * SIDE) { at ->
-                val x = at % SIDE
-                val y = at / SIDE
-                var sum = 0f
-                for (i in weights.indices) {
-                    val other = ((if (down) y else x) + i - radius).coerceIn(0, SIDE - 1)
-                    sum += weights[i] * from[if (down) other * SIDE + x else y * SIDE + other]
+    if (level > 0) {
+        val sigma = BLUR * size * level / MAX_BLUR
+        val radius = ceil(sigma * 2.5f).toInt()
+        val weights = FloatArray(radius * 2 + 1) {
+            val away = (it - radius) / sigma
+            exp(-0.5f * away * away)
+        }
+        val total = weights.sum()
+        // Along the rows, then along the columns. Edge pixels repeat past the edge.
+        for (down in listOf(false, true)) {
+            channels = Array(3) { channel ->
+                val from = channels[channel]
+                FloatArray(size * size) { at ->
+                    val x = at % size
+                    val y = at / size
+                    var sum = 0f
+                    for (i in weights.indices) {
+                        val other = ((if (down) y else x) + i - radius).coerceIn(0, size - 1)
+                        sum += weights[i] * from[if (down) other * size + x else y * size + other]
+                    }
+                    sum / total
                 }
-                sum / total
             }
         }
     }
-    val out = IntArray(SIDE * SIDE) { at ->
+    val out = IntArray(size * size) { at ->
         val red = channels[0][at] * SHADE
         val green = channels[1][at] * SHADE
         val blue = channels[2][at] * SHADE
@@ -89,7 +101,7 @@ fun backdrop(cover: Bitmap): ImageBitmap? {
         val dim = if (light > MAX_LIGHT) MAX_LIGHT / light else 1f
         android.graphics.Color.rgb((red * dim).roundToInt(), (green * dim).roundToInt(), (blue * dim).roundToInt())
     }
-    return Bitmap.createBitmap(out, SIDE, SIDE, Bitmap.Config.ARGB_8888).asImageBitmap()
+    return Bitmap.createBitmap(out, size, size, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 /** Fills the area with [image], cut at the sides or ends like a picture that covers the screen. */

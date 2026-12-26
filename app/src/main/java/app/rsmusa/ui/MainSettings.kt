@@ -402,6 +402,8 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
         }
         SettingsAt.NOW_PLAYING -> SettingsPage(at.title, back) {
             for (option in NowPlayingLook.behaviour) OptionRow(option.title, null, option.on, option::use)
+            BlurRow()
+            for (option in NowPlayingLook.screen) OptionRow(option.title, null, option.on, option::use)
             SettingsLine()
             Section("Show/hide/customize")
             for (option in NowPlayingLook.options) OptionRow(option.title, null, option.on, option::use)
