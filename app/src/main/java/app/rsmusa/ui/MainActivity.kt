@@ -1,5 +1,6 @@
 package app.rsmusa.ui
 
+import android.Manifest
 import android.content.Intent
 import android.graphics.Color.TRANSPARENT
 import android.net.Uri
@@ -39,6 +40,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Not again when the screen is only rebuilt.
         if (savedInstanceState == null) ShowPlaylist.from(intent)
+        // For the playback notification. Android shows nothing once it has been answered for good.
+        if (savedInstanceState == null) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
         enableEdgeToEdge(SystemBarStyle.dark(TRANSPARENT), SystemBarStyle.dark(TRANSPARENT))
         setContent {
             CompositionLocalProvider(LocalIndication provides GreenPress) {
