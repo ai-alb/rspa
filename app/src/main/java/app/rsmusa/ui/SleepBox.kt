@@ -16,12 +16,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -172,17 +177,23 @@ private fun SongsEntry(onBack: () -> Unit, onSet: (Int, Boolean) -> Unit) {
 /** A field for up to three digits. */
 @Composable
 private fun DigitField(value: String, hint: String, onChange: (String) -> Unit) {
+    val text = rememberTextFieldState(value)
+    LaunchedEffect(text) {
+        snapshotFlow { text.text.toString() }.collect { onChange(it) }
+    }
     BasicTextField(
-        value,
-        { new -> onChange(new.filter { it in '0'..'9' }.take(3)) },
-        Modifier.width(shot(150f)).border(shot(3f), SleepEdge, RoundedCornerShape(shot(10f))).padding(vertical = shot(30f)),
+        state = text,
+        modifier = Modifier.width(shot(150f)).border(shot(3f), SleepEdge, RoundedCornerShape(shot(10f))).padding(vertical = shot(30f)),
+        inputTransformation = InputTransformation {
+            if (length > 3 || !asCharSequence().all { it in '0'..'9' }) revertAllChanges()
+        },
         textStyle = TextStyle(color = Color.White, fontSize = shotText(44f), textAlign = TextAlign.Center),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(Green),
-        decorationBox = { field ->
+        decorator = { field ->
             Box(contentAlignment = Alignment.Center) {
-                if (value.isEmpty()) Label(hint, size = shotText(40f), color = Grey)
+                if (text.text.isEmpty()) Label(hint, size = shotText(40f), color = Grey)
                 field()
             }
         },
