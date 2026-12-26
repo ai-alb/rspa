@@ -3,10 +3,18 @@ package app.rsmusa.ui
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.widget.Toast
 import app.rsmusa.data.Song
+import java.io.File
+
+/**
+ * Material Files cannot list a folder from the address Android's own Files takes. It reads this
+ * extra first: the folder as a "file:" address.
+ */
+private const val MATERIAL_FILES_PATH = "me.zhanghai.android.files.extra.PATH_URI"
 
 /**
  * Shows [folder] in the phone's file manager. No public request can mark one file there, so for a
@@ -25,6 +33,7 @@ fun openInFileManager(context: Context, folder: String) {
     // No permission flag: we hold none on this address, and asking to pass one on is refused.
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
+        .putExtra(MATERIAL_FILES_PATH, Uri.fromFile(File(folder)).toString())
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
         context.startActivity(intent)
