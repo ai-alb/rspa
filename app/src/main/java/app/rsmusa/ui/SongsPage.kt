@@ -131,7 +131,7 @@ fun SongsPage(
                 Label(
                     when {
                         list == null -> "Loading\u2026"
-                        query.isBlank() && songs?.folders?.isEmpty() == true -> "No folder chosen. Pick folders in settings."
+                        query.isBlank() && songs?.folders != null && songs.list.isEmpty() -> "No songs in the chosen folders."
                         else -> "No songs found"
                     },
                     Modifier.align(Alignment.Center),
@@ -180,7 +180,7 @@ fun SongsPage(
     if (settings) {
         SettingsDialog(state, songs, onPick = { picking = true }) { settings = false }
     }
-    if (picking) songs?.let { library -> FolderPicker(library) { picking = false } }
+    if (picking) FolderPicker { picking = false }
 }
 
 fun idsOf(list: List<Song>?): LongArray = LongArray(list?.size ?: 0) { list?.get(it)?.id ?: 0L }
@@ -437,13 +437,8 @@ fun SettingsDialog(state: PlayState, library: Songs?, onPick: () -> Unit, onClos
                 .padding(20.dp),
         ) {
             Label("Music folders", size = 16.sp, bold = true)
-            val only = library?.folders != null
-            Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Choice("All folders", !only) { Library.chooseFolders(false, Library.chosenFolders) }
-                Choice("Chosen folders", only) {
-                    Library.chooseFolders(true, Library.chosenFolders)
-                    onPick()
-                }
+            Row(Modifier.padding(vertical = 10.dp)) {
+                Choice("Folders to scan", false, onPick)
             }
             Label("Song names", size = 16.sp, bold = true)
             val context = LocalContext.current

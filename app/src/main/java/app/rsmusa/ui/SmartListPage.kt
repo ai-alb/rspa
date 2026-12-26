@@ -209,5 +209,5 @@ fun SmartListPage(
     if (settings) {
         SettingsDialog(state, library, onPick = { picking = true }) { settings = false }
     }
-    if (picking) library?.let { songs -> FolderPicker(songs) { picking = false } }
+    if (picking) FolderPicker { picking = false }
 }

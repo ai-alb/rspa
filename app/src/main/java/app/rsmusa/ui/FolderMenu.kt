@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import app.rsmusa.data.Library
 import app.rsmusa.play.Playback
 
 /** The menu of a folder held down in the folder list. */
@@ -42,14 +43,23 @@ fun FolderMenu(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = shot(24f)),
         ) {
             if (onSetMain == null) {
-                MenuItem(Icons.Edit, "Rename this folder", start, soon)
+                MenuItem(Icons.Edit, "Rename this folder", start) {
+                    onClose()
+                    ToRename.ask(folder.path)
+                }
             } else {
                 MenuItem(Icons.FolderOutline, "Set as main music folder", start) {
                     onClose()
                     onSetMain()
                 }
             }
-            MenuItem(Icons.Cancel, "Exclude this folder from scanning", start, soon)
+            MenuItem(Icons.Cancel, "Exclude this folder from scanning", start) {
+                onClose()
+                val path = folder.path
+                ToConfirm.ask("Exclude \"${path.substringAfterLast('/')}\" from scanning? The files stay.") {
+                    Library.setFolders(Library.chosenFolders, Library.excludedFolders + path)
+                }
+            }
             MenuDivider(inset = 76f)
             MenuItem(Icons.Shuffle, "Shuffle and play", start) { act(true) { Playback.shuffleAll(it, folder.name) } }
             MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", start, soon)

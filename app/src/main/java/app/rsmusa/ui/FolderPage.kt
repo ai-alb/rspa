@@ -309,7 +309,7 @@ fun FolderPage(
     if (settings) {
         SettingsDialog(state, library, onPick = { picking = true }) { settings = false }
     }
-    if (picking) library?.let { songs -> FolderPicker(songs) { picking = false } }
+    if (picking) FolderPicker { picking = false }
 }
 
 /** The folder's own name; the top of a storage has a plain name instead. */

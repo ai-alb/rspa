@@ -39,7 +39,7 @@ import app.rsmusa.play.PlaybackService
 
 private val ScanBar = Color(0xFF3A5F46)
 
-private enum class Open { MENU, SLEEP, SCAN, SETTINGS, FOLDERS }
+private enum class Open { MENU, SLEEP, SCAN, SETTINGS, FOLDERS, EXCLUDED }
 
 /** The bottom bar's menu and the boxes opened from it. [onClose] is called when all are closed. */
 @Composable
@@ -55,9 +55,15 @@ fun AppMenu(state: PlayState, onClose: () -> Unit) {
             onClose = onClose,
         )
         Open.SLEEP -> SleepBox(onClose)
-        Open.SCAN -> ScanBox(onSettings = { open = Open.SETTINGS }, onClose)
+        Open.SCAN -> ScanBox(
+            onSettings = { open = Open.SETTINGS },
+            onFolders = { open = Open.FOLDERS },
+            onExcluded = { open = Open.EXCLUDED },
+            onClose = onClose,
+        )
         Open.SETTINGS -> SettingsDialog(state, library, onPick = { open = Open.FOLDERS }, onClose = onClose)
-        Open.FOLDERS -> library?.let { songs -> FolderPicker(songs, onClose) }
+        Open.FOLDERS -> FolderPicker(onClose = onClose)
+        Open.EXCLUDED -> FolderPicker(excluded = true, onClose = onClose)
     }
 }
 
@@ -103,7 +109,12 @@ private fun MenuList(
 
 /** Looks for new and removed files, and says how many songs the library holds. */
 @Composable
-private fun ScanBox(onSettings: () -> Unit, onClose: () -> Unit) {
+private fun ScanBox(
+    onSettings: () -> Unit,
+    onFolders: () -> Unit,
+    onExcluded: () -> Unit,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
     val library by Library.songs.collectAsStateWithLifecycle()
     val scanning by Library.scanning.collectAsStateWithLifecycle()
@@ -136,9 +147,9 @@ private fun ScanBox(onSettings: () -> Unit, onClose: () -> Unit) {
         Box(Modifier.height(shot(30f)))
         ScanLine("Total songs in library: $total")
         ScanLine("Total accessible songs in library: $shown")
-        ScanLine("Excluded or missing: ${total - shown}") { later(context) }
+        ScanLine("Excluded or missing: ${total - shown}", onExcluded)
         val folders = library?.folders?.size?.toString() ?: "All"
-        ScanLine("Folders to scan: $folders", onSettings)
+        ScanLine("Folders to scan: $folders", onFolders)
         Box(Modifier.fillMaxWidth().height(shot(150f)), contentAlignment = Alignment.CenterEnd) {
             Box(Modifier.clickable(onClick = onClose).padding(horizontal = shot(52f), vertical = shot(30f))) {
                 Label("CLOSE", color = Green, size = shotText(38f), bold = true)

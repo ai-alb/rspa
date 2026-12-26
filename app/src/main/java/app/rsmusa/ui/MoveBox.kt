@@ -66,13 +66,20 @@ object ToMove {
     }
 }
 
-private class Storage(val name: String, val top: File)
+class Storage(val name: String, val top: File)
 
-private fun storages(context: Context): List<Storage> =
+fun storages(context: Context): List<Storage> =
     context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { volume ->
         val top = volume.directory ?: return@mapNotNull null
         Storage(if (volume.isPrimary) "Internal Storage" else volume.getDescription(context), top)
     }
+
+/** Where [path] is, said with the storage's name: `128 GB › Music › Hindi`. */
+fun shownFolder(storage: Storage?, path: String): String {
+    if (storage == null) return path
+    val parts = path.removePrefix(storage.top.path).split('/').filter { it.isNotEmpty() }
+    return (listOf(storage.name) + parts).joinToString(" › ")
+}
 
 /** First the storage is picked, then the folder in it. While files move, their count is shown. */
 @Composable
@@ -86,23 +93,50 @@ fun MoveBox() {
         }
         return
     }
+    ToRename.asked?.let {
+        RenameBox(it)
+        return
+    }
     val ask = ToMove.asked ?: return
-    var storage by remember(ask) { mutableStateOf<Storage?>(null) }
-    val chosen = storage
-    if (chosen == null) StorageBox { storage = it } else key(chosen) { Folders(ask, chosen) { storage = null } }
-}
-
-@Composable
-private fun StorageBox(onPick: (Storage) -> Unit) {
     val context = LocalContext.current
     val all = remember { storages(context) }
-    BackHandler(onBack = ToMove::done)
+    var storage by remember(ask) { mutableStateOf<Storage?>(null) }
+    val chosen = storage
+    if (chosen == null) {
+        StorageBox("Move to a folder", all, onPick = { storage = it }, onClose = ToMove::done)
+    } else {
+        key(chosen) {
+            FolderList(
+                chosen,
+                chosen.top,
+                "USE THIS FOLDER",
+                newFolder = true,
+                onUse = { dir ->
+                    ToMove.done()
+                    move(context.applicationContext, ask, dir)
+                },
+                onLeave = { storage = null },
+            )
+        }
+    }
+}
+
+/** The bottom box of storages. [onAll], where given, is the choice of every folder. */
+@Composable
+fun StorageBox(
+    title: String,
+    all: List<Storage>,
+    onPick: (Storage) -> Unit,
+    onClose: () -> Unit,
+    onAll: (() -> Unit)? = null,
+) {
+    BackHandler(onBack = onClose)
     Box(
         Modifier
             .fillMaxSize()
             .background(Color(0x99000000))
             .noSwipe()
-            .pointerInput(Unit) { detectTapGestures { ToMove.done() } },
+            .pointerInput(Unit) { detectTapGestures { onClose() } },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
@@ -113,7 +147,7 @@ private fun StorageBox(onPick: (Storage) -> Unit) {
                 .navigationBarsPadding()
                 .padding(shot(50f)),
         ) {
-            Label("Move to a folder", size = shotText(44f), bold = true)
+            Label(title, size = shotText(44f), bold = true)
             Label("Select a folder from:", Modifier.padding(top = shot(60f), start = shot(40f)), size = shotText(34f))
             Row(
                 Modifier.fillMaxWidth().padding(vertical = shot(40f)),
@@ -131,19 +165,40 @@ private fun StorageBox(onPick: (Storage) -> Unit) {
                     }
                 }
             }
+            if (onAll != null) {
+                Box(
+                    Modifier
+                        .padding(start = shot(40f), bottom = shot(20f))
+                        .border(shot(3f), Edge, RoundedCornerShape(shot(12f)))
+                        .clickable(onClick = onAll)
+                        .padding(horizontal = shot(45f), vertical = shot(28f)),
+                ) {
+                    Label("Scan all folders", size = shotText(34f), medium = true)
+                }
+            }
         }
     }
 }
 
-/** The folders of one storage, read straight from the disk: only folders, so that it is quick. */
+/**
+ * The folders in [from] and below, read straight from the disk: only folders, so that it is quick.
+ * [button] takes the folder that is open, which cannot be [from] itself. Back from [from] leaves.
+ */
 @Composable
-private fun Folders(ask: ToMove.Ask, storage: Storage, onLeave: () -> Unit) {
+fun FolderList(
+    storage: Storage,
+    from: File,
+    button: String,
+    newFolder: Boolean,
+    onUse: (File) -> Unit,
+    onLeave: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var dir by remember { mutableStateOf(storage.top) }
+    var dir by remember { mutableStateOf(from) }
     var made by remember { mutableIntStateOf(0) }
     var naming by remember { mutableStateOf(false) }
-    val top = dir == storage.top
+    val top = dir == from
     val folders by produceState<List<File>?>(null, dir, made) {
         value = null
         value = withContext(Dispatchers.IO) {
@@ -153,7 +208,7 @@ private fun Folders(ask: ToMove.Ask, storage: Storage, onLeave: () -> Unit) {
     }
     fun up() {
         val parent = dir.parentFile
-        if (dir == storage.top || parent == null) {
+        if (dir == from || parent == null) {
             onLeave()
         } else {
             dir = parent
@@ -172,12 +227,11 @@ private fun Folders(ask: ToMove.Ask, storage: Storage, onLeave: () -> Unit) {
             Box(Modifier.size(shot(130f)).clickable(onClickLabel = "Back") { up() }, Alignment.Center) {
                 Image(Icons.Back, "Back", Modifier.size(shot(62f)), colorFilter = ColorFilter.tint(Color.White))
             }
-            Label(if (top) storage.name else dir.name, Modifier.weight(1f), size = shotText(48f), medium = true)
-            BoxButton("NEW FOLDER") { naming = true }
+            Label(if (dir == storage.top) storage.name else dir.name, Modifier.weight(1f), size = shotText(48f), medium = true)
+            if (newFolder) BoxButton("NEW FOLDER") { naming = true }
         }
-        val path = dir.path.removePrefix(storage.top.path).split('/').filter { it.isNotEmpty() }
         Label(
-            (listOf(storage.name) + path).joinToString(" › "),
+            shownFolder(storage, dir.path),
             Modifier.padding(horizontal = shot(50f), vertical = shot(20f)),
             size = shotText(34f),
             color = PathBlue,
@@ -212,15 +266,11 @@ private fun Folders(ask: ToMove.Ask, storage: Storage, onLeave: () -> Unit) {
                 .fillMaxWidth()
                 .padding(shot(30f))
                 .background(if (top) Color(0xFF333333) else Green, round)
-                .clickable(enabled = !top) {
-                    val target = dir
-                    ToMove.done()
-                    move(context.applicationContext, ask, target)
-                }
+                .clickable(enabled = !top) { onUse(dir) }
                 .padding(vertical = shot(34f)),
             contentAlignment = Alignment.Center,
         ) {
-            Label("USE THIS FOLDER", size = shotText(36f), color = if (top) Grey else Color.Black, medium = true)
+            Label(button, size = shotText(36f), color = if (top) Grey else Color.Black, medium = true)
         }
     }
     if (naming) {
@@ -245,6 +295,52 @@ private fun Folders(ask: ToMove.Ask, storage: Storage, onLeave: () -> Unit) {
             hint = "Name of folder",
             onClose = { naming = false },
         )
+    }
+}
+
+/** "Rename this folder": the folder waiting for its new name. */
+object ToRename {
+    var asked by mutableStateOf<String?>(null)
+        private set
+
+    fun ask(path: String) {
+        asked = path
+    }
+
+    fun done() {
+        asked = null
+    }
+}
+
+@Composable
+private fun RenameBox(path: String) {
+    val app = LocalContext.current.applicationContext
+    val old = path.substringAfterLast('/')
+    NameBox(
+        onName = { name ->
+            ToRename.done()
+            if (name != old) rename(app, path, name)
+        },
+        title = "Rename folder",
+        start = old,
+        ok = "RENAME",
+        hint = "Name of folder",
+        onClose = ToRename::done,
+    )
+}
+
+private fun rename(app: Context, path: String, name: String) {
+    Library.renameFolder(path, name) { result ->
+        Playback.renumber(result.ids)
+        Playback.forget(result.gone)
+        if (result.failed == 0) {
+            val main = TabSettings.mainFolder
+            if (main == path || main.startsWith("$path/")) {
+                TabSettings.setMain(path.substringBeforeLast('/') + "/" + name + main.removePrefix(path))
+            }
+        }
+        val said = if (result.failed == 0) "Done" else "Folder not renamed"
+        Toast.makeText(app, said, Toast.LENGTH_SHORT).show()
     }
 }
 

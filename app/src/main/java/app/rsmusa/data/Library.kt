@@ -28,8 +28,10 @@ import kotlin.coroutines.resume
  * The library, sorted by title. [list] is what is shown: the songs in [folders] and below, or all of
  * them when [folders] is null. [all] and [byId] keep every song, so a playing queue stays whole.
  */
-class Songs(val all: List<Song>, val folders: Set<String>?) {
-    val list: List<Song> = if (folders == null) all else all.filter { inFolders(it.path, folders) }
+class Songs(val all: List<Song>, val folders: Set<String>?, excluded: Set<String>) {
+    val list: List<Song> = all.filter {
+        (folders == null || inFolders(it.path, folders)) && !inFolders(it.path, excluded)
+    }
     val byId: Map<Long, Song> = all.associateBy { it.id }
     val totalMs: Long = list.sumOf { it.durationMs }
 }
@@ -89,15 +91,22 @@ object Library {
     private lateinit var prefs: SharedPreferences
     /** The chosen folders, or null for all. Guarded by this object's lock. */
     private var folders: Set<String>? = null
-    /** Kept while all folders are shown, so that the choice is still there later. */
+    /** The folders music is shown from; empty for all. */
     var chosenFolders: Set<String> = emptySet()
+        private set
+    /** Folders left out, with all below them. */
+    var excludedFolders: Set<String> = emptySet()
         private set
 
     fun init(app: Context) {
         context = app
         prefs = app.getSharedPreferences("library", Context.MODE_PRIVATE)
-        chosenFolders = prefs.getStringSet("folders", null)?.toSet().orEmpty()
-        folders = if (prefs.getBoolean("chosen", false)) chosenFolders else null
+        // Before v1.25 a choice could be kept while all folders were shown.
+        if (prefs.getBoolean("chosen", false)) {
+            chosenFolders = prefs.getStringSet("folders", null)?.toSet().orEmpty()
+        }
+        folders = chosenFolders.ifEmpty { null }
+        excludedFolders = prefs.getStringSet("excluded", null)?.toSet().orEmpty()
         db = Db(app)
         // Taken here, not inside the coroutine, so that a scan cannot start before the load.
         scanLock.tryLock()
@@ -205,23 +214,7 @@ object Library {
                     val shared = (users[song.path.substringBeforeLast('.')] ?: 0) > 1
                     Mover.move(song, dir, shared)?.let { paths[song.path] = it }
                 }
-                if (paths.isNotEmpty()) {
-                    Stats.moved(paths)
-                    Playlists.moved(paths)
-                    val indexed = index(paths.keys + paths.values)
-                    scan()
-                    val now = _songs.value?.all.orEmpty().associateBy { it.path }
-                    for (song in wanted) {
-                        val new = paths[song.path] ?: continue
-                        val found = now[new]
-                        if (found == null) {
-                            // Not listed yet is not the same as not listed: only after a full answer.
-                            if (indexed) gone.add(song.id)
-                        } else if (found.id != song.id) {
-                            ids[song.id] = found.id
-                        }
-                    }
-                }
+                follow(wanted, paths, ids, gone)
             } catch (e: Exception) {
                 ErrorLog.add("move not finished", e)
             } finally {
@@ -231,6 +224,70 @@ object Library {
             }
             val result = Moved(ids, gone, wanted.size - paths.size)
             withContext(Dispatchers.Main) { onDone(result) }
+        }
+    }
+
+    /**
+     * Renames the folder at [path] to [name]. Nothing is overwritten. Everything kept by path
+     * follows. [onDone] runs on the main thread; [Moved.failed] is 1 if the folder kept its name.
+     */
+    fun renameFolder(path: String, name: String, onDone: (Moved) -> Unit) {
+        _moving.value = "Renaming\u2026"
+        scope.launch {
+            val ids = HashMap<Long, Long>()
+            val gone = HashSet<Long>()
+            var renamed = false
+            scanLock.lock()
+            try {
+                val from = File(path)
+                val to = File(from.parentFile, name)
+                val taken = to.exists() && !to.path.equals(path, ignoreCase = true)
+                val valid = '/' !in name && name != "." && name != ".."
+                if (valid && from.isDirectory && !taken && from.renameTo(to)) {
+                    renamed = true
+                    fun now(old: String) =
+                        if (old == path || old.startsWith("$path/")) to.path + old.removePrefix(path) else old
+                    setFolders(chosenFolders.map(::now).toSet(), excludedFolders.map(::now).toSet())
+                    val inside = _songs.value?.all.orEmpty().filter { it.path.startsWith("$path/") }
+                    follow(inside, inside.associate { it.path to now(it.path) }, ids, gone)
+                }
+            } catch (e: Exception) {
+                ErrorLog.add("folder not renamed: $path", e)
+            } finally {
+                _scanning.value = null
+                scanLock.unlock()
+                _moving.value = null
+            }
+            val result = Moved(ids, gone, if (renamed) 0 else 1)
+            withContext(Dispatchers.Main) { onDone(result) }
+        }
+    }
+
+    /**
+     * After files of [songs] changed place ([paths]: old to new): carries over what is kept by path,
+     * reads the library afresh and notes the songs Android gave a new id or lost. Needs the scan lock.
+     */
+    private suspend fun follow(
+        songs: List<Song>,
+        paths: Map<String, String>,
+        ids: HashMap<Long, Long>,
+        gone: HashSet<Long>,
+    ) {
+        if (paths.isEmpty()) return
+        Stats.moved(paths)
+        Playlists.moved(paths)
+        val indexed = index(paths.keys + paths.values)
+        scan()
+        val now = _songs.value?.all.orEmpty().associateBy { it.path }
+        for (song in songs) {
+            val new = paths[song.path] ?: continue
+            val found = now[new]
+            if (found == null) {
+                // Not listed yet is not the same as not listed: only after a full answer.
+                if (indexed) gone.add(song.id)
+            } else if (found.id != song.id) {
+                ids[song.id] = found.id
+            }
         }
     }
 
@@ -245,18 +302,23 @@ object Library {
             }
         } != null
 
-    /** Shows only the chosen folders ([only]) or all of them. No file is touched. */
+    /** Shows the [chosen] folders, all if there are none, without the [excluded] ones. No file is touched. */
     @Synchronized
-    fun chooseFolders(only: Boolean, chosen: Set<String>) {
+    fun setFolders(chosen: Set<String>, excluded: Set<String>) {
         chosenFolders = chosen
-        folders = if (only) chosen else null
-        prefs.edit().putBoolean("chosen", only).putStringSet("folders", chosen).apply()
-        _songs.value?.let { _songs.value = Songs(it.all, folders) }
+        excludedFolders = excluded
+        folders = chosen.ifEmpty { null }
+        prefs.edit()
+            .putBoolean("chosen", chosen.isNotEmpty())
+            .putStringSet("folders", chosen)
+            .putStringSet("excluded", excluded)
+            .apply()
+        _songs.value?.let { _songs.value = Songs(it.all, folders, excludedFolders) }
     }
 
     @Synchronized
     private fun publish(all: List<Song>) {
-        _songs.value = Songs(all, folders)
+        _songs.value = Songs(all, folders, excludedFolders)
     }
 
     private suspend fun scan() {
