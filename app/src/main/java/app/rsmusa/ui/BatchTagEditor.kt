@@ -168,6 +168,7 @@ private fun BatchPage(songs: List<Song>, filled: Map<String, String>) {
     var preview by remember(songs) { mutableStateOf<Bitmap?>(null) }
     var changing by remember(songs) { mutableStateOf(false) }
     var finding by remember(songs) { mutableStateOf(false) }
+    var answer by remember(songs) { mutableStateOf<String?>(null) }
 
     fun changes(): Map<String, String> = buildMap {
         SHARED_FIELDS.forEachIndexed { i, (name, _) ->
@@ -278,6 +279,13 @@ private fun BatchPage(songs: List<Song>, filled: Map<String, String>) {
             ) {
                 Label("FIND TAGS ONLINE", size = shotText(36f), color = Green, medium = true, spacing = shotText(3f))
             }
+            TagLlmButtons(songs) { pasted ->
+                if (changes().isEmpty() && newCover == null) {
+                    answer = pasted
+                } else {
+                    ToConfirm.ask("Discard changes?") { answer = pasted }
+                }
+            }
             Label(
                 "For the following tags, some or all songs may have different values. If you write a value of a " +
                     "tag it will be applied to all songs. If you don\u2019t want to change a tag, then keep it blank.",
@@ -298,5 +306,6 @@ private fun BatchPage(songs: List<Song>, filled: Map<String, String>) {
         CoverChangeBox(songs.first().copy(title = ""), take) { changing = false }
     }
     if (finding) BatchTagsOnline(songs) { finding = false }
+    answer?.let { TagsLlm(songs, it) { answer = null } }
     if (!understood) Attention(songs.size) { understood = true }
 }

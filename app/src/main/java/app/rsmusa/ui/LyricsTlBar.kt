@@ -26,19 +26,17 @@ fun LyricsTlBar(song: Song, lines: List<LyricLine>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-    val clipboard = { context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        TextButton("LLM copy") {
+        LlmButton("LLM copy") {
             val text = LyricsTl.request(song.path, song.title, song.artist, lines)
-            clipboard().setPrimaryClip(ClipData.newPlainText("lyrics", text))
+            copyText(context, "lyrics", text)
             say("Copied ${LyricsTl.usable(lines).size} lines with the prompt. Paste into your LLM, copy its answer, press LLM paste")
         }
-        TextButton("LLM paste") {
-            val text = clipboard().primaryClip?.takeIf { it.itemCount > 0 }
-                ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+        LlmButton("LLM paste") {
+            val text = pastedText(context)
             if (text.isBlank()) {
                 say("Nothing to paste. Copy the answer of the LLM first")
-                return@TextButton
+                return@LlmButton
             }
             scope.launch {
                 val result = withContext(Dispatchers.IO) { LyricsTl.apply(song.path, lines, text) }
@@ -49,8 +47,17 @@ fun LyricsTlBar(song: Song, lines: List<LyricLine>) {
     }
 }
 
+private fun clipboard(context: Context) = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
+internal fun copyText(context: Context, label: String, text: String) =
+    clipboard(context).setPrimaryClip(ClipData.newPlainText(label, text))
+
+/** The text on the clipboard, empty when there is none. */
+internal fun pastedText(context: Context): String = clipboard(context).primaryClip
+    ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+
 @Composable
-private fun TextButton(name: String, onClick: () -> Unit) {
+internal fun LlmButton(name: String, onClick: () -> Unit) {
     Label(
         name,
         Modifier.clickable(onClick = onClick).padding(horizontal = shot(36f), vertical = shot(20f)),

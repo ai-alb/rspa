@@ -162,6 +162,7 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
     var changing by remember { mutableStateOf(ToEdit.picture) }
     var words by remember { mutableStateOf(false) }
     var finding by remember { mutableStateOf(false) }
+    var answer by remember { mutableStateOf<String?>(null) }
 
     fun field(name: String) = fields[FIELDS.indexOfFirst { it.first == name }]
 
@@ -282,6 +283,13 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
                     spacing = shotText(3f),
                 )
             }
+            TagLlmButtons(listOf(song)) { pasted ->
+                if (changes().isEmpty() && newCover == null) {
+                    answer = pasted
+                } else {
+                    ToConfirm.ask("Discard changes?") { answer = pasted }
+                }
+            }
             Spacer(Modifier.height(shot(10f)))
             FIELDS.forEachIndexed { i, (_, name) -> TagField(name, fields[i]) }
         }
@@ -294,6 +302,7 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
         CoverChangeBox(song, take) { changing = false }
     }
     if (words) LyricsEditor(song, inTag = true) { words = false }
+    answer?.let { TagsLlm(listOf(song), it) { answer = null } }
     if (finding) {
         TagsOnline(
             field("ARTIST").text.toString(),
