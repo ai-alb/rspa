@@ -86,7 +86,10 @@ class CoverPresses(private val context: Context) {
                     held = null
                     viewing = song
                 }
-                TapLine("Change album art") { later(context) }
+                TapLine("Change album art") {
+                    held = null
+                    ToEdit.ask(song, changeArt = true)
+                }
                 TapLine("When I tap on Album Art\u2026") {
                     held = null
                     choosing = true

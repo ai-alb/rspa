@@ -446,7 +446,7 @@ private fun Options(
 }
 
 @Composable
-private fun CheckMark(on: Boolean) {
+fun CheckMark(on: Boolean) {
     val box = RoundedCornerShape(shot(6f))
     val look = if (on) Modifier.background(Green, box) else Modifier.border(shot(5f), Grey, box)
     Box(Modifier.size(shot(48f)).then(look), contentAlignment = Alignment.Center) {

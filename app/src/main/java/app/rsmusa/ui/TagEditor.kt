@@ -61,7 +61,12 @@ object ToEdit {
     var song by mutableStateOf<Song?>(null)
         private set
 
-    fun ask(of: Song) {
+    /** The editor is to open with "Change album art" already up. */
+    var picture = false
+        private set
+
+    fun ask(of: Song, changeArt: Boolean = false) {
+        picture = changeArt
         song = of
     }
 
@@ -130,7 +135,7 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
     // What the check mark is to do with the picture, if anything.
     var newCover by remember { mutableStateOf<CoverEdit?>(null) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
-    var changing by remember { mutableStateOf(false) }
+    var changing by remember { mutableStateOf(ToEdit.picture) }
     var words by remember { mutableStateOf(false) }
 
     /** Only the fields typed in: the others are left exactly as the file has them. */
@@ -221,7 +226,7 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
             preview = picked.preview
             newCover = picked.edit
         }
-        CoverChangeBox(take) { changing = false }
+        CoverChangeBox(song, take) { changing = false }
     }
     if (words) LyricsEditor(song, inTag = true) { words = false }
 }
