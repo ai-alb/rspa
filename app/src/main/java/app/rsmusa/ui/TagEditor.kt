@@ -187,19 +187,46 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
         }
     }
 
+    // Typed fields only; a picked picture is not kept.
+    val key = "tags:${song.path}"
+    KeepDraft(
+        key,
+        original = { tags[it].orEmpty() },
+        changed = {
+            buildMap {
+                FIELDS.forEachIndexed { i, (name, _) ->
+                    val had = tags[name].orEmpty()
+                    val now = fields[i].text.toString()
+                    if (now != had) put(name, had to now)
+                }
+            }
+        },
+        restore = { kept -> kept.forEach { (name, value) -> field(name).setTextAndPlaceCursorAtEnd(value) } },
+    )
+
+    fun discard() {
+        Drafts.clear(context, key)
+        ToEdit.done()
+    }
+
     fun leave() {
-        if (changes().isEmpty() && newCover == null) ToEdit.done() else ToConfirm.ask("Discard changes?", ToEdit::done)
+        if (changes().isEmpty() && newCover == null) discard() else ToConfirm.ask("Discard changes?", ::discard)
     }
 
     fun save() {
         val changed = changes()
         val picture = newCover
         ToEdit.done()
-        if (changed.isEmpty() && picture == null) return
         val app = context.applicationContext
+        if (changed.isEmpty() && picture == null) {
+            Drafts.clear(app, key)
+            return
+        }
         val resume = Playback.hold(song.id)
         Library.retag(listOf(song), changed, picture) { done, _ ->
             Playback.reread(song.id, resume)
+            // Kept when refused, to be offered at the next opening.
+            if (done == 1) Drafts.clear(app, key)
             Toast.makeText(app, if (done == 1) "Done" else "Not saved", Toast.LENGTH_SHORT).show()
         }
     }

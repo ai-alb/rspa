@@ -112,9 +112,31 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
     var online by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
 
+    val key = "words:${if (draft.tag != null) "tag" else "lrc"}:${song.path}"
+    KeepDraft(
+        key,
+        original = { draft.text },
+        changed = {
+            val typed = text.text.toString()
+            if (typed == draft.text) emptyMap() else mapOf(WORDS to (draft.text to typed))
+        },
+        restore = { kept ->
+            text.edit {
+                replace(0, length, kept[WORDS].orEmpty())
+                selection = TextRange(0)
+            }
+        },
+    )
+
+    // Saved or given up: nothing is left to offer back.
+    fun close() {
+        Drafts.clear(context, key)
+        onClose()
+    }
+
     // Typed words are not thrown away without asking.
     fun leave() {
-        if (text.text.toString() == draft.text) onClose() else ToConfirm.ask("Discard changes?", onClose)
+        if (text.text.toString() == draft.text) close() else ToConfirm.ask("Discard changes?", ::close)
     }
 
     // Words found online go into the editor only; the check mark still saves them.
@@ -146,7 +168,7 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
                 // Kept open when refused, so that the typed words are not lost.
                 if (done) {
                     lyricsSaves++
-                    onClose()
+                    close()
                 }
             }
             return
@@ -157,7 +179,7 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
             Toast.makeText(context, if (done) "Done" else "Not saved", Toast.LENGTH_SHORT).show()
             if (done) {
                 lyricsSaves++
-                onClose()
+                close()
             }
         }
     }
@@ -241,6 +263,8 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
         )
     }
 }
+
+private const val WORDS = "words"
 
 @Composable
 private fun RoundButton(icon: ImageVector, name: String, fill: Color, tint: Color, onClick: () -> Unit) {
