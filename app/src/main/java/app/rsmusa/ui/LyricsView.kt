@@ -47,6 +47,10 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -265,6 +269,8 @@ private fun Words(
                 }
             }
         }
+        // Songs with lines under the words get more room between one block and the next.
+        val spaced = lines.any { it.english != null && style.english || it.words != null && style.words }
         LazyColumn(
             Modifier.fillMaxSize().fadedEnds(),
             state = list,
@@ -273,11 +279,11 @@ private fun Words(
         ) {
             itemsIndexed(lines) { index, line ->
                 if (picked == null) {
-                    Line(line, index == current, style)
+                    Line(line, index == current, style, spaced)
                 } else {
                     val on = index in picked
                     PickRow(on, { onPicked(if (on) picked - index else picked + index) }) {
-                        Line(line, index == current, style, seeks = false)
+                        Line(line, index == current, style, spaced, seeks = false)
                     }
                 }
             }
@@ -286,8 +292,10 @@ private fun Words(
 }
 
 @Composable
-private fun Line(line: LyricLine, sung: Boolean, style: LyricsStyle, seeks: Boolean = true) {
+private fun Line(line: LyricLine, sung: Boolean, style: LyricsStyle, spaced: Boolean, seeks: Boolean = true) {
     val pixels = style.pixels
+    // As `rsmus`: under lines the words are smaller and the English line has the full size.
+    val own = if (spaced) pixels * 0.8f else pixels
     val at = line.atMs?.takeIf { seeks }
     val seek = if (at != null) Modifier.clickable { Playback.seekTo(at.coerceAtLeast(0)) } else Modifier
     val face = if (style.serif) FontFamily.Serif else FontFamily.SansSerif
@@ -299,6 +307,7 @@ private fun Line(line: LyricLine, sung: Boolean, style: LyricsStyle, seeks: Bool
     Column(
         Modifier
             .fillMaxWidth()
+            .padding(vertical = shot(if (spaced) pixels * 0.35f else 0f))
             .background(if (sung) Band else Color.Transparent)
             .then(seek)
             .padding(horizontal = shot(30f), vertical = shot(17f)),
@@ -308,8 +317,8 @@ private fun Line(line: LyricLine, sung: Boolean, style: LyricsStyle, seeks: Bool
             Modifier.fillMaxWidth(),
             style = TextStyle(
                 color = if (sung) Color.White else Other,
-                fontSize = shotText(pixels),
-                lineHeight = shotText(pixels * 1.21f),
+                fontSize = shotText(own),
+                lineHeight = shotText(own * 1.21f),
                 // Every line gets exactly that height, the first and last too.
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
                 fontWeight = if (sung) FontWeight.Bold else FontWeight.Normal,
@@ -317,15 +326,41 @@ private fun Line(line: LyricLine, sung: Boolean, style: LyricsStyle, seeks: Bool
                 textAlign = side,
             ),
         )
-        val small = TextStyle(fontSize = shotText(pixels * 0.68f), fontFamily = face, textAlign = side)
+        val small = TextStyle(fontSize = shotText(pixels), fontFamily = face, textAlign = side)
+        // Lines not being sung are fainter, each in its own colour.
+        val faint = if (sung) 1f else 0.7f
+        val apart = Modifier.fillMaxWidth().padding(top = shot(pixels * 0.1f))
         val english = line.english?.takeIf { style.english }
         if (english != null) {
-            BasicText(english, Modifier.fillMaxWidth(), style = small.copy(color = if (sung) Color.White else Other))
+            BasicText(english, apart, style = small.copy(color = English.copy(alpha = faint)))
         }
         val words = line.words?.takeIf { style.words }
         if (words != null) {
-            val pairs = words.split(';').joinToString("  \u00b7  ") { it.trim() }
-            BasicText(pairs, Modifier.fillMaxWidth(), style = small.copy(color = Grey))
+            BasicText(
+                wordList(words, faint),
+                apart,
+                style = small.copy(color = Meaning.copy(alpha = 0.55f * faint), fontSize = shotText(pixels * 0.8f)),
+            )
+        }
+    }
+}
+
+/** A light tint of the accent, as `rsmus` colours a translation. */
+private val English = Color(0xFFA8FAC5)
+private val SourceWord = Color(0xFFF5D08A)
+private val Meaning = Color.White
+
+/** `word = meaning ; ...` with each source word in its own colour; a line breaks only between pairs. */
+private fun wordList(words: String, faint: Float): AnnotatedString = buildAnnotatedString {
+    words.split(';').map { it.trim() }.filter { it.isNotEmpty() }.forEachIndexed { i, pair ->
+        if (i > 0) append("  \u00b7  ")
+        val whole = pair.replace(' ', '\u00a0')
+        val cut = whole.indexOf('=')
+        if (cut < 0) {
+            append(whole)
+        } else {
+            withStyle(SpanStyle(color = SourceWord.copy(alpha = faint))) { append(whole.substring(0, cut)) }
+            append(whole.substring(cut))
         }
     }
 }
