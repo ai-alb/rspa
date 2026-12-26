@@ -32,11 +32,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Song
+import app.rsmusa.data.Stats
 import app.rsmusa.play.Playback
 
 val Sheet = Color(0xFF212121)
 val Edge = Color(0xFF4D4D4D)
+private val ThinLine = Color(0xFF494949)
+private val ThickLine = Color(0xFF3C3C3C)
 
 /** A box over the page. Back or a tap outside closes it. */
 @Composable
@@ -85,8 +89,8 @@ fun MenuDivider(inset: Float = 0f, thick: Boolean = inset == 0f) {
         Modifier
             .padding(horizontal = shot(inset), vertical = shot(if (thick) 11f else 12f))
             .fillMaxWidth()
-            .height(shot(if (thick) 4f else 2f))
-            .background(Edge),
+            .height(shot(if (thick) 5f else 3f))
+            .background(if (thick) ThickLine else ThinLine),
     )
 }
 
@@ -224,7 +228,7 @@ private fun SongMenu(song: Song, menus: Menus, onPlayer: () -> Unit, onPlaySong:
                 if (onPlaySong != null) onPlaySong(song) else Playback.play(one, 0)
                 onPlayer()
             }
-            MenuDivider()
+            MenuDivider(inset = 76f)
             MenuItem(Icons.Next, "Play after current song") {
                 close()
                 Playback.playNext(one)
@@ -235,9 +239,9 @@ private fun SongMenu(song: Song, menus: Menus, onPlayer: () -> Unit, onPlaySong:
             }
             MenuItem(Icons.Queue, "Add to a queue", onClick = soon)
             MenuItem(Icons.PlaylistAdd, "Add to playlists", onClick = soon)
-            MenuDivider()
-            MenuItem(Icons.HeartFull, "Add to favorites", onClick = soon)
-            MenuDivider(inset = 63f)
+            MenuDivider(inset = 76f)
+            FavoriteItem(song, onDone = close)
+            MenuDivider(inset = 76f)
             MenuItem(Icons.Edit, "Edit tags", onClick = soon)
             MenuItem(Icons.FolderMove, "Move to a folder", onClick = soon)
             MenuItem(Icons.FolderCopy, "Copy to a folder", onClick = soon)
@@ -248,7 +252,7 @@ private fun SongMenu(song: Song, menus: Menus, onPlayer: () -> Unit, onPlaySong:
 
 /** The player's "More" menu. */
 @Composable
-fun PlayerMenu(onInfo: () -> Unit, onClose: () -> Unit) {
+fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val soon = { later(context) }
     Popup(onClose) {
@@ -260,7 +264,7 @@ fun PlayerMenu(onInfo: () -> Unit, onClose: () -> Unit) {
                 onClose()
                 onInfo()
             }
-            MenuItem(Icons.HeartFull, "Add to favorites", start, soon)
+            if (song != null) FavoriteItem(song, start, onClose)
             MenuDivider(inset = 76f)
             MenuItem(Icons.QueuePlay, "Add to a queue", start, soon)
             MenuItem(Icons.PlaylistAdd, "Add to playlists", start, soon)
@@ -269,9 +273,29 @@ fun PlayerMenu(onInfo: () -> Unit, onClose: () -> Unit) {
             MenuItem(Icons.FolderMove, "Move to a folder", start, soon)
             MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
             MenuItem(Icons.Delete, "Delete permanently", start, soon)
-            MenuDivider(inset = 13f, thick = true)
+            Label(
+                "#RSMUSA",
+                Modifier.padding(start = shot(34f), top = shot(24f), bottom = shot(8f)),
+                size = shotText(38f),
+                color = Grey,
+                bold = true,
+            )
+            // No gap under this line: the next row starts at it.
+            Box(Modifier.padding(horizontal = shot(13f)).fillMaxWidth().height(shot(5f)).background(ThickLine))
             MenuItem(Icons.Camera, "Share ScreenShot", start, soon)
             MenuItem(Icons.Flame, "Most played", start, soon)
         }
+    }
+}
+
+/** Adds the song to the favorites, or takes it out if it is one. */
+@Composable
+private fun FavoriteItem(song: Song, start: Float = 64f, onDone: () -> Unit) {
+    val stats by Stats.all.collectAsStateWithLifecycle()
+    val favorite = stats[song.path]?.favorite == true
+    val name = if (favorite) "Remove from favorites" else "Add to favorites"
+    MenuItem(if (favorite) Icons.Heart else Icons.HeartFull, name, start) {
+        Stats.toggleFavorite(song.path)
+        onDone()
     }
 }

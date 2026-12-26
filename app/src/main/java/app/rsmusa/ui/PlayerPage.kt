@@ -140,7 +140,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
             ) { volumeOpen = false }
         }
         if (repeatOpen) RepeatPanel(state.rules, Playback::setRules) { repeatOpen = false }
-        if (moreOpen) PlayerMenu(onInfo = { infoFor = song }) { moreOpen = false }
+        if (moreOpen) PlayerMenu(song, onInfo = { infoFor = song }) { moreOpen = false }
         infoFor?.let { shown ->
             SongInfo(shown, onFolder = { onFolder(it, shown.id) }) { infoFor = null }
         }

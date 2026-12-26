@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.rsmusa.data.Song
+import app.rsmusa.data.Stats
 import app.rsmusa.play.Playback
 
 private const val PREFS = "ui"
@@ -234,8 +235,12 @@ private fun Options(picked: List<Song>, selection: Selection, onPlayer: () -> Un
                     MenuItem(Icons.Queue, "Add to a queue", onClick = soon)
                     MenuItem(Icons.PlaylistAdd, "Add to playlists", onClick = soon)
                     MenuDivider()
-                    MenuItem(Icons.HeartFull, "Add to favorites", onClick = soon)
-                    MenuItem(Icons.Heart, "Remove from favorites", onClick = soon)
+                    MenuItem(Icons.HeartFull, "Add to favorites") {
+                        act({ Stats.setFavorite(picked.map { it.path }, true) })
+                    }
+                    MenuItem(Icons.Heart, "Remove from favorites") {
+                        act({ Stats.setFavorite(picked.map { it.path }, false) })
+                    }
                     MenuDivider(inset = 63f)
                     MenuItem(Icons.Edit, "Edit tags", onClick = soon)
                     MenuItem(Icons.FolderMove, "Move to a folder", onClick = soon)

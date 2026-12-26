@@ -36,6 +36,18 @@ object Stats {
 
     fun toggleFavorite(path: String) = change(path) { it.copy(favorite = !it.favorite) }
 
+    fun setFavorite(paths: List<String>, on: Boolean) {
+        scope.launch {
+            try {
+                val changed = paths.associateWith { (_all.value[it] ?: Stat()).copy(favorite = on) }
+                db.putAll(changed)
+                _all.value = _all.value + changed
+            } catch (e: Exception) {
+                ErrorLog.add("stats not saved", e)
+            }
+        }
+    }
+
     fun started(path: String) = change(path) { it.copy(lastPlayed = System.currentTimeMillis()) }
 
     fun finished(path: String) = change(path) { it.copy(plays = it.plays + 1) }
@@ -70,6 +82,17 @@ private class StatsDb(context: Context) : SQLiteOpenHelper(context, "stats.db", 
             while (c.moveToNext()) out[c.getString(0)] = Stat(c.getInt(1) != 0, c.getInt(2), c.getLong(3))
             out
         }
+
+    fun putAll(changed: Map<String, Stat>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for ((path, stat) in changed) put(path, stat)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
 
     fun put(path: String, stat: Stat) {
         val v = ContentValues()
