@@ -20,10 +20,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,15 +37,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Art
 import app.rsmusa.data.Library
+import app.rsmusa.data.NameOrder
 import app.rsmusa.data.Song
 import app.rsmusa.data.Songs
-import app.rsmusa.data.nameOrder
+import app.rsmusa.data.SortRules
+import app.rsmusa.data.SortTag
 import app.rsmusa.play.PlayState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** A folder with songs lying directly in it. [stamp] changes when one of [songs] does. */
 class MusicFolder(
@@ -110,14 +112,14 @@ private fun musicFolders(songs: Songs): List<MusicFolder> {
         val name = if (path == storageRoot(path, phone)) shown else path.substringAfterLast('/')
         val stamp = own.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified }
         MusicFolder(path, name, shown, own, stamp, own.size, own.sumOf { it.durationMs }, own.maxOf { it.modified })
-    }.sortedWith(compareBy<MusicFolder, Any>(nameOrder()) { it.name }.thenBy { it.path })
+    }.sortedWith(compareBy<MusicFolder, String>(NameOrder(SortTag.FOLDER)) { it.name }.thenBy { it.path })
 }
 
 /** [list], already in name order, sorted as [choice] says. Equal ones stay in name order. */
 private fun sortFolders(list: List<MusicFolder>, choice: Int): List<MusicFolder> {
     val up = when (FolderSort.entries.getOrElse(choice / 2) { FolderSort.NAME }) {
         FolderSort.NAME -> list
-        FolderSort.PATH -> list.sortedWith(compareBy<MusicFolder, Any>(nameOrder()) { it.path })
+        FolderSort.PATH -> list.sortedWith(compareBy<MusicFolder, String>(NameOrder(SortTag.FOLDER)) { it.path })
         FolderSort.COUNT -> list.sortedBy { it.count }
         FolderSort.DURATION -> list.sortedBy { it.durationMs }
         FolderSort.MODIFIED -> list.sortedBy { it.modified }
@@ -208,7 +210,7 @@ fun FoldersPage(
                         ) { onOpen(folder.path) }
                     }
                 }
-                val name = remember(list) { { i: Int -> list[i].name } }
+                val name = remember(list) { { i: Int -> SortRules.sortName(SortTag.FOLDER, list[i].name) } }
                 if (strip) {
                     LetterStrip(listState, list.size, reveal, choice % 2 == 1, name, 0.dp)
                 }

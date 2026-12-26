@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
+import app.rsmusa.data.SortTag
 import app.rsmusa.play.Behaviour
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +55,7 @@ fun <T> groupShuffled(items: List<T>, by: ShuffleBy, song: (T) -> Song): List<T>
         items.shuffled()
     } else {
         // The whole list is sorted once; grouping keeps that order inside each group.
-        var songs = byText(items.map(song).distinctBy { it.id }) { it.title }
+        var songs = byText(items.map(song).distinctBy { it.id }, SortTag.TITLE) { it.title }
         // The songs of an album stay in track order.
         if (choice / 2 == SongSort.ALBUM.ordinal) songs = sortSongs(songs, SongSort.TRACK.ordinal * 2)
         if (choice != SongSort.TITLE.ordinal * 2) songs = sortSongs(songs, choice)

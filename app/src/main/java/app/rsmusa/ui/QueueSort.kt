@@ -1,6 +1,7 @@
 package app.rsmusa.ui
 
 import app.rsmusa.data.Song
+import app.rsmusa.data.SortTag
 
 /** The queue's sort box, in choice order: two of its own, the song sorts, advanced shuffle. */
 val QUEUE_SORTS: List<String> = listOf("Randomize", "Reverse") + SONG_SORTS + "Advanced shuffle"
@@ -19,7 +20,7 @@ fun queueOrder(ids: LongArray, byId: Map<Long, Song>, choice: Int, keep: Int = -
             // A song may be in the queue more than once: hand its places out one at a time.
             val places = HashMap<Long, ArrayDeque<Int>>()
             for (place in found) places.getOrPut(ids[place]) { ArrayDeque() }.addLast(place)
-            val titled = byText(found.map { byId.getValue(ids[it]) }) { it.title }
+            val titled = byText(found.map { byId.getValue(ids[it]) }, SortTag.TITLE) { it.title }
             sortSongs(titled, SONG_CHOICES[choice - 2]).map { places.getValue(it.id).removeFirst() }
         }
     }

@@ -67,6 +67,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Art
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
+import app.rsmusa.data.SortRules
+import app.rsmusa.data.SortTag
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 
@@ -159,7 +161,13 @@ fun SongsPage(
                     }
                 }
                 val byFile = sorted.choice / 2 == 1
-                val name = remember(list, byFile) { { i: Int -> if (byFile) list[i].fileName else list[i].title } }
+                val name = remember(list, byFile) { { i: Int ->
+                    if (byFile) {
+                        SortRules.sortName(SortTag.FILE_NAME, list[i].fileName)
+                    } else {
+                        SortRules.sortName(SortTag.TITLE, list[i].title)
+                    }
+                } }
                 Scrollbar(listState, list.size, reveal, Modifier.align(Alignment.CenterEnd), name.takeIf { sorted.choice / 2 <= 1 })
             }
         }

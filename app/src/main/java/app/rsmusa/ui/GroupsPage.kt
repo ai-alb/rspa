@@ -31,15 +31,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
+import app.rsmusa.data.NameOrder
 import app.rsmusa.data.Song
 import app.rsmusa.data.Songs
-import app.rsmusa.data.nameOrder
+import app.rsmusa.data.SortTag
 import app.rsmusa.play.PlayState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** A tag that songs are listed by. */
 private enum class GroupField(
@@ -106,7 +107,7 @@ private val madeGroups = HashMap<GroupField, MadeGroups>()
 private fun groupsOf(songs: Songs, field: GroupField): List<Group> =
     songs.list.groupBy { field.of(it).ifEmpty { "<unknown>" } }.map { (name, own) ->
         Group(name, own.size, own.sumOf { it.durationMs }, own.maxOf { it.modified }, own.maxOf { it.year })
-    }.sortedWith(compareBy<Group, Any>(nameOrder()) { it.name })
+    }.sortedWith(compareBy<Group, String>(NameOrder(SortTag.entries.firstOrNull { it.name == field.name })) { it.name })
 
 /** The name in an opened artist's or genre's key. */
 fun groupName(key: String): String = key.substringAfter('\n')

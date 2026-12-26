@@ -9,10 +9,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.NameOrder
 import app.rsmusa.data.Song
+import app.rsmusa.data.SortTag
 import app.rsmusa.data.Stat
 import app.rsmusa.data.Stats
-import app.rsmusa.data.nameOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -112,17 +113,17 @@ fun sortSongs(list: List<Song>, choice: Int, stats: Map<String, Stat> = Stats.al
     val field = SongSort.entries.getOrElse(choice / 2) { SongSort.TITLE }
     val up = when (field) {
         SongSort.TITLE -> list
-        SongSort.FILE_NAME -> byText(list) { it.path.substringAfterLast('/') }
-        SongSort.FILE_PATH -> byText(list) { it.path }
-        SongSort.FOLDER_NAME -> byText(list) { it.path.substringBeforeLast('/').substringAfterLast('/') }
-        SongSort.FOLDER_PATH -> byText(list) { it.path.substringBeforeLast('/') }
-        SongSort.ALBUM -> byText(list) { it.album }
-        SongSort.ARTIST -> byText(list) { it.artist }
+        SongSort.FILE_NAME -> byText(list, SortTag.FILE_NAME) { it.path.substringAfterLast('/') }
+        SongSort.FILE_PATH -> byText(list, SortTag.FILE_NAME) { it.path }
+        SongSort.FOLDER_NAME -> byText(list, SortTag.FOLDER) { it.path.substringBeforeLast('/').substringAfterLast('/') }
+        SongSort.FOLDER_PATH -> byText(list, SortTag.FOLDER) { it.path.substringBeforeLast('/') }
+        SongSort.ALBUM -> byText(list, SortTag.ALBUM) { it.album }
+        SongSort.ARTIST -> byText(list, SortTag.ARTIST) { it.artist }
         SongSort.DURATION -> list.sortedBy { it.durationMs }
         SongSort.MODIFIED -> list.sortedBy { it.modified }
-        SongSort.ALBUM_ARTIST -> byText(list) { it.albumArtist }
-        SongSort.COMPOSER -> byText(list) { it.composer }
-        SongSort.GENRE -> byText(list) { it.genre }
+        SongSort.ALBUM_ARTIST -> byText(list, SortTag.ALBUM_ARTIST) { it.albumArtist }
+        SongSort.COMPOSER -> byText(list, SortTag.COMPOSER) { it.composer }
+        SongSort.GENRE -> byText(list, null) { it.genre }
         SongSort.TRACK -> list.sortedBy { it.track }
         SongSort.YEAR -> list.sortedBy { it.year }
         SongSort.ADDED -> list.sortedBy { it.added }
@@ -138,7 +139,7 @@ fun sortSongs(list: List<Song>, choice: Int, stats: Map<String, Stat> = Stats.al
 }
 
 /** Sorted by the words [text] gives, as the phone's language orders them. Equal ones stay in title order. */
-fun byText(list: List<Song>, text: (Song) -> String): List<Song> {
-    val collator = nameOrder()
-    return list.map { collator.getCollationKey(text(it)) to it }.sortedBy { it.first }.map { it.second }
+fun byText(list: List<Song>, tag: SortTag?, text: (Song) -> String): List<Song> {
+    val order = NameOrder(tag)
+    return list.map { order.key(text(it)) to it }.sortedBy { it.first }.map { it.second }
 }

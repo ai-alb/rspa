@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import app.rsmusa.data.SortRules
 import app.rsmusa.play.Behaviour
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
@@ -45,7 +46,11 @@ enum class SettingsAt(val title: String) {
     TO_SCAN("Folders to scan"),
     EXCLUDED("Excluded folders"),
     SHUFFLE("Advanced shuffle"),
+    IGNORE_WORDS("Ignore certain words at beginning while sorting"),
 }
+
+/** The box open over the Advanced page. */
+private enum class AdvancedBox { PREVIOUS, BACK, SHUFFLE, RANDOMIZE, SAME_NAME, NUMBERS }
 
 private const val PREVIOUS_TITLE = "Previous-song button behaviour"
 private const val PREVIOUS_ABOUT =
@@ -71,13 +76,17 @@ private const val SAME_NAME_TITLE =
     "When a queue with the same name as the source (playlist/album/artist/folder/genre) already exists..."
 private val SAME_NAME_CHOICES = listOf("Replace existing queue with the source", "Merge existing queue with the source")
 
+private const val ALPHANUMERIC_ABOUT =
+    "While using this feature, app may take slightly more time while opening and sorting big lists. " +
+        "Apply this setting only where it is needed."
+
 /** Where Back leads from [at], or null out of the settings. */
 private fun above(at: SettingsAt): SettingsAt? = when (at) {
     SettingsAt.TOP -> null
     SettingsAt.INTERFACE, SettingsAt.AUDIO, SettingsAt.LIBRARY, SettingsAt.HEADSET, SettingsAt.ADVANCED -> SettingsAt.TOP
     SettingsAt.FOLDERS_TAB, SettingsAt.ALBUMS_TAB, SettingsAt.ARTISTS_TAB, SettingsAt.GENRES_TAB -> SettingsAt.INTERFACE
     SettingsAt.TO_SCAN, SettingsAt.EXCLUDED -> SettingsAt.LIBRARY
-    SettingsAt.SHUFFLE -> SettingsAt.ADVANCED
+    SettingsAt.SHUFFLE, SettingsAt.IGNORE_WORDS -> SettingsAt.ADVANCED
 }
 
 /** The app's settings, laid out as the reference app's. */
@@ -119,16 +128,19 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
         SettingsAt.AUDIO -> SettingsPage(at.title, back) {
             OptionRow("Audio offload", "Saves battery while the screen is off", state.offload, Playback::setOffload)
         }
-        SettingsAt.LIBRARY -> SettingsPage(at.title, back) {
+        SettingsAt.LIBRARY -> {
+            // Boxes go beside the page: inside its scrolling column they get no height.
             var short by remember { mutableStateOf(false) }
-            Section("Song library")
-            SettingRow("Folders to scan") { at = SettingsAt.TO_SCAN }
-            SettingRow("Excluded folders") { at = SettingsAt.EXCLUDED }
-            SettingRow("Exclude small duration files") { short = true }
+            SettingsPage(at.title, back) {
+                Section("Song library")
+                SettingRow("Folders to scan") { at = SettingsAt.TO_SCAN }
+                SettingRow("Excluded folders") { at = SettingsAt.EXCLUDED }
+                SettingRow("Exclude small duration files") { short = true }
+                Divider()
+                Section("Scan")
+                SettingRow("Scan", onClick = onScan)
+            }
             if (short) ShortSongsBox { short = false }
-            Divider()
-            Section("Scan")
-            SettingRow("Scan", onClick = onScan)
         }
         SettingsAt.HEADSET -> SettingsPage(at.title, back) {
             Section("Pause when disconnect")
@@ -148,43 +160,68 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
             OptionRow("Resume on bluetooth connect", null, Behaviour.resumeOnBluetooth, Behaviour::useResumeOnBluetooth)
             OptionRow("Resume on wired headset/speaker connect", null, Behaviour.resumeOnWired, Behaviour::useResumeOnWired)
         }
-        SettingsAt.ADVANCED -> SettingsPage(at.title, back) {
-            val context = LocalContext.current
-            var previous by remember { mutableStateOf(false) }
-            CheckRow(
-                "Stop playing music and close the app when the app is swiped and removed from recent apps",
-                Behaviour.stopOnSwipe,
-                Behaviour::useStopOnSwipe,
-            )
-            CheckRow("Instead of showing title of the songs, Show their file-names everywhere", SongNames.files) {
-                SongNames.show(context, it)
-            }
-            SettingRow(PREVIOUS_TITLE, PREVIOUS_ABOUT) { previous = true }
-            if (previous) {
-                val chosen = if (Behaviour.previousAlways) 0 else 1
-                ChoiceBox(PREVIOUS_TITLE, PREVIOUS_CHOICES, chosen, { Behaviour.usePreviousAlways(it == 0) }) {
-                    previous = false
-                }
-            }
-            var backBox by remember { mutableStateOf(false) }
+        SettingsAt.ADVANCED -> {
+            var box by remember { mutableStateOf<AdvancedBox?>(null) }
+            val previousChosen = if (Behaviour.previousAlways) 0 else 1
             val backChosen = if (Behaviour.backThroughTabs) 0 else 1
-            SettingRow(BACK_TITLE, BACK_CHOICES[backChosen]) { backBox = true }
-            if (backBox) {
-                ChoiceBox(BACK_TITLE, BACK_CHOICES, backChosen, { Behaviour.useBackThroughTabs(it == 0) }) {
-                    backBox = false
+            val shuffleChosen = if (Behaviour.shuffleBelow) 1 else 0
+            val randomizeChosen = if (Behaviour.randomizeBelow) 1 else 0
+            val sameNameChosen = if (Behaviour.mergeQueues) 1 else 0
+            SettingsPage(at.title, back) {
+                val context = LocalContext.current
+                CheckRow(
+                    "Stop playing music and close the app when the app is swiped and removed from recent apps",
+                    Behaviour.stopOnSwipe,
+                    Behaviour::useStopOnSwipe,
+                )
+                CheckRow("Instead of showing title of the songs, Show their file-names everywhere", SongNames.files) {
+                    SongNames.show(context, it)
                 }
+                SettingRow(PREVIOUS_TITLE, PREVIOUS_ABOUT) { box = AdvancedBox.PREVIOUS }
+                SettingRow(BACK_TITLE, BACK_CHOICES[backChosen]) { box = AdvancedBox.BACK }
+                CheckRow(
+                    "Confirm before exit when pressing back button",
+                    Behaviour.confirmExit,
+                    Behaviour::useConfirmExit,
+                )
+                SettingRow(SHUFFLE_TITLE, SHUFFLE_CHOICES[shuffleChosen]) { box = AdvancedBox.SHUFFLE }
+                SettingRow(RANDOMIZE_TITLE, RANDOMIZE_CHOICES[randomizeChosen]) { box = AdvancedBox.RANDOMIZE }
+                SettingRow(SAME_NAME_TITLE, SAME_NAME_CHOICES[sameNameChosen]) { box = AdvancedBox.SAME_NAME }
+                Divider()
+                Section("Sort")
+                SettingRow("Advanced shuffle") { at = SettingsAt.SHUFFLE }
+                SettingRow(
+                    SettingsAt.IGNORE_WORDS.title,
+                    "Useful to ignore 'A', 'An', 'The' etc. from various tags while sorting.",
+                ) { at = SettingsAt.IGNORE_WORDS }
+                SettingRow("Alphanumeric sorting", tagList(SortRules.numberTags)) { box = AdvancedBox.NUMBERS }
             }
-            CheckRow(
-                "Confirm before exit when pressing back button",
-                Behaviour.confirmExit,
-                Behaviour::useConfirmExit,
-            )
-            PairRow(SHUFFLE_TITLE, SHUFFLE_CHOICES, Behaviour.shuffleBelow, Behaviour::useShuffleBelow)
-            PairRow(RANDOMIZE_TITLE, RANDOMIZE_CHOICES, Behaviour.randomizeBelow, Behaviour::useRandomizeBelow)
-            PairRow(SAME_NAME_TITLE, SAME_NAME_CHOICES, Behaviour.mergeQueues, Behaviour::useMergeQueues)
-            Divider()
-            Section("Sort")
-            SettingRow("Advanced shuffle") { at = SettingsAt.SHUFFLE }
+            val close = { box = null }
+            when (box) {
+                null -> Unit
+                AdvancedBox.PREVIOUS -> ChoiceBox(PREVIOUS_TITLE, PREVIOUS_CHOICES, previousChosen, {
+                    Behaviour.usePreviousAlways(it == 0)
+                }, onClose = close)
+                AdvancedBox.BACK -> ChoiceBox(BACK_TITLE, BACK_CHOICES, backChosen, {
+                    Behaviour.useBackThroughTabs(it == 0)
+                }, onClose = close)
+                AdvancedBox.SHUFFLE -> ChoiceBox(SHUFFLE_TITLE, SHUFFLE_CHOICES, shuffleChosen, {
+                    Behaviour.useShuffleBelow(it == 1)
+                }, onClose = close)
+                AdvancedBox.RANDOMIZE -> ChoiceBox(RANDOMIZE_TITLE, RANDOMIZE_CHOICES, randomizeChosen, {
+                    Behaviour.useRandomizeBelow(it == 1)
+                }, onClose = close)
+                AdvancedBox.SAME_NAME -> ChoiceBox(SAME_NAME_TITLE, SAME_NAME_CHOICES, sameNameChosen, {
+                    Behaviour.useMergeQueues(it == 1)
+                }, onClose = close)
+                AdvancedBox.NUMBERS -> TagsBox(
+                    "Alphanumeric sorting",
+                    ALPHANUMERIC_ABOUT,
+                    SortRules.numberTags,
+                    SortRules::useNumberTags,
+                    close,
+                )
+            }
         }
         SettingsAt.FOLDERS_TAB -> FolderSettings(back)
         SettingsAt.ALBUMS_TAB -> AlbumSettings(back)
@@ -193,16 +230,8 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
         SettingsAt.TO_SCAN -> FolderPicker(onClose = back)
         SettingsAt.EXCLUDED -> FolderPicker(excluded = true, onClose = back)
         SettingsAt.SHUFFLE -> ShuffleSettings(back)
+        SettingsAt.IGNORE_WORDS -> IgnoreWordsSettings(at.title, back)
     }
-}
-
-/** A row that opens a box with two choices; [second] says which of them holds. */
-@Composable
-private fun PairRow(title: String, choices: List<String>, second: Boolean, onPick: (Boolean) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val chosen = if (second) 1 else 0
-    SettingRow(title, choices[chosen]) { open = true }
-    if (open) ChoiceBox(title, choices, chosen, { onPick(it == 1) }) { open = false }
 }
 
 /** A row of the first page: icon and name. */

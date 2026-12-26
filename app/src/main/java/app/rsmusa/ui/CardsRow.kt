@@ -38,8 +38,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import app.rsmusa.data.Art
+import app.rsmusa.data.NameOrder
 import app.rsmusa.data.Song
-import app.rsmusa.data.nameOrder
+import app.rsmusa.data.SortTag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -71,12 +72,19 @@ private const val NO_CARD = "\u0000"
  * year of the newest song up or down.
  */
 fun cardsOf(songs: List<Song>, kind: CardKind, sort: Int = 0): List<Card> {
-    val collator = nameOrder()
+    val order = NameOrder(
+        when (kind) {
+            CardKind.ALBUMS -> SortTag.ALBUM
+            CardKind.ARTISTS -> SortTag.ARTIST
+            CardKind.ALBUM_ARTISTS -> SortTag.ALBUM_ARTIST
+            CardKind.COMPOSERS -> SortTag.COMPOSER
+        },
+    )
     return songs.groupBy { kind.keyOf(it) }
         .map { (key, own) ->
             Card(key, if (kind == CardKind.ALBUMS) key.substringAfter('\n') else key, own)
         }
-        .sortedWith { a, b -> collator.compare(a.name, b.name) }
+        .sortedWith { a, b -> order.compare(a.name, b.name) }
         .let { named ->
             when (sort) {
                 1 -> named.asReversed()

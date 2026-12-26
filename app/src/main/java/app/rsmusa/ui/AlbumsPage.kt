@@ -38,15 +38,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Art
 import app.rsmusa.data.Library
+import app.rsmusa.data.NameOrder
 import app.rsmusa.data.Song
 import app.rsmusa.data.Songs
-import app.rsmusa.data.nameOrder
+import app.rsmusa.data.SortTag
 import app.rsmusa.play.PlayState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** The songs of one album. [stamp] changes when one of [songs] does. */
 private class Album(
@@ -90,7 +91,7 @@ private fun albumsOf(songs: Songs): List<Album> =
         val (id, name) = key
         val stamp = own.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified }
         Album(id, name, own, stamp, own.sumOf { it.durationMs }, own.maxOf { it.modified })
-    }.sortedWith(compareBy<Album, Any>(nameOrder()) { it.name }.thenBy { it.id })
+    }.sortedWith(compareBy<Album, String>(NameOrder(SortTag.ALBUM)) { it.name }.thenBy { it.id })
 
 /** The name in an opened album's key. */
 fun albumName(key: String): String = key.substringAfter('\n')
@@ -110,15 +111,15 @@ private fun sortAlbums(list: List<Album>, choice: Int): List<Album> {
         AlbumSort.DURATION -> list.sortedBy { it.durationMs }
         AlbumSort.MODIFIED -> list.sortedBy { it.modified }
         AlbumSort.ARTIST -> list.sortedWith(
-            compareBy<Album, Any>(nameOrder()) { it.songs.first().artist },
+            compareBy<Album, String>(NameOrder(SortTag.ARTIST)) { it.songs.first().artist },
         )
         // An album's year is that of its newest song.
         AlbumSort.YEAR -> list.sortedBy { album -> album.songs.maxOf { it.year } }
         AlbumSort.ALBUM_ARTIST -> list.sortedWith(
-            compareBy<Album, Any>(nameOrder()) { it.songs.first().albumArtist },
+            compareBy<Album, String>(NameOrder(SortTag.ALBUM_ARTIST)) { it.songs.first().albumArtist },
         )
         AlbumSort.COMPOSER -> list.sortedWith(
-            compareBy<Album, Any>(nameOrder()) { it.songs.first().composer },
+            compareBy<Album, String>(NameOrder(SortTag.COMPOSER)) { it.songs.first().composer },
         )
     }
     return if (choice % 2 == 0) up else up.asReversed()

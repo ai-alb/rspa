@@ -51,6 +51,7 @@ import app.rsmusa.data.Library
 import app.rsmusa.data.Playlist
 import app.rsmusa.data.Playlists
 import app.rsmusa.data.Song
+import app.rsmusa.data.SortTag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -169,7 +170,7 @@ fun PlaylistEdit(
             SongSortBox(-1, { choice ->
                 val from = songs
                 scope.launch {
-                    edited = withContext(Dispatchers.Default) { sortSongs(byText(from) { it.title }, choice) }
+                    edited = withContext(Dispatchers.Default) { sortSongs(byText(from, SortTag.TITLE) { it.title }, choice) }
                 }
             }) { sorting = false }
         }

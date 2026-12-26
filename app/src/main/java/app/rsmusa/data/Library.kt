@@ -447,6 +447,19 @@ object Library {
         _songs.value = Songs(all, folders, excludedFolders, minDurationMs)
     }
 
+    /** Puts the songs in title order again, after the sorting settings changed. */
+    fun resort() {
+        scope.launch {
+            scanLock.lock()
+            try {
+                val all = _songs.value?.all ?: return@launch
+                publish(sorted(all))
+            } finally {
+                scanLock.unlock()
+            }
+        }
+    }
+
     private suspend fun scan() {
         val old = _songs.value?.byId.orEmpty()
         val listed = Scanner.list(context)
@@ -467,8 +480,8 @@ object Library {
     }
 
     private fun sorted(songs: Collection<Song>): List<Song> {
-        val collator = nameOrder()
-        val keyed = songs.map { collator.getCollationKey(it.title) to it }
+        val order = NameOrder(SortTag.TITLE)
+        val keyed = songs.map { order.key(it.title) to it }
         return keyed.sortedBy { it.first }.map { it.second }
     }
 

@@ -33,9 +33,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
+import app.rsmusa.data.NameOrder
 import app.rsmusa.data.Song
 import app.rsmusa.data.Songs
-import app.rsmusa.data.nameOrder
+import app.rsmusa.data.SortTag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -99,7 +100,7 @@ private fun folderTree(songs: Songs): FolderTree {
             path = up
         }
     }
-    val order = nameOrder()
+    val order = NameOrder(SortTag.FOLDER)
     val folders = HashMap<String, TreeFolder>()
     fun nameOf(path: String) = if (path in roots) shownPath(path, phone) else path.substringAfterLast('/')
     fun make(path: String): TreeFolder {
