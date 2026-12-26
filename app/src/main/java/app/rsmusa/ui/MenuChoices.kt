@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateMapOf
 
-private const val FAVOURITE = "Add/Remove favorite"
+internal const val FAVOURITE = "Add/Remove favorite"
 private const val SHARE = "Share"
 private const val SHUFFLE = "Advanced shuffle"
 private const val TAGS = "Edit tags"
@@ -15,6 +15,9 @@ private const val DELETE = "Delete permanently"
 
 /** A menu whose options can be hidden: its row in the settings, and the options that can go. */
 enum class MenuKind(val row: String, val options: List<String>) {
+    MAIN("Main menu", listOf("Sleep timer", "Scan", "Close app")),
+    /** The buttons under the titles of the "Now playing" tab. */
+    QUICK("\"Quick access\" shortcuts", listOf(FAVOURITE, "Song info", "Add to playlists", "Sleep timer")),
     NOW_PLAYING("Options for 'Now playing' tab", listOf("Song info", FAVOURITE, TAGS, MOVE, COPY, DELETE)),
     SONG("Options for a single song", listOf(SHARE, TAGS, MOVE, COPY, DELETE, "Preview", "Stop after this song")),
     MULTI("Options for 'multi-select'", listOf(SHUFFLE, TAGS, MOVE, COPY, DELETE, "Clear playback history")),

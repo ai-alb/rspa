@@ -267,14 +267,19 @@ private fun Actions(
         val stats by Stats.all.collectAsStateWithLifecycle()
         val song = state.song
         val favorite = song != null && stats[song.path]?.favorite == true
-        IconButton(if (favorite) Icons.HeartFull else Icons.Heart, "Favourite", left, shot(62f)) {
-            if (song != null) Stats.toggleFavorite(song.path)
+        fun quick(option: String) = !MenuChoices.hides(MenuKind.QUICK, option)
+        if (quick(FAVOURITE)) {
+            IconButton(if (favorite) Icons.HeartFull else Icons.Heart, "Favourite", left, shot(62f)) {
+                if (song != null) Stats.toggleFavorite(song.path)
+            }
         }
-        IconButton(Icons.Info, "Song info", left, shot(64f), onClick = onInfo)
-        IconButton(Icons.PlaylistAdd, "Add to playlist", left, shot(66f)) {
-            ToPlaylists.ask(listOfNotNull(song?.path))
+        if (quick("Song info")) IconButton(Icons.Info, "Song info", left, shot(64f), onClick = onInfo)
+        if (quick("Add to playlists")) {
+            IconButton(Icons.PlaylistAdd, "Add to playlist", left, shot(66f)) {
+                ToPlaylists.ask(listOfNotNull(song?.path))
+            }
         }
-        IconButton(Icons.Sleep, "Sleep timer", left, shot(65f), onClick = onSleep)
+        if (quick("Sleep timer")) IconButton(Icons.Sleep, "Sleep timer", left, shot(65f), onClick = onSleep)
         IconButton(Icons.MoreBox, "More", left, shot(72f), onClick = onMore)
         Spacer(Modifier.weight(1f))
         val right = Modifier.size(shot(100f), shot(126f))

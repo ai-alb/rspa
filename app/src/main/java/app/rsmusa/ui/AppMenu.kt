@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,16 +92,18 @@ private fun MenuList(
                     .pointerInput(Unit) { detectTapGestures {} }
                     .padding(vertical = shot(20f)),
             ) {
-                val start = 54f
-                MenuItem(Icons.Sleep, "Sleep timer", start, onSleep)
-                MenuItem(Icons.Scan, "Scan", start, onScan)
-                MenuItem(Icons.Gear, "Settings", start, onSettings)
-                MenuItem(Icons.InfoFull, "Help and info", start, soon)
-                MenuItem(Icons.Power, "Close app", start) {
-                    onClose()
-                    if (state.playing) Playback.toggle()
-                    context.stopService(Intent(context, PlaybackService::class.java))
-                    activity?.finishAndRemoveTask()
+                CompositionLocalProvider(LocalMenuKind provides MenuKind.MAIN) {
+                    val start = 54f
+                    MenuItem(Icons.Sleep, "Sleep timer", start, onSleep)
+                    MenuItem(Icons.Scan, "Scan", start, onScan)
+                    MenuItem(Icons.Gear, "Settings", start, onSettings)
+                    MenuItem(Icons.InfoFull, "Help and info", start, soon)
+                    MenuItem(Icons.Power, "Close app", start) {
+                        onClose()
+                        if (state.playing) Playback.toggle()
+                        context.stopService(Intent(context, PlaybackService::class.java))
+                        activity?.finishAndRemoveTask()
+                    }
                 }
             }
         }
