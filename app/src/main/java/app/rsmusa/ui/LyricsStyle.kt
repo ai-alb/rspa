@@ -32,9 +32,9 @@ data class LyricsStyle(val size: Int = 1, val align: Int = 1, val serif: Boolean
     /** Text height in pixels of the 1080 px wide reference. */
     val pixels: Float
         get() = when (size) {
-            0 -> 40f
-            2 -> 68f
-            else -> 50f
+            0 -> 46f
+            2 -> 78f
+            else -> 57f
         }
 }
 

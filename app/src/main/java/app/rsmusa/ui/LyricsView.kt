@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -164,7 +165,9 @@ private fun Line(line: LyricLine, sung: Boolean, style: LyricsStyle) {
         style = TextStyle(
             color = if (sung) Color.White else Other,
             fontSize = shotText(pixels),
-            lineHeight = shotText(pixels * 1.34f),
+            lineHeight = shotText(pixels * 1.21f),
+            // Every line gets exactly that height, the first and last too.
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
             fontWeight = if (sung) FontWeight.Bold else FontWeight.Normal,
             fontFamily = if (style.serif) FontFamily.Serif else FontFamily.SansSerif,
             textAlign = when (style.align) {
