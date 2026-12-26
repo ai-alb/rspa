@@ -411,6 +411,15 @@ private fun rename(app: Context, path: String, name: String) {
     }
 }
 
+/** "Duplicate song": a second file beside the first, to try changes on. */
+fun duplicateSong(context: Context, song: Song) {
+    val app = context.applicationContext
+    Library.duplicate(song) { name ->
+        val said = if (name == null) "Not duplicated" else "Duplicated: $name"
+        Toast.makeText(app, said, Toast.LENGTH_LONG).show()
+    }
+}
+
 private fun copySongs(app: Context, ask: ToMove.Ask, dir: File) {
     Library.copy(ask.songs, dir) { failed ->
         ask.after()

@@ -308,6 +308,10 @@ private fun SongMenu(
                     ToMove.ask(listOf(song), copy = true)
                 }
             }
+            MenuItem(Icons.Copy, "Duplicate song", start) {
+                close()
+                duplicateSong(context, song)
+            }
             MenuItem(Icons.Delete, "Delete permanently", start) {
                 close()
                 askDelete(context, listOf(song))
@@ -386,6 +390,10 @@ fun PlayerMenu(song: Song?, onInfo: () -> Unit, onClose: () -> Unit) {
             MenuItem(Icons.FolderCopy, "Copy to a folder", start) {
                 onClose()
                 if (song != null) ToMove.ask(listOf(song), copy = true)
+            }
+            MenuItem(Icons.Copy, "Duplicate song", start) {
+                onClose()
+                if (song != null) duplicateSong(context, song)
             }
             MenuItem(Icons.Delete, "Delete permanently", start) {
                 onClose()

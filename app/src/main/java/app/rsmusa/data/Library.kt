@@ -273,6 +273,35 @@ object Library {
     }
 
     /**
+     * Makes a second file of [song] in its folder, a new song to the library. [onDone] runs on the
+     * main thread with the new file's name, or null if no copy was made.
+     */
+    fun duplicate(song: Song, onDone: (String?) -> Unit) {
+        _moving.value = "Duplicating\u2026"
+        scope.launch {
+            var made: String? = null
+            scanLock.lock()
+            try {
+                made = Mover.duplicate(song)
+                made?.let {
+                    index(listOf(it))
+                    scan()
+                    // A year the app holds for the file (see keepYear) is the copy's too.
+                    if (song.year != 0) keepYear(it, song.year)
+                }
+            } catch (e: Exception) {
+                ErrorLog.add("duplicate not finished: ${song.path}", e)
+            } finally {
+                _scanning.value = null
+                scanLock.unlock()
+                _moving.value = null
+            }
+            val name = made?.substringAfterLast('/')
+            withContext(Dispatchers.Main) { onDone(name) }
+        }
+    }
+
+    /**
      * Renames the folder at [path] to [name]. Nothing is overwritten. Everything kept by path
      * follows. [onDone] runs on the main thread; [Moved.failed] is 1 if the folder kept its name.
      */

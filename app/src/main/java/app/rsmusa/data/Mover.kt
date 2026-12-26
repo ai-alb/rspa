@@ -32,12 +32,37 @@ object Mover {
      * Copies the file of [song] into [dir] and returns the new path, or null if no copy was made.
      * Nothing is overwritten. The `.lrc` file of the same name is copied too.
      */
-    fun copy(song: Song, dir: File): String? {
+    fun copy(song: Song, dir: File): String? = copyTo(song, File(dir, File(song.path).name))
+
+    /**
+     * Copies the file of [song] next to itself as `name (copy)`, or `name (copy 2)` and so on, and
+     * returns the new path, or null if no copy was made. The `.lrc` file is copied to match.
+     */
+    fun duplicate(song: Song): String? {
         val from = File(song.path)
-        val to = File(dir, from.name)
+        val extension = if (from.extension.isEmpty()) "" else ".${from.extension}"
+        for (n in 1..MAX_COPIES) {
+            val mark = if (n == 1) " (copy)" else " (copy $n)"
+            val name = shortened(from.nameWithoutExtension, MAX_NAME_BYTES - (mark + extension).toByteArray().size) + mark
+            // A words file left over under that name would pass for the copy's own.
+            val taken = listOf("$name$extension", "$name.lrc", "$name.LRC").any { File(from.parentFile, it).exists() }
+            if (!taken) return copyTo(song, File(from.parentFile, "$name$extension"))
+        }
+        return null
+    }
+
+    /** [name] cut, at a whole character, to at most [bytes] bytes: file names have a limit. */
+    private fun shortened(name: String, bytes: Int): String {
+        var cut = name
+        while (cut.toByteArray().size > bytes) cut = cut.dropLast(if (cut.last().isLowSurrogate()) 2 else 1)
+        return cut
+    }
+
+    private fun copyTo(song: Song, to: File): String? {
+        val from = File(song.path)
         try {
             if (!from.isFile || to.exists()) return null
-            duplicate(from, to)
+            write(from, to)
         } catch (e: IOException) {
             ErrorLog.add("not copied: ${song.path}", e)
             return null
@@ -81,7 +106,7 @@ object Mover {
     private fun transfer(from: File, to: File) {
         if (from.renameTo(to)) return
         // Another storage: a copy first, and the old file goes only once the copy is whole.
-        duplicate(from, to)
+        write(from, to)
         if (!from.delete()) {
             to.delete()
             throw IOException("the old file could not be removed")
@@ -89,7 +114,7 @@ object Mover {
     }
 
     /** A whole copy of [from] named [to], or an exception and nothing left behind. */
-    private fun duplicate(from: File, to: File) {
+    private fun write(from: File, to: File) {
         val part = File.createTempFile("copy", ".part", to.parentFile)
         try {
             from.inputStream().use { input ->
@@ -105,4 +130,7 @@ object Mover {
             if (part.exists()) part.delete()
         }
     }
+
+    private const val MAX_NAME_BYTES = 255
+    private const val MAX_COPIES = 99
 }
