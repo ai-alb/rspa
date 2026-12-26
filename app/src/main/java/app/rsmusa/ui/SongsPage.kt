@@ -93,7 +93,7 @@ fun SongsPage(
     // A new order starts at its top.
     val listState = rememberSaveable(sorted.choice, saver = LazyListState.Saver) { LazyListState() }
     LaunchedEffect(list) { if (query.isNotBlank()) listState.scrollToItem(0) }
-    val selection = remember { Selection() }
+    val selection = selectionOf("songs")
     val menus = remember { Menus() }
 
     Box(Modifier.fillMaxSize()) {

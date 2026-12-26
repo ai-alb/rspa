@@ -62,7 +62,7 @@ fun SearchPage(
     val list = if (query.isBlank()) emptyList() else found.orEmpty()
     val ids = remember(list) { idsOf(list) }
     val listState = rememberLazyListState()
-    val selection = remember { Selection() }
+    val selection = selectionOf("search")
     val menus = remember { Menus() }
     val field = remember { FocusRequester() }
 

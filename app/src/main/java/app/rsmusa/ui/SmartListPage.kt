@@ -103,7 +103,7 @@ fun SmartListPage(
     val ids = remember(list) { idsOf(list) }
     val listState = rememberSaveable(sorted.choice, range, saver = LazyListState.Saver) { LazyListState() }
     LaunchedEffect(query) { if (query.isNotBlank()) listState.scrollToItem(0) }
-    val selection = remember { Selection() }
+    val selection = selectionOf("smart:$kind")
     val menus = remember { Menus() }
     var settings by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }

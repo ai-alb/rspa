@@ -142,7 +142,7 @@ fun Pages() {
                         val back = { album = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(album) {
-                            FolderPage(state, album, 0L, back, toPlayer, openFolder, bar, albumName(album), albumMember(album))
+                            FolderPage(state, album, 0L, back, toPlayer, openFolder, bar, albumName(album), albumMember(album), "album:$album")
                         }
                     }
                     ARTISTS -> if (artist.isEmpty()) {
@@ -151,7 +151,7 @@ fun Pages() {
                         val back = { artist = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(artist) {
-                            FolderPage(state, artist, 0L, back, toPlayer, openFolder, bar, groupName(artist), groupMember(artist))
+                            FolderPage(state, artist, 0L, back, toPlayer, openFolder, bar, groupName(artist), groupMember(artist), "artist:$artist")
                         }
                     }
                     GENRES -> if (genre.isEmpty()) {
@@ -160,7 +160,7 @@ fun Pages() {
                         val back = { genre = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(genre) {
-                            FolderPage(state, genre, 0L, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre))
+                            FolderPage(state, genre, 0L, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre), "genre:$genre")
                         }
                     }
                     PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)

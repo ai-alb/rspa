@@ -68,6 +68,8 @@ fun FolderPage(
     bar: @Composable () -> Unit,
     heading: String? = null,
     member: ((Song) -> Boolean)? = null,
+    /** Which picking is this page's: an album, artist and genre can share a key. */
+    picking: String = "folder:$folder",
 ) {
     val library by Library.songs.collectAsStateWithLifecycle()
     // Already sorted by title, like the whole library.
@@ -104,7 +106,7 @@ fun FolderPage(
         pointed = true
     }
 
-    val selection = remember(folder) { Selection() }
+    val selection = selectionOf(picking)
     var settings by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
 

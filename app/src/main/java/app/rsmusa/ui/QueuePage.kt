@@ -86,7 +86,7 @@ fun QueuePage(
     val listState = rememberLazyListState()
     val menus = remember { Menus() }
     var menuPlace by remember { mutableIntStateOf(0) }
-    val selection = remember { Selection() }
+    val selection = selectionOf("queue")
     var sorting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // While a row is dragged, the place the current song would have if it were dropped now.
@@ -97,8 +97,6 @@ fun QueuePage(
         val current = list.indexOfFirst { it.place == state.place }
         if (query.isBlank() && current >= 0) listState.scrollToItem((current - 4).coerceAtLeast(0))
     }
-    // Leaving the page drops the selection.
-    LaunchedEffect(shown) { if (!shown) selection.clear() }
     LaunchedEffect(query) { if (query.isNotBlank()) listState.scrollToItem(0) }
 
     Box(Modifier.fillMaxSize()) {

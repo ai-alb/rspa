@@ -68,6 +68,11 @@ class Selection {
     }
 }
 
+private val kept = HashMap<String, Selection>()
+
+/** The picking of [list]. Kept apart from its page, so that it outlives a move to another tab. */
+fun selectionOf(list: String): Selection = kept.getOrPut(list) { Selection() }
+
 /** Room under the list, so that its last rows can be scrolled clear of the selection card. */
 @Composable
 fun selectionSpace(selection: Selection): Dp = if (selection.active) shot(160f) else 0.dp
