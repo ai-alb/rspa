@@ -161,17 +161,17 @@ private fun Editor(context: Context, song: Song, draft: LrcDraft, onClose: () ->
             Modifier.fillMaxWidth().padding(vertical = shot(36f)),
             horizontalArrangement = Arrangement.spacedBy(shot(22f)),
         ) {
-            FootButton(shot(278f), { search(context, song) }) {
+            EditorButton(shot(278f), { search(context, song) }) {
                 Image(Icons.Search, null, Modifier.size(shot(46f)), colorFilter = ColorFilter.tint(Green))
                 Label("Search", Modifier.padding(start = shot(20f)), size = shotText(36f), medium = true)
             }
-            FootButton(shot(125f), {
+            EditorButton(shot(125f), {
                 text.edit { selection = TextRange(0, length) }
                 focus.requestFocus()
             }) {
                 Image(Icons.SelectAll, "Select all", Modifier.size(shot(52f)), colorFilter = ColorFilter.tint(Color.White))
             }
-            FootButton(shot(125f), { paste(context, text) }) {
+            EditorButton(shot(125f), { paste(context, text) }) {
                 Image(Icons.Paste, "Paste", Modifier.size(shot(52f)), colorFilter = ColorFilter.tint(Color.White))
             }
         }
@@ -205,7 +205,7 @@ private fun ModeTab(name: String, chosen: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FootButton(width: Dp, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun EditorButton(width: Dp, onClick: () -> Unit, content: @Composable () -> Unit) {
     Row(
         Modifier
             .width(width)
