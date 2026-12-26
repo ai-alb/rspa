@@ -1,6 +1,7 @@
 package app.rsmusa.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,6 +83,8 @@ fun Pages() {
     // Keeps a tab's place and search while something on it is open.
     val tabs = rememberSaveableStateHolder()
     var menu by remember { mutableStateOf(false) }
+    // Black over a page that a jump from a song has just opened.
+    val fade = remember { Animatable(0f) }
 
     fun go(place: Int) {
         scope.launch { pager.scrollToPage(BUILT.indexOf(place)) }
@@ -89,6 +92,7 @@ fun Pages() {
     val toPlayer = { go(PLAYER) }
     val openFolder: (String, Long) -> Unit = { path, id ->
         val place = BUILT[pager.currentPage]
+        scope.fadeIn(fade)
         folder = path
         ownSongs = ""
         target = id
@@ -99,6 +103,7 @@ fun Pages() {
     val openTag: (TagLink, Song) -> Unit = { tag, song ->
         fun key(name: String) = "${tag.name}\n${name.ifEmpty { "<unknown>" }}"
         tagTarget = song.id
+        scope.fadeIn(fade)
         when (tag) {
             TagLink.ALBUM -> {
                 album = "${song.albumId}\n${song.album}"
@@ -279,6 +284,7 @@ fun Pages() {
             }
         }
     }
+    PageFade(fade)
     // After the pages, so that Back closes it first.
     AddToPlaylists()
     if (folderSettings) {
