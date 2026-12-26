@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,6 +97,8 @@ fun QueuePage(
         val current = list.indexOfFirst { it.place == state.place }
         if (query.isBlank() && current >= 0) listState.scrollToItem((current - 4).coerceAtLeast(0))
     }
+    // Leaving the page drops the selection.
+    LaunchedEffect(shown) { if (!shown) selection.clear() }
     LaunchedEffect(query) { if (query.isNotBlank()) listState.scrollToItem(0) }
 
     Box(Modifier.fillMaxSize()) {
@@ -157,15 +160,20 @@ fun QueuePage(
                         list,
                         listState,
                         state.place,
-                        canDrag = query.isBlank(),
+                        selection,
+                        canDrag = query.isBlank() && !selection.active,
                         onCurrentPlace = { draggedPlace = it },
                         onMenu = {
                             menuPlace = it.place
                             menus.row = it.song
                         },
                         onPlay = {
-                            Playback.jump(it.place)
-                            onPlayer()
+                            if (selection.active) {
+                                selection.toggle(it.song.id)
+                            } else {
+                                Playback.jump(it.place)
+                                onPlayer()
+                            }
                         },
                     )
                     Scrollbar(listState, list.size, reveal, Modifier.align(Alignment.CenterEnd))
@@ -178,6 +186,7 @@ fun QueuePage(
             SearchLine(query, { query = it }, "Search in this queue\u2026", 104f, Modifier.fillMaxWidth())
             bar()
         }
+        SelectionLayer(selection, list.map { it.song }.distinctBy { it.id }, onPlayer, Playback::removeAll)
         MenuLayer(
             menus,
             selection,
@@ -209,12 +218,12 @@ private fun QueueList(
     list: List<Queued>,
     listState: LazyListState,
     current: Int,
+    selection: Selection,
     canDrag: Boolean,
     onCurrentPlace: (Int?) -> Unit,
     onMenu: (Queued) -> Unit,
     onPlay: (Queued) -> Unit,
 ) {
-    val context = LocalContext.current
     // The dragged song's index (or -1), the index of the gap, where the finger is, and how far
     // below the top of the row it took hold.
     var from by remember { mutableIntStateOf(-1) }
@@ -320,7 +329,11 @@ private fun QueueList(
                 }
             },
     ) {
-        LazyColumn(Modifier.fillMaxSize(), state = listState) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(bottom = selectionSpace(selection)),
+        ) {
             items(order.size) { index ->
                 val entry = order[index]
                 if (from >= 0 && index == to) {
@@ -330,8 +343,9 @@ private fun QueueList(
                         QueueRow(
                             entry.song,
                             current = entry.place == current,
+                            selected = entry.song.id in selection.ids,
                             onMenu = { onMenu(entry) },
-                            onLongClick = { later(context) },
+                            onLongClick = { selection.start(entry.song.id) },
                             onClick = { onPlay(entry) },
                         )
                     }
@@ -359,6 +373,7 @@ private fun QueueRow(
     onLongClick: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
 ) {
     val inset = shot(12f)
     val corner = shot(20f)
@@ -389,6 +404,7 @@ private fun QueueRow(
     SongRow(
         song,
         marks,
+        selected = selected,
         tint = if (current) Green else null,
         start = 138f,
         end = 53f,

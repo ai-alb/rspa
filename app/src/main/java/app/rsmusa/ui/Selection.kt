@@ -74,7 +74,13 @@ fun selectionSpace(selection: Selection): Dp = if (selection.active) shot(160f) 
 
 /** The card over the bottom of a list while songs are picked, and what it opens. */
 @Composable
-fun SelectionLayer(selection: Selection, list: List<Song>, onPlayer: () -> Unit) {
+fun SelectionLayer(
+    selection: Selection,
+    list: List<Song>,
+    onPlayer: () -> Unit,
+    /** Set on the queue page: the options then start with removing from it. */
+    onRemove: ((Set<Long>) -> Unit)? = null,
+) {
     if (!selection.active) return
     var advanced by remember { mutableStateOf(false) }
     var options by remember { mutableStateOf(false) }
@@ -171,7 +177,7 @@ fun SelectionLayer(selection: Selection, list: List<Song>, onPlayer: () -> Unit)
         }
     }
     if (options && picked.isNotEmpty()) {
-        Options(picked, selection, onPlayer) { options = false }
+        Options(picked, selection, onPlayer, onRemove) { options = false }
     }
 }
 
@@ -190,7 +196,13 @@ private fun CardButton(icon: ImageVector, name: String, modifier: Modifier, onCl
 
 /** Everything that can be done with the picked songs. */
 @Composable
-private fun Options(picked: List<Song>, selection: Selection, onPlayer: () -> Unit, onClose: () -> Unit) {
+private fun Options(
+    picked: List<Song>,
+    selection: Selection,
+    onPlayer: () -> Unit,
+    onRemove: ((Set<Long>) -> Unit)?,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var closeAfter by remember { mutableStateOf(prefs.getBoolean(CLOSE_AFTER, true)) }
@@ -226,6 +238,12 @@ private fun Options(picked: List<Song>, selection: Selection, onPlayer: () -> Un
                     bold = true,
                 )
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    if (onRemove != null) {
+                        MenuItem(Icons.Remove, "Remove from this queue") {
+                            act({ onRemove(it.toSet()) })
+                        }
+                        MenuDivider()
+                    }
                     MenuItem(Icons.Play, "Play") { act({ Playback.play(it, 0) }, true) }
                     MenuItem(Icons.Shuffle, "Shuffle and play") { act(Playback::shuffleAll, true) }
                     MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", onClick = soon)

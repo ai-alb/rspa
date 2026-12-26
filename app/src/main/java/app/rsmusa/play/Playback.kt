@@ -238,6 +238,32 @@ object Playback {
         saveQueue()
     }
 
+    /** Takes every one of [gone] out of the queue in one go. The files stay. */
+    fun removeAll(gone: Set<Long>) {
+        val q = queue ?: return
+        val current = q.id(q.at) in gone
+        // Whether any kept song comes after the current one.
+        val follows = (q.at + 1 until q.size).any { q.id(it) !in gone }
+        val playing = player.playWhenReady &&
+            player.playbackState != Player.STATE_IDLE &&
+            player.playbackState != Player.STATE_ENDED
+        if (stopAfter in gone) stopAfter = null
+        val new = q.withoutAll(gone)
+        queue = new
+        if (new == null) {
+            clear()
+            return
+        }
+        if (!current) {
+            rewindow()
+        } else {
+            if (!exists(new.id(new.at))) new.at = new.neighbour(1, true, ::exists) ?: new.at
+            player.pause()
+            load(0, playing && follows)
+        }
+        saveQueue()
+    }
+
     private fun clear() {
         player.stop()
         player.clearMediaItems()

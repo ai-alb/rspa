@@ -96,6 +96,29 @@ class PlayQueue(val ids: LongArray, var order: IntArray, var at: Int) {
         return PlayQueue(newIds, newOrder, newAt)
     }
 
+    /**
+     * A copy without every song in [gone], or null if none are left. The current song stays
+     * current; if it goes, the next one kept takes its turn, or the first one if none follows.
+     */
+    fun withoutAll(gone: Set<Long>): PlayQueue? {
+        // Where each kept song of [ids] ends up.
+        val moved = IntArray(size)
+        var kept = 0
+        for (i in 0 until size) moved[i] = if (ids[i] in gone) -1 else kept++
+        if (kept == 0) return null
+        val newIds = LongArray(kept)
+        for (i in 0 until size) if (moved[i] >= 0) newIds[moved[i]] = ids[i]
+        val newOrder = IntArray(kept)
+        var place = 0
+        var newAt = 0
+        for (i in 0 until size) {
+            if (i == at) newAt = place
+            val to = moved[order[i]]
+            if (to >= 0) newOrder[place++] = to
+        }
+        return PlayQueue(newIds, newOrder, if (newAt < kept) newAt else 0)
+    }
+
     /** A new random order. Goes to its start, or stays on the current song. */
     fun reshuffle(toStart: Boolean) {
         if (size == 0) return
