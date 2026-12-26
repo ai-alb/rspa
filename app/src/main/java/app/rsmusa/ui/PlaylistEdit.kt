@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,6 +73,12 @@ fun EditButton(onClick: () -> Unit) {
     }
 }
 
+/** Unsaved changes by playlist id, outside the page: the pager drops a page that is far away. */
+private val drafts = HashMap<Long, MutableState<List<Song>?>>()
+
+/** Forgets every edit that was not saved. */
+internal fun dropEdits() = drafts.clear()
+
 /**
  * A playlist being edited: its name, and its songs with drag handles. Nothing is saved before the
  * check is pressed; Back leaves the playlist as it was.
@@ -90,7 +97,7 @@ fun PlaylistEdit(
     val byPath = remember(library) { library?.all.orEmpty().associateBy { it.path } }
     val found = remember(byPath, playlist.paths) { playlist.paths.mapNotNull { byPath[it] } }
     // The order as changed here; null while nothing is changed.
-    var edited by remember(playlist.id) { mutableStateOf<List<Song>?>(null) }
+    var edited by remember(playlist.id) { drafts.getOrPut(playlist.id) { mutableStateOf(null) } }
     // A song moved since the change was made is saved under where it is now, not where it was.
     val songs = remember(edited, found, byPath) {
         edited?.map { byPath[it.path] ?: byPath[Renamed.now(it.path)] ?: it } ?: found

@@ -88,6 +88,8 @@ fun Pages() {
     var playlist by rememberSaveable { mutableStateOf("") }
     // The open playlist is in its edit mode.
     var editing by rememberSaveable { mutableStateOf(false) }
+    // An edit left behind in any way is forgotten.
+    if (!editing) LaunchedEffect(Unit) { dropEdits() }
     // The album, artist and genre open on their tabs, or "" for the tab itself.
     var album by rememberSaveable { mutableStateOf("") }
     var artist by rememberSaveable { mutableStateOf("") }
