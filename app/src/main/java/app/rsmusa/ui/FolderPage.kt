@@ -304,7 +304,9 @@ fun FolderPage(
             Label(state.message, Modifier.padding(start = shot(41f), end = shot(41f)), color = Color(0xFFFF8080), lines = 2)
         }
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-        SearchLine("Search in this list\u2026", 104f, list, ::matches, { FoundSong(it) }, { pointer.point(it.id) }, Modifier.fillMaxWidth())
+        if (own == null || TabSettings.playlistSearch) {
+            SearchLine("Search in this list\u2026", 104f, list, ::matches, { FoundSong(it) }, { pointer.point(it.id) }, Modifier.fillMaxWidth())
+        }
         bar()
     }
     if (choosing) {

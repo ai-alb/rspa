@@ -36,6 +36,7 @@ object TabSettings {
     private const val ARTIST_ALBUM_SORT = "artist_album_sort"
     private const val GENRE_SEARCH = "genre_search"
     private const val GENRE_SPLIT = "genre_split"
+    private const val PLAYLIST_SEARCH = "playlist_search"
 
     private lateinit var prefs: SharedPreferences
 
@@ -72,6 +73,10 @@ object TabSettings {
     var artistSearch by mutableStateOf(true)
         private set
     var genreSearch by mutableStateOf(true)
+        private set
+
+    /** The search line of All songs, the other lists of the Playlists tab and the user's playlists. */
+    var playlistSearch by mutableStateOf(true)
         private set
 
     /** Saved for the pages of one artist and one genre, which are not built yet. */
@@ -126,6 +131,7 @@ object TabSettings {
         artistSplit = prefs.getBoolean(ARTIST_SPLIT, true)
         artistKind = prefs.getInt(ARTIST_KIND, 0)
         genreSearch = prefs.getBoolean(GENRE_SEARCH, true)
+        playlistSearch = prefs.getBoolean(PLAYLIST_SEARCH, true)
         genreSplit = prefs.getBoolean(GENRE_SPLIT, true)
         artistInfo = prefs.getInt(ARTIST_INFO, 0)
         genreInfo = prefs.getInt(GENRE_INFO, 0)
@@ -205,6 +211,11 @@ object TabSettings {
     fun useArtistKind(kind: Int) {
         artistKind = kind
         prefs.edit().putInt(ARTIST_KIND, kind).apply()
+    }
+
+    fun showPlaylistSearch(on: Boolean) {
+        playlistSearch = on
+        prefs.edit().putBoolean(PLAYLIST_SEARCH, on).apply()
     }
 
     fun showGenreSearch(on: Boolean) {

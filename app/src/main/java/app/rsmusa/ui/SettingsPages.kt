@@ -215,6 +215,14 @@ fun GenreSettings(onClose: () -> Unit) {
     }
 }
 
+/** The settings of the Playlists tab. */
+@Composable
+fun PlaylistSettings(onClose: () -> Unit) {
+    SettingsPage("Playlists", onClose) {
+        SwitchRow("Quick search box", TabSettings.playlistSearch, TabSettings::showPlaylistSearch)
+    }
+}
+
 /** A page over the whole tab, bottom bar included. Back closes it. */
 @Composable
 fun SettingsPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {

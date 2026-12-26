@@ -175,7 +175,9 @@ fun SongsPage(
             Label(state.message, Modifier.padding(horizontal = 16.dp), color = Color(0xFFFF8080), lines = 2)
         }
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-        SearchLine("Search in this list\u2026", 104f, list, ::matches, { FoundSong(it) }, { pointer.point(it.id) }, Modifier.fillMaxWidth())
+        if (TabSettings.playlistSearch) {
+            SearchLine("Search in this list\u2026", 104f, list, ::matches, { FoundSong(it) }, { pointer.point(it.id) }, Modifier.fillMaxWidth())
+        }
         bar()
     }
     SelectionLayer(selection, list.orEmpty(), onPlayer)

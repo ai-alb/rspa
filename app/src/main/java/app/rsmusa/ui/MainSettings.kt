@@ -50,6 +50,7 @@ enum class SettingsAt(val title: String) {
     ALBUMS_TAB("Albums"),
     ARTISTS_TAB("Artists"),
     GENRES_TAB("Genres"),
+    PLAYLISTS_TAB("Playlists"),
     TO_SCAN("Folders to scan"),
     EXCLUDED("Excluded folders"),
     SHUFFLE("Advanced shuffle"),
@@ -96,7 +97,9 @@ private const val ALPHANUMERIC_ABOUT =
 private fun above(at: SettingsAt): SettingsAt? = when (at) {
     SettingsAt.TOP -> null
     SettingsAt.INTERFACE, SettingsAt.AUDIO, SettingsAt.LIBRARY, SettingsAt.HEADSET, SettingsAt.ADVANCED -> SettingsAt.TOP
-    SettingsAt.QUEUES_TAB, SettingsAt.NOW_PLAYING, SettingsAt.FOLDERS_TAB, SettingsAt.ALBUMS_TAB, SettingsAt.ARTISTS_TAB, SettingsAt.GENRES_TAB -> SettingsAt.INTERFACE
+    SettingsAt.QUEUES_TAB, SettingsAt.NOW_PLAYING, SettingsAt.FOLDERS_TAB, SettingsAt.ALBUMS_TAB, SettingsAt.ARTISTS_TAB, SettingsAt.GENRES_TAB,
+    SettingsAt.PLAYLISTS_TAB,
+    -> SettingsAt.INTERFACE
     SettingsAt.TO_SCAN, SettingsAt.EXCLUDED -> SettingsAt.LIBRARY
     SettingsAt.SHUFFLE, SettingsAt.IGNORE_WORDS -> SettingsAt.ADVANCED
 }
@@ -144,6 +147,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 SettingRow("Albums") { at = SettingsAt.ALBUMS_TAB }
                 SettingRow("Artists") { at = SettingsAt.ARTISTS_TAB }
                 SettingRow("Genres") { at = SettingsAt.GENRES_TAB }
+                SettingRow("Playlists") { at = SettingsAt.PLAYLISTS_TAB }
             }
             if (position) {
                 ChoiceBox("Tab-bar position", listOf("Top", "Bottom"), if (TabBarSettings.top) 0 else 1, {
@@ -319,6 +323,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
         SettingsAt.ALBUMS_TAB -> AlbumSettings(back)
         SettingsAt.ARTISTS_TAB -> ArtistSettings(back)
         SettingsAt.GENRES_TAB -> GenreSettings(back)
+        SettingsAt.PLAYLISTS_TAB -> PlaylistSettings(back)
         SettingsAt.TO_SCAN -> FolderPicker(onClose = back)
         SettingsAt.EXCLUDED -> FolderPicker(excluded = true, onClose = back)
         SettingsAt.SHUFFLE -> ShuffleSettings(back)
