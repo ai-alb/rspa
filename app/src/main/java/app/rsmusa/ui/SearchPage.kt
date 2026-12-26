@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
@@ -38,6 +39,7 @@ import app.rsmusa.play.Playback
 
 private const val HISTORY = "search_history"
 private const val KEPT = 20
+private val Remove = ColorFilter.tint(Color(0xFFE53935))
 
 /** Search over the whole library, with the words searched before. [shown] is true once the page is in view. */
 @Composable
@@ -107,7 +109,10 @@ fun SearchPage(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Image(Icons.History, null, Modifier.size(shot(56f)), alpha = 0.75f)
-                                Label(word, Modifier.padding(start = shot(46f)), size = shotText(42f))
+                                Label(word, Modifier.weight(1f).padding(start = shot(46f)), size = shotText(42f))
+                                TipBox("Remove", { keep(history - word) }, Modifier.size(shot(127f))) {
+                                    Image(Icons.Close, "Remove", Modifier.size(shot(48f)), colorFilter = Remove)
+                                }
                             }
                             Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
                         }
