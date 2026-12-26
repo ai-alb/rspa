@@ -44,7 +44,19 @@ private val Disabled = Color(0xFF555555)
 // Names as the reference app; the value is the number of columns.
 private val GRID_SIZES = listOf("Smaller" to 5, "Small" to 4, "Medium" to 3, "Big" to 2, "Bigger" to 1)
 
-// In the order of the reference app; [TabSettings.folderInfo] is the place in this list.
+// Both lists are in the order of the reference app; the saved choice is the place in its list.
+private val ALBUM_INFO = listOf(
+    "Decide automatically as per the sorting type",
+    "None",
+    "Number of songs",
+    "Duration",
+    "Date updated",
+    "Year",
+    "Artist",
+    "Album-Artist",
+    "Composer",
+)
+
 private val FOLDER_INFO = listOf(
     "Decide automatically as per the sorting type",
     "None",
@@ -99,11 +111,12 @@ fun AlbumSettings(onClose: () -> Unit) {
     val context = LocalContext.current
     var mode by remember { mutableStateOf(false) }
     var sizes by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf(false) }
     val size = GRID_SIZES.indexOfFirst { it.second == TabSettings.albumColumns }.coerceAtLeast(0)
     SettingsPage("Albums", onClose) {
         SettingRow("Album view mode", "Grid view") { mode = true }
         SettingRow("Grid size", GRID_SIZES[size].first) { sizes = true }
-        SettingRow("Show extra info in the list of albums") { later(context) }
+        SettingRow("Show extra info in the list of albums") { info = true }
         SwitchRow(
             "Split songs of each album into subcategories such as its artists, album-artists or composers",
             TabSettings.albumSplit,
@@ -127,6 +140,11 @@ fun AlbumSettings(onClose: () -> Unit) {
             // Only when there is something to go back from.
             onReset = if (size == medium) null else ({ TabSettings.useAlbumColumns(GRID_SIZES[medium].second) }),
         ) { sizes = false }
+    }
+    if (info) {
+        ChoiceBox("Show extra info in the list of albums", ALBUM_INFO, TabSettings.albumInfo, {
+            TabSettings.useAlbumInfo(it)
+        }) { info = false }
     }
 }
 
@@ -243,25 +261,28 @@ private fun ChoiceBox(
             size = shotText(52f),
             bold = true,
         )
-        choices.forEachIndexed { i, name ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = shot(125f))
-                    .clickable {
-                        onPick(i)
-                        onClose()
-                    }
-                    .padding(start = shot(69f), end = shot(40f)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(shot(54f)).border(shot(5f), if (i == chosen) Green else Grey, CircleShape),
-                    contentAlignment = Alignment.Center,
+        // Scrolls where the screen is too low for every choice.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            choices.forEachIndexed { i, name ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = shot(125f))
+                        .clickable {
+                            onPick(i)
+                            onClose()
+                        }
+                        .padding(start = shot(69f), end = shot(40f)),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (i == chosen) Box(Modifier.size(shot(28f)).background(Green, CircleShape))
+                    Box(
+                        Modifier.size(shot(54f)).border(shot(5f), if (i == chosen) Green else Grey, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (i == chosen) Box(Modifier.size(shot(28f)).background(Green, CircleShape))
+                    }
+                    Label(name, Modifier.padding(start = shot(69f)), size = shotText(46f), lines = 2)
                 }
-                Label(name, Modifier.padding(start = shot(69f)), size = shotText(46f), lines = 2)
             }
         }
         Box(Modifier.fillMaxWidth().height(shot(150f)), contentAlignment = Alignment.CenterEnd) {

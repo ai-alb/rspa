@@ -42,6 +42,9 @@ import app.rsmusa.data.Song
 import app.rsmusa.data.Songs
 import app.rsmusa.data.nameOrder
 import app.rsmusa.play.PlayState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -121,6 +124,36 @@ private fun sortAlbums(list: List<Album>, choice: Int): List<Album> {
     return if (choice % 2 == 0) up else up.asReversed()
 }
 
+/**
+ * What a card adds under the name, as [info] of the settings says; [sort] is the saved sort choice.
+ * Null where the cards show the name alone. An album without the value keeps an empty line, so that
+ * the cards of a row stay level.
+ */
+private fun albumExtra(album: Album, info: Int, sort: Int): String? {
+    val shown = when (info) {
+        0 -> AlbumSort.entries.getOrNull(sort / 2)
+        2 -> AlbumSort.COUNT
+        3 -> AlbumSort.DURATION
+        4 -> AlbumSort.MODIFIED
+        5 -> AlbumSort.YEAR
+        6 -> AlbumSort.ARTIST
+        7 -> AlbumSort.ALBUM_ARTIST
+        8 -> AlbumSort.COMPOSER
+        else -> null
+    }
+    return when (shown) {
+        AlbumSort.COUNT -> if (album.songs.size == 1) "1 song" else "${album.songs.size} songs"
+        AlbumSort.DURATION -> time(album.durationMs)
+        AlbumSort.MODIFIED -> SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(album.modified * 1000))
+        AlbumSort.YEAR -> album.songs.maxOf { it.year }.takeIf { it > 0 }?.toString().orEmpty()
+        AlbumSort.ARTIST -> album.songs.first().artist
+        AlbumSort.ALBUM_ARTIST -> album.songs.first().albumArtist
+        AlbumSort.COMPOSER -> album.songs.first().composer
+        // By name there is nothing to add.
+        AlbumSort.NAME, null -> null
+    }
+}
+
 /** Every album, as a grid of covers. */
 @Composable
 fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -> Unit) {
@@ -191,7 +224,7 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
                         contentPadding = PaddingValues(top = shot(24f)),
                     ) {
                         items(list.size, key = { list[it].first().let { album -> "${album.id}/${album.name}" } }) { index ->
-                            AlbumRow(list[index], columns, pointer) { onOpen("${it.id}\n${it.name}") }
+                            AlbumRow(list[index], columns, pointer, { albumExtra(it, TabSettings.albumInfo, choice) }) { onOpen("${it.id}\n${it.name}") }
                         }
                     }
                     Scrollbar(listState, list.size, reveal, Modifier.align(Alignment.CenterEnd))
@@ -232,21 +265,30 @@ private fun FoundAlbum(album: Album) {
 }
 
 @Composable
-private fun AlbumRow(albums: List<Album>, columns: Int, pointer: Pointer, onClick: (Album) -> Unit) {
+private fun AlbumRow(
+    albums: List<Album>,
+    columns: Int,
+    pointer: Pointer,
+    extra: (Album) -> String?,
+    onClick: (Album) -> Unit,
+) {
     // The wider gap at the right is room for the scroll handle.
     Row(
         Modifier.fillMaxWidth().padding(start = shot(17f), end = shot(56f), bottom = shot(34f)),
         horizontalArrangement = Arrangement.spacedBy(shot(30f)),
     ) {
         for (album in albums) {
-            AlbumCard(album, columns, Modifier.weight(1f).then(pointer.fade("${album.id}/${album.name}"))) { onClick(album) }
+            // Worked out once: it can run over every song of the album.
+            val line = remember(album, TabSettings.albumInfo, extra) { extra(album) }
+            val look = Modifier.weight(1f).then(pointer.fade("${album.id}/${album.name}"))
+            AlbumCard(album, columns, line, look) { onClick(album) }
         }
         repeat(columns - albums.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
 @Composable
-private fun AlbumCard(album: Album, columns: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun AlbumCard(album: Album, columns: Int, extra: String?, modifier: Modifier, onClick: () -> Unit) {
     val context = LocalContext.current
     // Of 1080 across: 17 and 56 at the sides, 30 between cards.
     val width = (1080f - 17f - 56f - 30f * (columns - 1)) / columns
@@ -265,11 +307,12 @@ private fun AlbumCard(album: Album, columns: Int, modifier: Modifier, onClick: (
                 NoArt()
             }
         }
-        Box(
-            Modifier.fillMaxWidth().height(shot(75f)).padding(horizontal = shot(17f)),
-            contentAlignment = Alignment.CenterStart,
+        Column(
+            Modifier.fillMaxWidth().height(shot(if (extra == null) 75f else 125f)).padding(horizontal = shot(17f)),
+            verticalArrangement = Arrangement.Center,
         ) {
             Label(album.name, size = shotText(38f))
+            if (extra != null) Label(extra, size = shotText(32f), color = Grey)
         }
     }
 }
