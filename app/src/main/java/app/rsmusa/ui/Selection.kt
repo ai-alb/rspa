@@ -54,11 +54,22 @@ import kotlinx.coroutines.withContext
 private const val PREFS = "ui"
 private const val CLOSE_AFTER = "close_selection"
 
-/** The songs picked in one list. [active] stays on until it is cancelled, even with none picked. */
+/**
+ * The songs picked in one list. [active] stays on until it is cancelled or the last pick is taken
+ * out. It can be on with none picked only when it was started that way.
+ */
 class Selection {
     var active by mutableStateOf(false)
         private set
     var ids by mutableStateOf(emptySet<Long>())
+        private set
+
+    /** Changes what is picked. Taking out the last one ends the picking. */
+    fun pick(next: Set<Long>) {
+        val emptied = ids.isNotEmpty() && next.isEmpty()
+        ids = next
+        if (emptied) active = false
+    }
 
     fun start(id: Long) {
         active = true
@@ -71,7 +82,7 @@ class Selection {
     }
 
     fun toggle(id: Long) {
-        ids = if (id in ids) ids - id else ids + id
+        pick(if (id in ids) ids - id else ids + id)
     }
 
     fun clear() {
@@ -115,6 +126,14 @@ fun SelectionLayer(
     var advanced by remember { mutableStateOf(false) }
     var options by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
+    // The list of picked songs and the menus go when the picking ends.
+    LaunchedEffect(selection.active) {
+        if (!selection.active) {
+            advanced = false
+            options = false
+            expanded = false
+        }
+    }
     // In list order; songs that have left the list are not counted.
     val picked = remember(list, selection.ids) { list.filter { it.id in selection.ids } }
     // The card sits this far above the lower edge: the bottom bar and a gap.
@@ -201,15 +220,15 @@ fun SelectionLayer(
                     .background(Sheet, RoundedCornerShape(shot(8f)))
                     .padding(vertical = shot(20f)),
             ) {
-                fun pick(change: () -> Set<Long>) {
-                    selection.ids = change()
+                fun repick(change: () -> Set<Long>) {
+                    selection.pick(change())
                     advanced = false
                 }
                 val all = { list.mapTo(LinkedHashSet()) { it.id } }
-                MenuItem(Icons.SelectAll, "select all from this list") { pick { selection.ids + all() } }
-                MenuItem(Icons.Deselect, "deselect all from this list") { pick { selection.ids - all() } }
+                MenuItem(Icons.SelectAll, "select all from this list") { repick { selection.ids + all() } }
+                MenuItem(Icons.Deselect, "deselect all from this list") { repick { selection.ids - all() } }
                 MenuItem(Icons.SelectBetween, "select songs in-between first and last selected songs") {
-                    pick {
+                    repick {
                         val first = list.indexOfFirst { it.id in selection.ids }
                         val last = list.indexOfLast { it.id in selection.ids }
                         if (first < 0) {
@@ -220,7 +239,7 @@ fun SelectionLayer(
                     }
                 }
                 MenuItem(Icons.SelectInvert, "invert selection") {
-                    pick {
+                    repick {
                         val every = all()
                         (selection.ids - every) + (every - selection.ids)
                     }
@@ -327,7 +346,11 @@ private fun Options(
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     if (onRemove != null) {
                         MenuItem(Icons.Remove, "Remove from this queue") {
-                            act({ onRemove(it.toSet()) })
+                            act({
+                                val gone = it.toSet()
+                                onRemove(gone)
+                                selection.pick(selection.ids - gone)
+                            })
                         }
                         MenuDivider()
                     }
