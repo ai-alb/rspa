@@ -36,7 +36,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -83,6 +82,8 @@ fun QueuePage(
     val menus = remember { Menus() }
     var menuPlace by remember { mutableIntStateOf(0) }
     val selection = remember { Selection() }
+    // While a row is dragged, the place the current song would have if it were dropped now.
+    var draggedPlace by remember { mutableStateOf<Int?>(null) }
 
     // Opens at the current song.
     LaunchedEffect(shown, all.isEmpty()) {
@@ -124,7 +125,7 @@ fun QueuePage(
                 ShotButton(Icons.Sort, "Sort", 69f, soon)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row {
-                        val at = if (all.isEmpty()) 0 else state.place + 1
+                        val at = if (all.isEmpty()) 0 else (draggedPlace ?: state.place) + 1
                         Label("$at", size = shotText(38f), bold = true)
                         Label(" / ${all.size}", size = shotText(38f))
                     }
@@ -150,6 +151,7 @@ fun QueuePage(
                         listState,
                         state.place,
                         canDrag = query.isBlank(),
+                        onCurrentPlace = { draggedPlace = it },
                         onMenu = {
                             menuPlace = it.place
                             menus.row = it.song
@@ -180,29 +182,72 @@ fun QueuePage(
     }
 }
 
-/** The rows. A drag that starts on a handle moves its song; the move is made when the finger lifts. */
+/**
+ * The rows. A drag that starts on a handle carries its song with the finger and leaves a gap where
+ * it would land; the queue itself is changed when the finger lifts.
+ */
 @Composable
 private fun QueueList(
     list: List<Queued>,
     listState: LazyListState,
     current: Int,
     canDrag: Boolean,
+    onCurrentPlace: (Int?) -> Unit,
     onMenu: (Queued) -> Unit,
     onPlay: (Queued) -> Unit,
 ) {
     val context = LocalContext.current
-    // Index of the row being dragged, or -1, and where the finger is.
+    // The dragged song's index (or -1), the index of the gap, where the finger is, and how far
+    // below the top of the row it took hold.
     var from by remember { mutableIntStateOf(-1) }
+    var to by remember { mutableIntStateOf(-1) }
     var finger by remember { mutableFloatStateOf(0f) }
+    var grab by remember { mutableFloatStateOf(0f) }
     val rows by rememberUpdatedState(list)
     val draggable by rememberUpdatedState(canDrag)
+    val report by rememberUpdatedState(onCurrentPlace)
+    val playingPlace by rememberUpdatedState(current)
     val handleWidth = with(LocalDensity.current) { shot(130f).toPx() }
     val rowHeight = with(LocalDensity.current) { shot(195f).toPx() }
+    val order = remember(list, from, to) {
+        if (from != to && from in list.indices && to in list.indices) {
+            list.toMutableList().apply { add(to, removeAt(from)) }
+        } else {
+            list
+        }
+    }
 
-    fun rowAt(y: Float): Int {
-        val visible = listState.layoutInfo.visibleItemsInfo
-        val hit = visible.firstOrNull { y < it.offset + it.size } ?: visible.lastOrNull()
-        return hit?.index ?: -1
+    /** Top of the row at [index] on screen, whether or not it is in view. All rows are one height. */
+    fun topOf(index: Int): Float? {
+        val first = listState.layoutInfo.visibleItemsInfo.firstOrNull() ?: return null
+        return first.offset + (index - first.index).toFloat() * first.size
+    }
+
+    // The gap moves one place each time the dragged row is a whole row away from it.
+    fun moveGap() {
+        val height = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: return
+        val start = topOf(to) ?: return
+        var away = finger - grab - start
+        var gap = to
+        while (away >= height && gap < rows.lastIndex) {
+            gap++
+            away -= height
+        }
+        while (away <= -height && gap > 0) {
+            gap--
+            away += height
+        }
+        if (gap == to) return
+        to = gap
+        val playing = rows.indexOfFirst { it.place == playingPlace }
+        val shownAt = when {
+            playing < 0 -> return
+            playing == from -> gap
+            playing in (from + 1)..gap -> playing - 1
+            playing in gap..<from -> playing + 1
+            else -> playing
+        }
+        report(rows.getOrNull(shownAt)?.place)
     }
 
     // Near the top or bottom the list moves under the dragged row.
@@ -215,6 +260,7 @@ private fun QueueList(
             } else if (finger > height - rowHeight) {
                 listState.scrollBy(rowHeight / 8)
             }
+            moveGap()
         }
     }
 
@@ -226,19 +272,22 @@ private fun QueueList(
                     // Taken before the list, the row and the pages see it.
                     val down = awaitFirstDown(pass = PointerEventPass.Initial)
                     if (!draggable || down.position.x > handleWidth) return@awaitEachGesture
-                    val start = rowAt(down.position.y)
-                    if (start !in rows.indices) return@awaitEachGesture
+                    val hit = listState.layoutInfo.visibleItemsInfo
+                        .firstOrNull { down.position.y < it.offset + it.size } ?: return@awaitEachGesture
+                    if (hit.index !in rows.indices) return@awaitEachGesture
                     down.consume()
                     finger = down.position.y
-                    from = start
+                    grab = down.position.y - hit.offset
+                    to = hit.index
+                    from = hit.index
                     try {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             change.consume()
                             finger = change.position.y
+                            moveGap()
                             if (!change.pressed) {
-                                val to = rowAt(finger)
                                 if (from in rows.indices && to in rows.indices) {
                                     Playback.move(rows[from].place, rows[to].place)
                                 }
@@ -247,33 +296,27 @@ private fun QueueList(
                         }
                     } finally {
                         from = -1
-                    }
-                }
-            }
-            .drawWithContent {
-                drawContent()
-                // A line where the dragged song will go.
-                if (from >= 0) {
-                    val to = rowAt(finger)
-                    val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == to }
-                    if (item != null && to != from) {
-                        val y = (if (to > from) item.offset + item.size else item.offset).toFloat()
-                        drawLine(Green, Offset(0f, y), Offset(size.width, y), rowHeight / 40)
+                        to = -1
+                        report(null)
                     }
                 }
             },
     ) {
         LazyColumn(Modifier.fillMaxSize(), state = listState) {
-            items(list.size) { index ->
-                val entry = list[index]
-                key(entry.song.id) {
-                    QueueRow(
-                        entry.song,
-                        current = entry.place == current,
-                        onMenu = { onMenu(entry) },
-                        onLongClick = { later(context) },
-                        onClick = { onPlay(entry) },
-                    )
+            items(order.size) { index ->
+                val entry = order[index]
+                if (from >= 0 && index == to) {
+                    Box(Modifier.fillMaxWidth().height(shot(195f)))
+                } else {
+                    key(entry.song.id) {
+                        QueueRow(
+                            entry.song,
+                            current = entry.place == current,
+                            onMenu = { onMenu(entry) },
+                            onLongClick = { later(context) },
+                            onClick = { onPlay(entry) },
+                        )
+                    }
                 }
             }
         }
@@ -281,9 +324,7 @@ private fun QueueList(
             QueueRow(
                 entry.song,
                 current = entry.place == current,
-                modifier = Modifier
-                    .offset { IntOffset(0, (finger - rowHeight / 2).toInt()) }
-                    .background(Sheet),
+                modifier = Modifier.offset { IntOffset(0, (finger - grab).toInt()) },
                 onMenu = {},
                 onLongClick = {},
                 onClick = {},
@@ -304,10 +345,10 @@ private fun QueueRow(
     val inset = shot(12f)
     val corner = shot(20f)
     val line = shot(3f)
-    val barLeft = shot(53f)
-    val barSize = shot(43f)
-    val barThick = shot(6f)
-    val barGap = shot(16f)
+    val barLeft = shot(53.5f)
+    val barSize = shot(42f)
+    val barThick = shot(5f)
+    val barGap = shot(11f)
     val marks = modifier.drawBehind {
         if (current) {
             drawRoundRect(
