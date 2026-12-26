@@ -37,12 +37,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not again when the screen is only rebuilt.
+        if (savedInstanceState == null) ShowPlaylist.from(intent)
         enableEdgeToEdge(SystemBarStyle.dark(TRANSPARENT), SystemBarStyle.dark(TRANSPARENT))
         setContent {
             CompositionLocalProvider(LocalIndication provides GreenPress) {
                 if (granted) Pages() else Permission(::askForFiles)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        ShowPlaylist.from(intent)
     }
 
     override fun onStart() {

@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntOffset
@@ -95,12 +96,16 @@ fun PlaylistEdit(
     var more by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val menus = remember { Menus() }
     val selection = selectionOf("edit:${playlist.id}")
 
     fun save() {
         val new = name.text.toString().trim()
-        if (new.isNotEmpty() && new != playlist.name) Playlists.rename(playlist.id, new)
+        if (new.isNotEmpty() && new != playlist.name) {
+            Playlists.rename(playlist.id, new)
+            renamePlaylistShortcut(context, playlist.id, new)
+        }
         edited?.let { list ->
             Playlists.order(playlist.id, list.map { it.path }, found.mapTo(HashSet()) { it.path })
         }

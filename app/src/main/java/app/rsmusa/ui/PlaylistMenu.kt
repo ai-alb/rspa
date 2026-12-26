@@ -101,13 +101,14 @@ fun PlaylistMenuLayer(
                     // Nothing is lost with an empty one, so there is no question.
                     if (empty) {
                         Playlists.remove(list.id)
+                        dropPlaylistShortcut(context, list.id)
                         onRemoved()
                     } else {
                         box.remove = list.id
                     }
                 })
                 if (!empty) {
-                    MenuItem(Icons.Shortcut, "Add shortcut to HomeScreen", onClick = item { later(context) })
+                    MenuItem(Icons.Shortcut, "Add shortcut to HomeScreen", onClick = item { addPlaylistShortcut(context, list.id, list.name) })
                     MenuDivider()
                     if (!onPage) {
                         MenuItem(Icons.Shuffle, "Shuffle and play", onClick = item {
@@ -147,6 +148,7 @@ fun PlaylistMenuLayer(
         NameBox(
             onName = {
                 Playlists.rename(list.id, it)
+                renamePlaylistShortcut(context, list.id, it)
                 box.rename = null
             },
             title = "Name of playlist",
@@ -168,6 +170,7 @@ fun PlaylistMenuLayer(
                 BoxButton("YES") {
                     box.remove = null
                     Playlists.remove(list.id)
+                    dropPlaylistShortcut(context, list.id)
                     onRemoved()
                 }
             }

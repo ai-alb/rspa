@@ -109,6 +109,14 @@ fun Pages() {
             ShowPlayer.asked = false
         }
     }
+    LaunchedEffect(ShowPlaylist.asked) {
+        val id = ShowPlaylist.asked ?: return@LaunchedEffect
+        menu = false
+        playlist = "$OWN$id"
+        editing = false
+        go(ALL_SONGS)
+        ShowPlaylist.asked = null
+    }
     val openFolder: (String, Long) -> Unit = { path, id ->
         val place = BUILT[pager.currentPage]
         scope.fadeIn(fade)
@@ -376,6 +384,7 @@ private fun OwnPlaylistPage(
     onFolder: (String, Long) -> Unit,
     bar: @Composable () -> Unit,
 ) {
+    val context = LocalContext.current
     val playlists by Playlists.all.collectAsStateWithLifecycle()
     // Empty until the playlists are read, after the app was closed with this page open.
     val playlist = playlists.firstOrNull { it.id.toString() == id }
@@ -403,6 +412,7 @@ private fun OwnPlaylistPage(
                             val now = Playlists.all.value.firstOrNull { it.id == list.id }
                             if (now?.paths == listOf(song.path)) {
                                 Playlists.remove(list.id)
+                                dropPlaylistShortcut(context, list.id)
                                 onBack()
                             } else {
                                 Playlists.take(list.id, setOf(song.path))
