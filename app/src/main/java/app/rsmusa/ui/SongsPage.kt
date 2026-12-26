@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -198,6 +199,10 @@ fun SongRow(
     song: Song,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    /** Colour of the words and the menu icon when they are not white. */
+    tint: Color? = null,
+    start: Float = 26f,
+    end: Float = 40f,
     onMenu: () -> Unit,
     onLongClick: () -> Unit,
     onClick: () -> Unit,
@@ -218,7 +223,7 @@ fun SongRow(
             .height(shot(195f))
             .then(if (selected) Modifier.selectedBack(shot(44f)) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = shot(26f), end = shot(40f)),
+            .padding(start = shot(start), end = shot(end)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(coverSize).background(Panel)) {
@@ -232,14 +237,16 @@ fun SongRow(
             }
         }
         Column(Modifier.weight(1f).padding(start = shot(27f))) {
-            Label(song.title, size = shotText(42f), lineHeight = shotText(50f))
-            Label(song.artist, size = small, lineHeight = smallLine)
+            val words = tint ?: Color.White
+            Label(song.title, size = shotText(42f), color = words, bold = tint != null, lineHeight = shotText(50f))
+            Label(song.artist, size = small, color = words, lineHeight = smallLine)
             Row {
-                Label(song.album, Modifier.weight(1f), size = small, lineHeight = smallLine)
+                Label(song.album, Modifier.weight(1f), size = small, color = words, lineHeight = smallLine)
                 Label(
                     time(song.durationMs),
                     Modifier.padding(start = shot(20f)),
                     size = small,
+                    color = words,
                     lineHeight = smallLine,
                 )
             }
@@ -249,7 +256,12 @@ fun SongRow(
             Modifier.width(shot(131f)).height(shot(131f)).clickable(onClick = onMenu),
             contentAlignment = Alignment.CenterEnd,
         ) {
-            Image(Icons.MoreBox, "Song menu", Modifier.padding(end = shot(16f)).size(shot(73f)))
+            Image(
+                Icons.MoreBox,
+                "Song menu",
+                Modifier.padding(end = shot(16f)).size(shot(73f)),
+                colorFilter = tint?.let { ColorFilter.tint(it) },
+            )
         }
     }
 }

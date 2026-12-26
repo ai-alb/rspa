@@ -39,6 +39,10 @@ data class PlayState(
     /** The songs on each side, so that their covers can be loaded ahead. */
     val previous: Song? = null,
     val next: Song? = null,
+    /** Counts the changes to the queue, so that its page knows when to read it again. */
+    val queueVersion: Int = 0,
+    /** The current song's place in the play order. */
+    val place: Int = 0,
 )
 
 /**
@@ -73,6 +77,7 @@ object Playback {
     private var offload = true
     private var message: String? = null
     private var failures = 0
+    private var queueVersion = 0
 
     private val _state = MutableStateFlow(PlayState())
     val state: StateFlow<PlayState> = _state
@@ -193,6 +198,31 @@ object Playback {
         }
         saveQueue()
         publish()
+    }
+
+    /** The ids of the queue in play order. */
+    fun queued(): LongArray {
+        val q = queue ?: return LongArray(0)
+        return LongArray(q.size) { q.id(it) }
+    }
+
+    /** Plays the song at [place] of the play order. */
+    fun jump(place: Int) {
+        val q = queue ?: return
+        if (place !in 0 until q.size || !exists(q.id(place))) return
+        q.at = place
+        failures = 0
+        load(0, true)
+        savePlace()
+    }
+
+    /** Moves the song at place [from] of the play order to place [to]. */
+    fun move(from: Int, to: Int) {
+        val q = queue ?: return
+        if (from == to || from !in 0 until q.size || to !in 0 until q.size) return
+        queue = q.moved(from, to, shuffle)
+        rewindow()
+        saveQueue()
     }
 
     fun toggle() {
@@ -424,6 +454,8 @@ object Playback {
             message = message,
             previous = queue?.let { beside(it, -1) },
             next = queue?.let { beside(it, 1) },
+            queueVersion = queueVersion,
+            place = queue?.at ?: 0,
         )
     }
 
@@ -433,6 +465,8 @@ object Playback {
         val order = q.order.copyOf()
         disk.launch { store.write(ids, order) }
         savePlace()
+        queueVersion++
+        publish()
     }
 
     private fun savePlace() {
@@ -452,6 +486,7 @@ object Playback {
             // A song picked while loading wins over the saved queue.
             if (queue != null || at !in saved.second.indices) return@launch
             queue = PlayQueue(saved.first, saved.second, at)
+            queueVersion++
             load(position, false)
         }
     }

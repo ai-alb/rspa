@@ -52,6 +52,21 @@ class PlayQueue(val ids: LongArray, var order: IntArray, var at: Int) {
         return PlayQueue(newIds, newOrder, at)
     }
 
+    /**
+     * A copy with the song at place [from] moved to place [to]. With shuffle on only the play
+     * order changes; otherwise the list itself does, so that the new order stays.
+     */
+    fun moved(from: Int, to: Int, shuffled: Boolean): PlayQueue {
+        val places = order.toMutableList()
+        places.add(to, places.removeAt(from))
+        val newAt = places.indexOf(order[at])
+        return if (shuffled) {
+            PlayQueue(ids, places.toIntArray(), newAt)
+        } else {
+            PlayQueue(LongArray(size) { ids[places[it]] }, IntArray(size) { it }, newAt)
+        }
+    }
+
     /** A new random order. Goes to its start, or stays on the current song. */
     fun reshuffle(toStart: Boolean) {
         if (size == 0) return

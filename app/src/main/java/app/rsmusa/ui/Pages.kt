@@ -32,25 +32,26 @@ import app.rsmusa.play.Playback
 import kotlinx.coroutines.launch
 
 /** Places of the pages in the bottom bar. */
+private const val QUEUE = 0
 private const val PLAYER = 1
 private const val FOLDERS = 2
 private const val ALL_SONGS = 6
 private const val SEARCH = 7
 
 /** The pages built so far, side by side in bar order. */
-private val BUILT = intArrayOf(PLAYER, FOLDERS, ALL_SONGS, SEARCH)
+private val BUILT = intArrayOf(QUEUE, PLAYER, FOLDERS, ALL_SONGS, SEARCH)
 
 @Composable
 fun Pages() {
-    val pager = rememberPagerState { BUILT.size }
+    val pager = rememberPagerState(initialPage = BUILT.indexOf(PLAYER)) { BUILT.size }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val state by Playback.state.collectAsStateWithLifecycle()
     // The folder being looked into ("" for the list of folders), and the song to point out in it.
     var folder by rememberSaveable { mutableStateOf("") }
     var target by rememberSaveable { mutableStateOf(0L) }
-    // The page the folder was opened from, or 0 for the list of folders.
-    var from by rememberSaveable { mutableStateOf(0) }
+    // The page the folder was opened from, or -1 for the list of folders.
+    var from by rememberSaveable { mutableStateOf(-1) }
     // Kept here, so that the folder list is where it was on coming back.
     val folderList = rememberLazyListState()
     var folderQuery by rememberSaveable { mutableStateOf("") }
@@ -82,6 +83,7 @@ fun Pages() {
         }
         Box(Modifier.fillMaxSize()) {
             when (BUILT[index]) {
+                QUEUE -> QueuePage(state, shown, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                 PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
                 ALL_SONGS -> SongsPage(state, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                 SEARCH -> SearchPage(state, shown, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
@@ -94,7 +96,7 @@ fun Pages() {
                         onOpen = { path ->
                             folder = path
                             target = 0L
-                            from = 0
+                            from = -1
                         },
                         bar = bar,
                     )
@@ -102,7 +104,7 @@ fun Pages() {
                     // Back goes to where the folder was opened from.
                     val back: () -> Unit = {
                         folder = ""
-                        if (from != 0) go(from)
+                        if (from >= 0) go(from)
                     }
                     BackHandler(enabled = shown, onBack = back)
                     key(folder) {
