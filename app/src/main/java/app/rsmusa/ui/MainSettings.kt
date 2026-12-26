@@ -44,6 +44,7 @@ enum class SettingsAt(val title: String) {
     GENRES_TAB("Genres"),
     TO_SCAN("Folders to scan"),
     EXCLUDED("Excluded folders"),
+    SHUFFLE("Advanced shuffle"),
 }
 
 private const val PREVIOUS_TITLE = "Previous-song button behaviour"
@@ -76,6 +77,7 @@ private fun above(at: SettingsAt): SettingsAt? = when (at) {
     SettingsAt.INTERFACE, SettingsAt.AUDIO, SettingsAt.LIBRARY, SettingsAt.HEADSET, SettingsAt.ADVANCED -> SettingsAt.TOP
     SettingsAt.FOLDERS_TAB, SettingsAt.ALBUMS_TAB, SettingsAt.ARTISTS_TAB, SettingsAt.GENRES_TAB -> SettingsAt.INTERFACE
     SettingsAt.TO_SCAN, SettingsAt.EXCLUDED -> SettingsAt.LIBRARY
+    SettingsAt.SHUFFLE -> SettingsAt.ADVANCED
 }
 
 /** The app's settings, laid out as the reference app's. */
@@ -180,6 +182,9 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
             PairRow(SHUFFLE_TITLE, SHUFFLE_CHOICES, Behaviour.shuffleBelow, Behaviour::useShuffleBelow)
             PairRow(RANDOMIZE_TITLE, RANDOMIZE_CHOICES, Behaviour.randomizeBelow, Behaviour::useRandomizeBelow)
             PairRow(SAME_NAME_TITLE, SAME_NAME_CHOICES, Behaviour.mergeQueues, Behaviour::useMergeQueues)
+            Divider()
+            Section("Sort")
+            SettingRow("Advanced shuffle") { at = SettingsAt.SHUFFLE }
         }
         SettingsAt.FOLDERS_TAB -> FolderSettings(back)
         SettingsAt.ALBUMS_TAB -> AlbumSettings(back)
@@ -187,6 +192,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
         SettingsAt.GENRES_TAB -> GenreSettings(back)
         SettingsAt.TO_SCAN -> FolderPicker(onClose = back)
         SettingsAt.EXCLUDED -> FolderPicker(excluded = true, onClose = back)
+        SettingsAt.SHUFFLE -> ShuffleSettings(back)
     }
 }
 

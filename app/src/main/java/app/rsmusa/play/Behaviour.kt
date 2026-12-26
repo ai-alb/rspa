@@ -19,6 +19,7 @@ object Behaviour {
     private const val SHUFFLE_BELOW = "shuffle_below"
     private const val RANDOMIZE_BELOW = "randomize_below"
     private const val MERGE_QUEUES = "merge_queues"
+    private const val SHUFFLE_SORT = "shuffle_sort_"
 
     private lateinit var prefs: SharedPreferences
 
@@ -80,6 +81,13 @@ object Behaviour {
     fun useRandomizeBelow(on: Boolean) {
         randomizeBelow = on
         prefs.edit().putBoolean(RANDOMIZE_BELOW, on).apply()
+    }
+
+    /** The order inside one group of an advanced shuffle, [otherwise] until one is chosen. */
+    fun shuffleSort(kind: String, otherwise: Int): Int = prefs.getInt(SHUFFLE_SORT + kind, otherwise)
+
+    fun useShuffleSort(kind: String, choice: Int) {
+        prefs.edit().putInt(SHUFFLE_SORT + kind, choice).apply()
     }
 
     fun useMergeQueues(on: Boolean) {
