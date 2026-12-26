@@ -238,7 +238,13 @@ private fun Titles(song: Song?, message: String?) {
 }
 
 @Composable
-private fun Actions(state: PlayState, onInfo: () -> Unit, onMore: () -> Unit, onRepeat: () -> Unit) {
+private fun Actions(
+    state: PlayState,
+    onInfo: () -> Unit,
+    onSleep: () -> Unit,
+    onMore: () -> Unit,
+    onRepeat: () -> Unit,
+) {
     val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().padding(start = shot(10.5f), end = shot(24f)),

@@ -38,7 +38,7 @@ import kotlinx.coroutines.delay
 
 private enum class Page { PICK, TIME, SONGS }
 
-private val Edge = Color(0xFF4A4A4A)
+private val SleepEdge = Color(0xFF4A4A4A)
 
 /** The sleep timer: what is running, else the choices for a new one. */
 @Composable
@@ -134,9 +134,9 @@ private fun TimeEntry(onBack: () -> Unit, onSet: (Int, Boolean, Boolean) -> Unit
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Number(hours, "hh") { hours = it }
+        DigitField(hours, "hh") { hours = it }
         Label(" : ", size = shotText(44f))
-        Number(minutes, "mm") { minutes = it }
+        DigitField(minutes, "mm") { minutes = it }
     }
     Check(last, "Play last song till end") { last = !last }
     // Fading needs a last song to fade.
@@ -160,7 +160,7 @@ private fun SongsEntry(onBack: () -> Unit, onSet: (Int, Boolean) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Label("N = ", size = shotText(44f), bold = true)
-        Number(count, "N") { count = it }
+        DigitField(count, "N") { count = it }
     }
     Check(fade, "Gradually fade out volume of the last song") { fade = !fade }
     Actions("BACK", onBack, "SET TIMER") {
@@ -171,11 +171,11 @@ private fun SongsEntry(onBack: () -> Unit, onSet: (Int, Boolean) -> Unit) {
 
 /** A field for up to three digits. */
 @Composable
-private fun Number(value: String, hint: String, onChange: (String) -> Unit) {
+private fun DigitField(value: String, hint: String, onChange: (String) -> Unit) {
     BasicTextField(
         value,
         { new -> onChange(new.filter { it in '0'..'9' }.take(3)) },
-        Modifier.width(shot(150f)).border(shot(3f), Edge, RoundedCornerShape(shot(10f))).padding(vertical = shot(30f)),
+        Modifier.width(shot(150f)).border(shot(3f), SleepEdge, RoundedCornerShape(shot(10f))).padding(vertical = shot(30f)),
         textStyle = TextStyle(color = Color.White, fontSize = shotText(44f), textAlign = TextAlign.Center),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         singleLine = true,
@@ -193,7 +193,7 @@ private fun Number(value: String, hint: String, onChange: (String) -> Unit) {
 private fun Heading(text: String) {
     Box(
         Modifier.fillMaxWidth().padding(start = shot(60f), end = shot(60f), top = shot(40f))
-            .border(shot(3f), Edge, RoundedCornerShape(shot(10f))),
+            .border(shot(3f), SleepEdge, RoundedCornerShape(shot(10f))),
         contentAlignment = Alignment.Center,
     ) {
         Label(text, Modifier.padding(shot(30f)), size = shotText(38f), color = Green, bold = true)
@@ -208,7 +208,7 @@ private fun ColumnScope.Choices(vararg choices: Pair<String, () -> Unit>) {
     ) {
         for ((name, onClick) in choices) {
             Box(
-                Modifier.border(shot(3f), Edge, RoundedCornerShape(shot(10f))).clickable(onClick = onClick),
+                Modifier.border(shot(3f), SleepEdge, RoundedCornerShape(shot(10f))).clickable(onClick = onClick),
             ) {
                 Label(name, Modifier.padding(horizontal = shot(36f), vertical = shot(30f)), size = shotText(36f))
             }
