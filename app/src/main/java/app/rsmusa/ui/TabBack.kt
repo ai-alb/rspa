@@ -18,11 +18,12 @@ import kotlinx.coroutines.launch
  * back handlers are added later, so they come first.
  */
 @Composable
-fun TabBack(pager: PagerState, player: Int, toPlayer: () -> Unit): Boolean {
+fun TabBack(pager: PagerState, player: Int, pages: List<Int>, toPlayer: () -> Unit): Boolean {
     val scope = rememberCoroutineScope()
     // The tabs seen, each once, the shown one last.
-    var trail by rememberSaveable { mutableStateOf(intArrayOf(player)) }
-    LaunchedEffect(pager.settledPage) {
+    // Forgotten when the tabs are arranged anew: it holds places in the pager.
+    var trail by rememberSaveable(pages.joinToString()) { mutableStateOf(intArrayOf(player)) }
+    LaunchedEffect(pager.settledPage, pages) {
         val page = pager.settledPage
         trail = (trail.filter { it != page } + page).toIntArray()
     }

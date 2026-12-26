@@ -1,17 +1,19 @@
 package app.rsmusa.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,13 +26,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Playlists
 import app.rsmusa.data.Song
@@ -54,12 +53,14 @@ object ShowPlayer {
     var asked by mutableStateOf(false)
 }
 
-/** The pages built so far, side by side in bar order. */
-private val BUILT = intArrayOf(QUEUE, PLAYER, FOLDERS, ALBUMS, ARTISTS, GENRES, ALL_SONGS, SEARCH)
-
 @Composable
 fun Pages() {
-    val pager = rememberPagerState(initialPage = BUILT.indexOf(PLAYER)) { BUILT.size }
+    // The pages there are, side by side in bar order; the Player is always second.
+    val pages = TabBarSettings.pages()
+    val onTop = TabBarSettings.top
+    val pager = rememberPagerState(initialPage = PLAYER) { TabBarSettings.pages().size }
+    fun shownPlace() = pages.getOrElse(pager.currentPage) { PLAYER }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val state by Playback.state.collectAsStateWithLifecycle()
@@ -99,7 +100,12 @@ fun Pages() {
     val fade = remember { Animatable(0f) }
 
     fun go(place: Int) {
-        scope.launch { pager.scrollToPage(BUILT.indexOf(place)) }
+        val index = pages.indexOf(place)
+        if (index < 0) {
+            Toast.makeText(context, "This tab is hidden", Toast.LENGTH_SHORT).show()
+        } else {
+            scope.launch { pager.scrollToPage(index) }
+        }
     }
     val toPlayer = { go(PLAYER) }
     LaunchedEffect(ShowPlayer.asked) {
@@ -118,7 +124,7 @@ fun Pages() {
         ShowPlaylist.asked = null
     }
     val openFolder: (String, Long) -> Unit = { path, id ->
-        val place = BUILT[pager.currentPage]
+        val place = shownPlace()
         scope.fadeIn(fade)
         folder = path
         ownSongs = ""
@@ -169,13 +175,13 @@ fun Pages() {
 
     // Leaving a page puts the keyboard away.
     LaunchedEffect(pager.settledPage) { focus.clearFocus() }
-    val exitAsked = TabBack(pager, BUILT.indexOf(PLAYER), toPlayer)
+    val exitAsked = TabBack(pager, PLAYER, pages, toPlayer)
 
     CompositionLocalProvider(LocalOpenTag provides openTag, LocalOpenMost provides openMost) {
-        HorizontalPager(pager, Modifier.fillMaxSize().background(Color.Black), key = { BUILT[it] }) { index ->
+        HorizontalPager(pager, Modifier.fillMaxSize().background(Color.Black), key = { TabBarSettings.pages().getOrElse(it) { _ -> -1 } }) { index ->
             val shown = pager.settledPage == index
-            val bar: @Composable () -> Unit = {
-                StillBar(pager, index) {
+            val tabBar: @Composable () -> Unit = {
+                StillBar(pager, index, pages) {
                     if (it == MENU) {
                         menu = true
                     } else {
@@ -196,8 +202,13 @@ fun Pages() {
                     }
                 }
             }
-            Box(Modifier.fillMaxSize()) {
-                when (BUILT[index]) {
+            // A bar on top is drawn here; the pages then have none of their own.
+            val bar: @Composable () -> Unit = if (onTop) ({}) else tabBar
+            Column(Modifier.fillMaxSize()) {
+            if (onTop) Box(Modifier.statusBarsPadding()) { tabBar() }
+            val under = if (onTop) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
+            Box(Modifier.weight(1f).fillMaxWidth().then(under)) {
+                when (pages.getOrElse(index) { PLAYER }) {
                     QUEUE -> QueuePage(state, shown, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                     ALBUMS -> if (album.isEmpty()) {
                         tabs.SaveableStateProvider("albums") {
@@ -340,6 +351,7 @@ fun Pages() {
                     }
                 }
             }
+            }
         }
     }
     PageFade(fade)
@@ -438,54 +450,5 @@ private fun OwnPlaylistPage(
             onSelect = { _, _ -> selectionOf(picking).begin() },
             onRemoved = onBack,
         )
-    }
-}
-
-/** The bottom bar of one page, moved against the swipe so that it seems to stay where it is. */
-@Composable
-private fun StillBar(pager: PagerState, index: Int, onPage: (Int) -> Unit) {
-    Box(
-        Modifier.graphicsLayer {
-            translationX = (pager.currentPage + pager.currentPageOffsetFraction - index) * size.width
-        },
-        contentAlignment = Alignment.Center,
-    ) {
-        BottomBar(BUILT[pager.currentPage], onPage)
-    }
-}
-
-@Composable
-private fun BottomBar(page: Int, onPage: (Int) -> Unit) {
-    val context = LocalContext.current
-    val items = listOf(
-        Icons.Queue to "Queue",
-        Icons.Player to "Player",
-        Icons.Folder to "Folders",
-        Icons.Album to "Albums",
-        Icons.Person to "Artists",
-        Icons.Genre to "Genres",
-        Icons.Playlists to "Playlists",
-        Icons.Search to "Search",
-        Icons.MoreVert to "Menu",
-    )
-    val mark = if (page == PLAYER) Color.White else Green
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().height(2.dp).background(Color(0x33FFFFFF))) {
-            for (i in items.indices) {
-                Box(Modifier.weight(1f).height(2.dp).background(if (i == page) mark else Color.Transparent))
-            }
-        }
-        Row(Modifier.fillMaxWidth().height(shot(142f)), verticalAlignment = Alignment.CenterVertically) {
-            items.forEachIndexed { i, (icon, name) ->
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    // Over the player's background a solid grey can match it and vanish (light covers).
-                    val rest = if (page == PLAYER) Color(0x80FFFFFF) else Color(0xFF808080)
-                    val tint = if (i == page) Color.White else rest
-                    IconButton(icon, name, size = shot(if (icon == Icons.MoreVert) 68f else 64f), tint = tint) {
-                        if (i in BUILT || i == MENU) onPage(i) else later(context)
-                    }
-                }
-            }
-        }
     }
 }

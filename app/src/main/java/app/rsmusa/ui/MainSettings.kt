@@ -119,13 +119,26 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
             }
             MenuRow(Icons.AppSettings, "Advanced") { at = SettingsAt.ADVANCED }
         }
-        SettingsAt.INTERFACE -> SettingsPage(at.title, back) {
-            Section("Individual tab\u2019s settings")
-            SettingRow("Now playing") { at = SettingsAt.NOW_PLAYING }
-            SettingRow("Folders") { at = SettingsAt.FOLDERS_TAB }
-            SettingRow("Albums") { at = SettingsAt.ALBUMS_TAB }
-            SettingRow("Artists") { at = SettingsAt.ARTISTS_TAB }
-            SettingRow("Genres") { at = SettingsAt.GENRES_TAB }
+        SettingsAt.INTERFACE -> {
+            var position by remember { mutableStateOf(false) }
+            var arrange by remember { mutableStateOf(false) }
+            SettingsPage(at.title, back) {
+                SettingRow("Tab-bar position", if (TabBarSettings.top) "Top" else "Bottom") { position = true }
+                SettingRow("Arrange tabs", "Arrange tabs, or enable/disable them") { arrange = true }
+                Divider()
+                Section("Individual tab\u2019s settings")
+                SettingRow("Now playing") { at = SettingsAt.NOW_PLAYING }
+                SettingRow("Folders") { at = SettingsAt.FOLDERS_TAB }
+                SettingRow("Albums") { at = SettingsAt.ALBUMS_TAB }
+                SettingRow("Artists") { at = SettingsAt.ARTISTS_TAB }
+                SettingRow("Genres") { at = SettingsAt.GENRES_TAB }
+            }
+            if (position) {
+                ChoiceBox("Tab-bar position", listOf("Top", "Bottom"), if (TabBarSettings.top) 0 else 1, {
+                    TabBarSettings.useTop(it == 0)
+                }, onClose = { position = false })
+            }
+            if (arrange) ArrangeTabsBox { arrange = false }
         }
         SettingsAt.AUDIO -> {
             var focus by remember { mutableStateOf(false) }
