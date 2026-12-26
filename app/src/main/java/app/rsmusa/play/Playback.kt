@@ -103,6 +103,7 @@ object Playback {
         applyOffload()
         applyRules()
         player.addListener(listener)
+        player.addListener(PlayCounter(player))
         publish()
         restore()
     }

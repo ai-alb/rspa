@@ -58,6 +58,8 @@ fun Pages() {
     // Kept here, so that the folder list is where it was on coming back.
     val folderList = rememberLazyListState()
     var folderQuery by rememberSaveable { mutableStateOf("") }
+    // The list open on the Playlists tab, or "" for the tab itself.
+    var playlist by rememberSaveable { mutableStateOf("") }
 
     fun go(place: Int) {
         scope.launch { pager.scrollToPage(BUILT.indexOf(place)) }
@@ -81,6 +83,7 @@ fun Pages() {
         val bar: @Composable () -> Unit = {
             StillBar(pager, index) {
                 if (it == FOLDERS) folder = ""
+                if (it == ALL_SONGS) playlist = ""
                 go(it)
             }
         }
@@ -91,7 +94,20 @@ fun Pages() {
                 ARTISTS -> ArtistsPage(state, bar)
                 GENRES -> GenresPage(state, bar)
                 PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
-                ALL_SONGS -> SongsPage(state, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
+                ALL_SONGS -> if (playlist.isEmpty()) {
+                    PlaylistsPage(state, onOpen = { playlist = it.name }, bar = bar)
+                } else {
+                    val back = { playlist = "" }
+                    BackHandler(enabled = shown, onBack = back)
+                    key(playlist) {
+                        val kind = SmartList.valueOf(playlist)
+                        if (kind == SmartList.ALL) {
+                            SongsPage(state, onBack = back, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
+                        } else {
+                            SmartListPage(state, kind, back, toPlayer, openFolder, bar)
+                        }
+                    }
+                }
                 SEARCH -> SearchPage(state, shown, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                 else -> if (folder.isEmpty()) {
                     FoldersPage(

@@ -1,0 +1,82 @@
+package app.rsmusa.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+data class Stat(val favorite: Boolean = false, val plays: Int = 0, val lastPlayed: Long = 0)
+
+/** What the user did with each song: heart, plays, last play. Kept by file path, apart from the library. */
+@OptIn(ExperimentalCoroutinesApi::class)
+object Stats {
+    private lateinit var db: StatsDb
+    // One thread, so that the load and every change happen in the order asked for.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val _all = MutableStateFlow<Map<String, Stat>>(emptyMap())
+    val all: StateFlow<Map<String, Stat>> = _all
+
+    fun init(context: Context) {
+        db = StatsDb(context)
+        scope.launch {
+            try {
+                _all.value = db.all()
+            } catch (e: Exception) {
+                ErrorLog.add("stats not read", e)
+            }
+        }
+    }
+
+    fun toggleFavorite(path: String) = change(path) { it.copy(favorite = !it.favorite) }
+
+    fun started(path: String) = change(path) { it.copy(lastPlayed = System.currentTimeMillis()) }
+
+    fun finished(path: String) = change(path) { it.copy(plays = it.plays + 1) }
+
+    private fun change(path: String, edit: (Stat) -> Stat) {
+        scope.launch {
+            try {
+                val new = edit(_all.value[path] ?: Stat())
+                db.put(path, new)
+                _all.value = _all.value + (path to new)
+            } catch (e: Exception) {
+                ErrorLog.add("stats not saved", e)
+            }
+        }
+    }
+}
+
+private class StatsDb(context: Context) : SQLiteOpenHelper(context, "stats.db", null, 1) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE stats(path TEXT PRIMARY KEY, favorite INTEGER NOT NULL, " +
+                "plays INTEGER NOT NULL, last_played INTEGER NOT NULL)",
+        )
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+    fun all(): Map<String, Stat> =
+        readableDatabase.rawQuery("SELECT path, favorite, plays, last_played FROM stats", null).use { c ->
+            val out = HashMap<String, Stat>(c.count)
+            while (c.moveToNext()) out[c.getString(0)] = Stat(c.getInt(1) != 0, c.getInt(2), c.getLong(3))
+            out
+        }
+
+    fun put(path: String, stat: Stat) {
+        val v = ContentValues()
+        v.put("path", path)
+        v.put("favorite", if (stat.favorite) 1 else 0)
+        v.put("plays", stat.plays)
+        v.put("last_played", stat.lastPlayed)
+        writableDatabase.insertWithOnConflict("stats", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+}

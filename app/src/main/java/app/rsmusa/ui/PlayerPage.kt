@@ -48,9 +48,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.rsmusa.data.Art
 import app.rsmusa.data.Song
+import app.rsmusa.data.Stats
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 import app.rsmusa.play.QueueEnd
@@ -192,7 +194,12 @@ private fun Actions(state: PlayState, onInfo: () -> Unit, onMore: () -> Unit, on
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val left = Modifier.size(shot(126f))
-        IconButton(Icons.Heart, "Favourite", left, shot(62f)) { later(context) }
+        val stats by Stats.all.collectAsStateWithLifecycle()
+        val song = state.song
+        val favorite = song != null && stats[song.path]?.favorite == true
+        IconButton(if (favorite) Icons.HeartFull else Icons.Heart, "Favourite", left, shot(62f)) {
+            if (song != null) Stats.toggleFavorite(song.path)
+        }
         IconButton(Icons.Info, "Song info", left, shot(64f), onClick = onInfo)
         IconButton(Icons.PlaylistAdd, "Add to playlist", left, shot(66f)) { later(context) }
         IconButton(Icons.Sleep, "Sleep timer", left, shot(65f)) { later(context) }
