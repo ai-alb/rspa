@@ -96,7 +96,7 @@ fun QueuePage(
     // While a row is dragged, the place the current song would have if it were dropped now.
     var draggedPlace by remember { mutableStateOf<Int?>(null) }
     // The song last swiped away, while it can still be put back.
-    var swiped by remember { mutableStateOf<Pair<Removed, String>?>(null) }
+    var swiped by remember { mutableStateOf<Pair<Removed, Song>?>(null) }
 
     // Opens at the current song.
     LaunchedEffect(shown, all.isEmpty()) {
@@ -208,7 +208,7 @@ fun QueuePage(
                             menus.row = it.song
                         },
                         onSwiped = { entry ->
-                            Playback.remove(entry.place, entry.song.id)?.let { swiped = it to entry.song.title }
+                            Playback.remove(entry.place, entry.song.id)?.let { swiped = it to entry.song }
                         },
                         onPlay = {
                             if (selection.active) {
@@ -222,10 +222,11 @@ fun QueuePage(
                     Scrollbar(listState, list.size, reveal, Modifier.align(Alignment.CenterEnd))
                 }
                 // Not for another queue than the one it was taken from.
-                swiped?.takeIf { it.first.queue == current }?.let { (removed, title) ->
+                swiped?.takeIf { it.first.queue == current }?.let { (removed, song) ->
                     UndoBar(
                         removed,
-                        "Removed $title",
+                        song,
+                        art = TabSettings.queueArt,
                         onUndo = {
                             Playback.putBack(removed)
                             swiped = null
