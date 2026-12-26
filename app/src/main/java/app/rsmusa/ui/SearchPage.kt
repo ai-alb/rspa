@@ -27,6 +27,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -80,7 +85,15 @@ fun SearchPage(
     LaunchedEffect(list) { if (list.isNotEmpty()) listState.scrollToItem(0) }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+        // The strip behind the status bar has the colour of the search box under it.
+        val top = WindowInsets.safeDrawing.getTop(LocalDensity.current)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .drawBehind { drawRect(Panel, size = Size(size.width, top.toFloat())) }
+                .safeDrawingPadding(),
+        ) {
             Row(
                 Modifier.fillMaxWidth().height(shot(136f)).background(Panel),
                 verticalAlignment = Alignment.CenterVertically,
