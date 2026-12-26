@@ -483,7 +483,7 @@ internal fun CheckRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 private fun TitleAndAbout(title: String, about: String?, modifier: Modifier) {
     Column(modifier) {
-        Label(title, size = shotText(42f), lines = 2)
+        Label(title, size = shotText(42f), lines = 3)
         if (about != null) Label(about, size = shotText(34f), color = Grey, lines = 4)
     }
 }

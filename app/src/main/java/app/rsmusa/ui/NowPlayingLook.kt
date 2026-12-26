@@ -33,11 +33,17 @@ object NowPlayingLook {
     val screenTab = Option("screen_tab", "Keep screen on in \u2018Now playing\u2019 tab", false)
     val screenLyrics = Option("screen_lyrics", "Keep screen on while lyrics are shown", true)
 
+    val thumbOnly = Option(
+        "thumb_only",
+        "Prevent accidental touch on seekbar, allow touch on its knob (thumb) only.",
+        false,
+    )
+
     /** The first rows of the settings page: how the tab behaves. */
     val behaviour = listOf(remaining, swipe, screenTab, screenLyrics)
 
     /** In the order of the settings page. */
-    val options = listOf(artist, album, icons, centred, scrolling)
+    val options = listOf(artist, album, icons, centred, scrolling, thumbOnly)
 
     private lateinit var prefs: SharedPreferences
 

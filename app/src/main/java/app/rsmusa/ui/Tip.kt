@@ -55,17 +55,20 @@ fun TipBox(
     alignment: Alignment = Alignment.Center,
     // Given by a button that draws its own pressed look from it.
     interaction: MutableInteractionSource? = null,
+    // Takes the place of showing the name on a long press.
+    onHold: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     var shown by remember { mutableStateOf(false) }
+    val long = onHold ?: { shown = true }
     val press = if (interaction == null) {
-        Modifier.combinedClickable(onLongClickLabel = name, onLongClick = { shown = true }, onClick = onClick)
+        Modifier.combinedClickable(onLongClickLabel = name, onLongClick = long, onClick = onClick)
     } else {
         Modifier.combinedClickable(
             interactionSource = interaction,
             indication = null,
             onLongClickLabel = name,
-            onLongClick = { shown = true },
+            onLongClick = long,
             onClick = onClick,
         )
     }

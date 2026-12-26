@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,10 +65,12 @@ import app.rsmusa.data.Details
 import app.rsmusa.data.Song
 import app.rsmusa.data.asPlaying
 import app.rsmusa.data.Stats
+import app.rsmusa.play.Behaviour
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 import app.rsmusa.play.QueueEnd
 import app.rsmusa.play.SongEnd
+import app.rsmusa.play.seekWithin
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
@@ -77,6 +80,7 @@ private const val COVER_PX = 1080
 private const val FADE_MS = 300
 private const val DRAG_OUT_MS = 230
 private const val PRESS_MS = 100L
+private const val HOLD_STEP_MS = 400L
 private const val PRESS_SIDE = 190f / 170f
 
 @Composable
@@ -333,6 +337,7 @@ private fun Seek(song: Song?) {
             fraction = if (duration > 0) position.toFloat() / duration else 0f,
             color = Color.White,
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            thumbOnly = NowPlayingLook.thumbOnly.on,
             onChange = { shown = (it * duration).toLong() },
         ) {
             shown = null
@@ -361,14 +366,26 @@ private fun Transport(state: PlayState, volume: Volume, onVolume: () -> Unit) {
         fun at(centre: Float) = Modifier.offset(x = shot(centre - 75f)).size(shot(150f), shot(170f))
 
         IconButton(volume.icon, "Volume", at(117f), shot(50f), onClick = onVolume)
-        TransportButton(Icons.Previous, "Previous", at(301f), shot(110f)) { Playback.previous() }
+        TransportButton(
+            Icons.Previous,
+            "Previous",
+            at(301f),
+            shot(110f),
+            onHold = { seekWithin(Playback.player, -Behaviour.rewindSeconds * 1000L) },
+        ) { Playback.previous() }
         TransportButton(
             if (state.playing) Icons.Pause else Icons.Play,
             if (state.playing) "Pause" else "Play",
             at(549f),
             shot(146f),
         ) { Playback.toggle() }
-        TransportButton(Icons.Next, "Next", at(778f), shot(110f)) { Playback.next() }
+        TransportButton(
+            Icons.Next,
+            "Next",
+            at(778f),
+            shot(110f),
+            onHold = { seekWithin(Playback.player, Behaviour.forwardSeconds * 1000L) },
+        ) { Playback.next() }
         val context = LocalContext.current
         TipBox("File names", { SongNames.show(context, !SongNames.files) }, at(963f)) {
             val colour = if (SongNames.files) Green else Color.White
@@ -378,16 +395,35 @@ private fun Transport(state: PlayState, volume: Volume, onVolume: () -> Unit) {
     Spacer(Modifier.height(shot(24f)))
 }
 
-/** A white button that lights a green square while pressed, and briefly after a quick tap. */
+/**
+ * A white button that lights a green square while pressed, and briefly after a quick tap. With
+ * [onHold], holding it does that again and again in place of showing the name.
+ */
 @Composable
-private fun TransportButton(icon: ImageVector, name: String, modifier: Modifier, size: Dp, onClick: () -> Unit) {
+private fun TransportButton(
+    icon: ImageVector,
+    name: String,
+    modifier: Modifier,
+    size: Dp,
+    onHold: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     val source = remember { MutableInteractionSource() }
     var lit by remember { mutableStateOf(false) }
+    var holding by remember { mutableStateOf(false) }
+    val hold by rememberUpdatedState(onHold)
+    LaunchedEffect(holding) {
+        while (holding) {
+            hold?.invoke()
+            delay(HOLD_STEP_MS)
+        }
+    }
     LaunchedEffect(source) {
         source.interactions.collectLatest {
             if (it is PressInteraction.Press) {
                 lit = true
             } else if (it is PressInteraction.Release || it is PressInteraction.Cancel) {
+                holding = false
                 delay(PRESS_MS)
                 lit = false
             }
@@ -400,7 +436,8 @@ private fun TransportButton(icon: ImageVector, name: String, modifier: Modifier,
             drawRect(Green, corner, Size(side, side), alpha = 0.3f)
         }
     }
-    TipBox(name, onClick, modifier.then(square), interaction = source) {
+    val longPress: (() -> Unit)? = if (onHold == null) null else ({ holding = true })
+    TipBox(name, onClick, modifier.then(square), interaction = source, onHold = longPress) {
         Image(icon, name, Modifier.size(size), colorFilter = ColorFilter.tint(Color.White))
     }
 }

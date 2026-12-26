@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 
 val Green = Color(0xFF65FFA0)
 val Grey = Color(0xFFB8B8B8)
@@ -121,6 +122,9 @@ fun IconButton(
     }
 }
 
+/** How far from the middle of the thumb a finger still counts as on it. */
+private val THUMB_REACH = 24.dp
+
 /** A thin bar with a round handle. [onChange] follows the finger, [onDone] gets the last value. */
 @Composable
 fun Bar(
@@ -136,6 +140,8 @@ fun Bar(
     grab: Boolean = false,
     /** Above zero, the thumb rests only on these even steps. */
     steps: Int = 0,
+    /** Only a finger that lands on the thumb moves it; the rest of the bar does nothing. */
+    thumbOnly: Boolean = false,
     /** A small mark on every step. */
     dots: Boolean = false,
     /** The thumb while held, and the pale ring around it. */
@@ -149,12 +155,41 @@ fun Bar(
     val change by rememberUpdatedState(onChange)
     val done by rememberUpdatedState(onDone)
     val held by rememberUpdatedState(onHeld)
+    val current by rememberUpdatedState(fraction)
     Canvas(
         modifier
             .fillMaxWidth()
             .height(height)
-            .pointerInput(grab) {
-                if (grab) {
+            .pointerInput(grab, thumbOnly) {
+                if (thumbOnly) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        val start = current.coerceIn(0f, 1f)
+                        // Off the thumb the touch is taken all the same, so a slip does not turn the page.
+                        if (abs(down.position.x - size.width * start) > THUMB_REACH.toPx()) {
+                            drag(down.id) { it.consume() }
+                            return@awaitEachGesture
+                        }
+                        finger = start
+                        dragged = true
+                        held(true)
+                        try {
+                            var moved = false
+                            val lifted = drag(down.id) {
+                                it.consume()
+                                moved = true
+                                finger = (it.position.x / size.width).coerceIn(0f, 1f)
+                                change(finger)
+                            }
+                            // A touch that never moved leaves the song where it is.
+                            if (moved && lifted) done(finger)
+                        } finally {
+                            dragged = false
+                            held(false)
+                        }
+                    }
+                } else if (grab) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         down.consume()
@@ -178,8 +213,8 @@ fun Bar(
                     detectTapGestures { done((it.x / size.width).coerceIn(0f, 1f)) }
                 }
             }
-            .pointerInput(grab) {
-                if (grab) return@pointerInput
+            .pointerInput(grab, thumbOnly) {
+                if (grab || thumbOnly) return@pointerInput
                 detectHorizontalDragGestures(
                     onDragStart = {
                         finger = (it.x / size.width).coerceIn(0f, 1f)

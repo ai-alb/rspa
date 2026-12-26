@@ -60,13 +60,18 @@ fun skipsThroughPlayback(target: Player): Player =
 
 private fun skipForward(player: Player) {
     if (!Behaviour.buttonsSeek) return Playback.next()
-    val to = player.currentPosition + Behaviour.forwardSeconds * 1000L
-    // The length is negative while unknown.
-    val end = player.duration
-    player.seekTo(if (end > 0) to.coerceAtMost(end) else to)
+    seekWithin(player, Behaviour.forwardSeconds * 1000L)
 }
 
 private fun skipBack(player: Player) {
     if (!Behaviour.buttonsSeek) return Playback.previous()
-    player.seekTo((player.currentPosition - Behaviour.rewindSeconds * 1000L).coerceAtLeast(0))
+    seekWithin(player, -Behaviour.rewindSeconds * 1000L)
+}
+
+/** Moves [ms] within the song, back if negative, going no further than its ends. */
+fun seekWithin(player: Player, ms: Long) {
+    val to = (player.currentPosition + ms).coerceAtLeast(0)
+    // The length is negative while unknown.
+    val end = player.duration
+    player.seekTo(if (end > 0) to.coerceAtMost(end) else to)
 }
