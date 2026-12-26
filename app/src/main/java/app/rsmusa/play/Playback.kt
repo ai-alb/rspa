@@ -55,11 +55,7 @@ object Playback : QueueEdits() {
         applyOffload()
         applyRules()
         player.addListener(listener)
-        player.addListener(PlayCounter(player))
-        ResumeOnConnect.watch(app, player)
-        MuteGuard.watch(app, player)
-        FocusGuard.watch(app, player)
-        IdleClose.watch(app, player)
+        watchPlayer(app, player)
         publish()
         restore()
     }
