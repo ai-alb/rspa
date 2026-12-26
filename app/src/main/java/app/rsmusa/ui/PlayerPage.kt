@@ -33,7 +33,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,7 +79,6 @@ private const val COVER_PX = 1080
 private const val FADE_MS = 300
 private const val DRAG_OUT_MS = 230
 private const val PRESS_MS = 100L
-private const val HOLD_STEP_MS = 400L
 private const val PRESS_SIDE = 190f / 170f
 
 @Composable
@@ -406,7 +404,7 @@ private fun Transport(state: PlayState, volume: Volume, onVolume: () -> Unit) {
 
 /**
  * A white button that lights a green square while pressed, and briefly after a quick tap. With
- * [onHold], holding it does that again and again in place of showing the name.
+ * [onHold], a long press does that once in place of showing the name.
  */
 @Composable
 private fun TransportButton(
@@ -419,20 +417,11 @@ private fun TransportButton(
 ) {
     val source = remember { MutableInteractionSource() }
     var lit by remember { mutableStateOf(false) }
-    var holding by remember { mutableStateOf(false) }
-    val hold by rememberUpdatedState(onHold)
-    LaunchedEffect(holding) {
-        while (holding) {
-            hold?.invoke()
-            delay(HOLD_STEP_MS)
-        }
-    }
     LaunchedEffect(source) {
         source.interactions.collectLatest {
             if (it is PressInteraction.Press) {
                 lit = true
             } else if (it is PressInteraction.Release || it is PressInteraction.Cancel) {
-                holding = false
                 delay(PRESS_MS)
                 lit = false
             }
@@ -445,8 +434,7 @@ private fun TransportButton(
             drawRect(Green, corner, Size(side, side), alpha = 0.3f)
         }
     }
-    val longPress: (() -> Unit)? = if (onHold == null) null else ({ holding = true })
-    TipBox(name, onClick, modifier.then(square), interaction = source, onHold = longPress) {
+    TipBox(name, onClick, modifier.then(square), interaction = source, onHold = onHold) {
         Image(icon, name, Modifier.size(size), colorFilter = ColorFilter.tint(Color.White))
     }
 }
