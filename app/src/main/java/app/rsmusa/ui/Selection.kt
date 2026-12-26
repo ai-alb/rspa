@@ -366,8 +366,15 @@ private fun Options(
                             .padding(horizontal = shot(64f)),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        CheckMark(shuffled)
-                        Label("Shuffle and then:", Modifier.padding(start = shot(58f)), size = shotText(39f))
+                        // Dimmer than the rows around it, as the reference: it heads the ones below.
+                        CheckMark(shuffled, off = Color(0xFF898989))
+                        Label(
+                            "Shuffle and then:",
+                            Modifier.padding(start = shot(58f)),
+                            size = shotText(36f),
+                            color = Grey,
+                            bold = true,
+                        )
                     }
                     MenuItem(Icons.Next, "Play after current song") {
                         act(Playback::playNext, songs = handed())
@@ -444,9 +451,9 @@ private fun Options(
 }
 
 @Composable
-fun CheckMark(on: Boolean) {
+fun CheckMark(on: Boolean, off: Color = Grey) {
     val box = RoundedCornerShape(shot(6f))
-    val look = if (on) Modifier.background(Green, box) else Modifier.border(shot(5f), Grey, box)
+    val look = if (on) Modifier.background(Green, box) else Modifier.border(shot(5f), off, box)
     Box(Modifier.size(shot(48f)).then(look), contentAlignment = Alignment.Center) {
         if (on) Image(Icons.Check, "Checked", Modifier.size(shot(44f)), colorFilter = black())
     }
