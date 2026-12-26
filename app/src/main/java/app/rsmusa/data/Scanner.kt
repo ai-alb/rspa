@@ -8,8 +8,10 @@ import android.provider.MediaStore
  * the app would use, so no file is opened to list them.
  */
 object Scanner {
+    private const val PROGRESS_EVERY = 100
 
-    fun list(context: Context): List<Song> {
+    /** [onRow] is told every so often how far the listing is: songs read, songs in all, one's path. */
+    fun list(context: Context, onRow: (Int, Int, String) -> Unit): List<Song> {
         val columns = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.DATA,
@@ -59,6 +61,7 @@ object Scanner {
                         added = c.getLong(14),
                     ),
                 )
+                if (out.size % PROGRESS_EVERY == 0) onRow(out.size, c.count, path)
             }
             out
         }

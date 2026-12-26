@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -464,18 +465,14 @@ object Library {
 
     private suspend fun scan() {
         val old = _songs.value?.byId.orEmpty()
-        val listed = Scanner.list(context)
+        val listed = Scanner.list(context) { n, all, at -> _scanning.value = ScanProgress(n, all, at.substringBeforeLast('/')) }
         currentCoroutineContext().ensureActive()
-        // Android gives no year for some tags (see keepYears): an unchanged file keeps the one known.
-        // Else the tag is read here, and once for every file that had none before this was done.
         val yearsRead = prefs.getBoolean("years_read", false)
+        val unread = ArrayList<String>()
         val merged = listed.map { new ->
             val was = old[new.id]?.takeIf { it.modified == new.modified }
-            when {
-                new.year != 0 -> new
-                was != null && (yearsRead || was.year != 0) -> new.copy(year = was.year)
-                else -> new.copy(year = Scanner.year(new.path))
-            }
+            if (new.year == 0 && (was == null || (!yearsRead && was.year == 0))) unread += new.path
+            if (new.year == 0 && was != null) new.copy(year = was.year) else new
         }.associateBy { it.id }
         val changed = merged.values.filter { old[it.id] != it }
         val removed = old.keys.filter { it !in merged }
@@ -484,7 +481,10 @@ object Library {
             publish(sorted(merged.values))
         }
         db.apply(changed, removed)
-        if (!yearsRead) prefs.edit().putBoolean("years_read", true).apply()
+        YearFill.start(unread) { years ->
+            scanLock.withLock { keepYears(years) }
+            if (!yearsRead) prefs.edit().putBoolean("years_read", true).apply()
+        }
         _scanError.value = null
     }
 
