@@ -22,12 +22,14 @@ data class Playlist(val id: Long, val name: String, val paths: List<String>)
 @OptIn(ExperimentalCoroutinesApi::class)
 object Playlists {
     private lateinit var db: PlaylistDb
+    private lateinit var app: Context
     // One thread, so that the load and every change happen in the order asked for.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val _all = MutableStateFlow<List<Playlist>>(emptyList())
     val all: StateFlow<List<Playlist>> = _all
 
     fun init(context: Context) {
+        app = context.applicationContext
         db = PlaylistDb(context)
         change {}
     }
@@ -40,6 +42,7 @@ object Playlists {
                 _all.value = db.all()
                 withContext(Dispatchers.Main) { onMade(id) }
             } catch (e: SQLException) {
+                app.saveFailed("Playlists")
             }
         }
     }
@@ -107,6 +110,7 @@ object Playlists {
                 edit()
                 _all.value = db.all()
             } catch (e: Exception) {
+                app.saveFailed("Playlists")
             }
         }
     }

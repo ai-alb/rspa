@@ -30,7 +30,6 @@ object Playback : QueueEdits() {
     private lateinit var context: Context
     /** The player as the notification and headset buttons see it, so they obey [next] and [previous]. */
     val sessionPlayer: Player by lazy { OutsideModes(skipsThroughPlayback(player)) }
-
     private val main = MainScope()
     private var rules = EndRules()
     private var offload = true
@@ -102,7 +101,8 @@ object Playback : QueueEdits() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            message = "Cannot play ${current()?.title ?: "this file"}: ${error.errorCodeName}"
+            // Also a toast: the next song clears the line on screen at once.
+            message = "Cannot play ${current()?.title ?: "this file"}: ${error.errorCodeName}".also { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
             failures++
             if (failures <= MAX_FAILURES && player.hasNextMediaItem()) {
                 player.seekToNextMediaItem()

@@ -19,12 +19,14 @@ data class Stat(val favorite: Boolean = false, val plays: Int = 0, val lastPlaye
 @OptIn(ExperimentalCoroutinesApi::class)
 object Stats {
     private lateinit var db: StatsDb
+    private lateinit var app: Context
     // One thread, so that the load and every change happen in the order asked for.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val _all = MutableStateFlow<Map<String, Stat>>(emptyMap())
     val all: StateFlow<Map<String, Stat>> = _all
 
     fun init(context: Context) {
+        app = context.applicationContext
         db = StatsDb(context)
         scope.launch {
             try {
@@ -43,6 +45,7 @@ object Stats {
                 db.putAll(changed)
                 _all.value = _all.value + changed
             } catch (e: Exception) {
+                app.saveFailed("Play data")
             }
         }
     }
@@ -57,6 +60,7 @@ object Stats {
                 db.clearHistory(paths, changed)
                 _all.value = _all.value + changed
             } catch (e: Exception) {
+                app.saveFailed("Play data")
             }
         }
     }
@@ -111,6 +115,7 @@ object Stats {
                 db.put(path, new)
                 _all.value = _all.value + (path to new)
             } catch (e: Exception) {
+                app.saveFailed("Play data")
             }
         }
     }
