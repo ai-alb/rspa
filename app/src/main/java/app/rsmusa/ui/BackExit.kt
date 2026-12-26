@@ -20,22 +20,23 @@ import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.delay
 
 /**
- * A first Back on the player only asks for a second one. While the bar shows, this handler is off,
- * so the second Back does what Back always did. [onPlayer] is true while the player page shows.
+ * A first Back that would leave the app only asks for a second one. While the bar shows, this
+ * handler is off, so the second Back does what Back always did. [leaving] is true while the next
+ * Back would leave.
  */
 @Composable
-fun BackToExit(onPlayer: Boolean): Boolean {
+fun BackToExit(leaving: Boolean): Boolean {
     var asked by remember { mutableStateOf(false) }
-    BackHandler(enabled = onPlayer && !asked) { asked = true }
-    LaunchedEffect(asked, onPlayer) {
-        if (!onPlayer) {
+    BackHandler(enabled = leaving && !asked) { asked = true }
+    LaunchedEffect(asked, leaving) {
+        if (!leaving) {
             asked = false
         } else if (asked) {
             delay(ASK_MILLIS)
             asked = false
         }
     }
-    return asked && onPlayer
+    return asked && leaving
 }
 
 /** The dark bar under the status bar that asks for the second Back. */

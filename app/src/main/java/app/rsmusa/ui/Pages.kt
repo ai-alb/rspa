@@ -169,9 +169,7 @@ fun Pages() {
 
     // Leaving a page puts the keyboard away.
     LaunchedEffect(pager.settledPage) { focus.clearFocus() }
-    // A page's own back handlers are added later, so they come first.
-    BackHandler(enabled = pager.currentPage != BUILT.indexOf(PLAYER), onBack = toPlayer)
-    val exitAsked = BackToExit(onPlayer = pager.currentPage == BUILT.indexOf(PLAYER))
+    val exitAsked = TabBack(pager, BUILT.indexOf(PLAYER), toPlayer)
 
     CompositionLocalProvider(LocalOpenTag provides openTag, LocalOpenMost provides openMost) {
         HorizontalPager(pager, Modifier.fillMaxSize().background(Color.Black), key = { BUILT[it] }) { index ->

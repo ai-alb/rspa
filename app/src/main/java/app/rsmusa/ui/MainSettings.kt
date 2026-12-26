@@ -54,6 +54,12 @@ private val PREVIOUS_CHOICES = listOf(
     "If current song is played for more than 10 seconds then Replay the song, else Play previous song",
 )
 
+private const val BACK_TITLE = "When I press the back button in main screen..."
+private val BACK_CHOICES = listOf(
+    "Remember history of tab switching and Always go to previous tabs",
+    "If not in 'Now playing' tab then go there, otherwise exit the app",
+)
+
 /** Where Back leads from [at], or null out of the settings. */
 private fun above(at: SettingsAt): SettingsAt? = when (at) {
     SettingsAt.TOP -> null
@@ -139,6 +145,19 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
                     previous = false
                 }
             }
+            var backBox by remember { mutableStateOf(false) }
+            val backChosen = if (Behaviour.backThroughTabs) 0 else 1
+            SettingRow(BACK_TITLE, BACK_CHOICES[backChosen]) { backBox = true }
+            if (backBox) {
+                ChoiceBox(BACK_TITLE, BACK_CHOICES, backChosen, { Behaviour.useBackThroughTabs(it == 0) }) {
+                    backBox = false
+                }
+            }
+            CheckRow(
+                "Confirm before exit when pressing back button",
+                Behaviour.confirmExit,
+                Behaviour::useConfirmExit,
+            )
         }
         SettingsAt.FOLDERS_TAB -> FolderSettings(back)
         SettingsAt.ALBUMS_TAB -> AlbumSettings(back)

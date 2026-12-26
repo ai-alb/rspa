@@ -11,6 +11,8 @@ object Behaviour {
     private const val PAUSE_ON_DISCONNECT = "pause_on_disconnect"
     private const val STOP_ON_SWIPE = "stop_on_swipe"
     private const val PREVIOUS_ALWAYS = "previous_always"
+    private const val BACK_THROUGH_TABS = "back_through_tabs"
+    private const val CONFIRM_EXIT = "confirm_exit"
 
     private lateinit var prefs: SharedPreferences
 
@@ -23,11 +25,21 @@ object Behaviour {
     var previousAlways by mutableStateOf(false)
         private set
 
+    /** Back returns to the tabs seen before; else to the player, and from there leaves. */
+    var backThroughTabs by mutableStateOf(true)
+        private set
+
+    /** A Back that would leave the app asks for a second one. */
+    var confirmExit by mutableStateOf(true)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("behaviour", Context.MODE_PRIVATE)
         pauseOnDisconnect = prefs.getBoolean(PAUSE_ON_DISCONNECT, true)
         stopOnSwipe = prefs.getBoolean(STOP_ON_SWIPE, false)
         previousAlways = prefs.getBoolean(PREVIOUS_ALWAYS, false)
+        backThroughTabs = prefs.getBoolean(BACK_THROUGH_TABS, true)
+        confirmExit = prefs.getBoolean(CONFIRM_EXIT, true)
     }
 
     /** The player is told by [Playback.setPauseOnDisconnect]. */
@@ -44,5 +56,15 @@ object Behaviour {
     fun usePreviousAlways(on: Boolean) {
         previousAlways = on
         prefs.edit().putBoolean(PREVIOUS_ALWAYS, on).apply()
+    }
+
+    fun useBackThroughTabs(on: Boolean) {
+        backThroughTabs = on
+        prefs.edit().putBoolean(BACK_THROUGH_TABS, on).apply()
+    }
+
+    fun useConfirmExit(on: Boolean) {
+        confirmExit = on
+        prefs.edit().putBoolean(CONFIRM_EXIT, on).apply()
     }
 }
