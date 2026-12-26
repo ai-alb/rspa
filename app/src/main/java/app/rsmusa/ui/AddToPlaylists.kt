@@ -2,6 +2,7 @@ package app.rsmusa.ui
 
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,9 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -36,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
 import app.rsmusa.data.Playlist
 import app.rsmusa.data.Playlists
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Songs waiting for the user to say which playlists they go to. */
 object ToPlaylists {
@@ -63,6 +67,7 @@ fun AddToPlaylists() {
     // Names typed here. Such a playlist is made only when ADD is pressed; its id here is below zero.
     var made by remember(paths) { mutableStateOf(emptyList<String>()) }
     var naming by remember(paths) { mutableStateOf(false) }
+    var blinked by remember(paths) { mutableStateOf(0) }
     fun finish() {
         Toast.makeText(context, "Done", Toast.LENGTH_SHORT).show()
         ToPlaylists.done()
@@ -108,18 +113,31 @@ fun AddToPlaylists() {
         }
         Box(Modifier.padding(horizontal = shot(20f)).fillMaxWidth().height(shot(2f)).background(RowLine))
         Spacer(Modifier.height(shot(30f)))
-        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+        // A new name is last: bring it into view.
+        val rows = rememberLazyListState()
+        LaunchedEffect(Unit) { if (!removing && made.isNotEmpty()) rows.scrollToItem(shown.lastIndex) }
+        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), state = rows) {
             items(shown.size, key = { shown[it].id }) { index ->
                 val list = shown[index]
                 val on = list.id in ticked
-                // A name just typed fades in.
-                val shade = remember { Animatable(if (list.id < 0) 0f else 1f) }
-                LaunchedEffect(Unit) { shade.animateTo(1f, tween(400)) }
+                // The name just typed blinks, also with the phone's animations off.
+                val shade = remember { Animatable(1f) }
+                LaunchedEffect(Unit) {
+                    if (list.id != -made.size.toLong() || blinked == made.size) return@LaunchedEffect
+                    delay(BLINK_DELAY_MS)
+                    withContext(FullMotion) {
+                        repeat(BLINK_LEGS) { leg ->
+                            shade.animateTo(if (leg % 2 == 0) BLINK_DIM else 1f, tween(BLINK_MS, easing = LinearEasing))
+                        }
+                    }
+                    shade.snapTo(1f)
+                    blinked = made.size
+                }
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .height(shot(127f))
-                        .alpha(shade.value)
+                        .graphicsLayer { alpha = shade.value }
                         .clickable {
                             val next = if (on) ticked - list.id else ticked + list.id
                             if (removing) unwanted = next else checked = next

@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -78,7 +79,7 @@ fun PlaylistsPage(
             }
             Label(
                 "Your playlists",
-                Modifier.padding(start = shot(41f), top = shot(40f), bottom = shot(30f)),
+                Modifier.padding(start = shot(41f), top = shot(40f), bottom = shot(if (playlists.isEmpty()) 30f else 0f)),
                 size = shotText(37f),
                 color = Green,
                 medium = true,
@@ -92,13 +93,17 @@ fun PlaylistsPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.padding(start = shot(49f)).size(shot(70f)), contentAlignment = Alignment.Center) {
-                        Image(Icons.Playlists, null, Modifier.fillMaxSize())
+                        Image(Icons.ListRows, null, Modifier.fillMaxSize())
                     }
                     Label(playlist.name, Modifier.weight(1f).padding(start = shot(55f)), size = shotText(48f))
                 }
             }
+            if (playlists.isNotEmpty()) Spacer(Modifier.height(shot(35f)))
             Outlined("New Playlist", plus = true) { naming = true }
-            Box(Modifier.padding(vertical = shot(48f)).fillMaxWidth().height(shot(2f)).background(RowLine))
+            Box(
+                Modifier.padding(top = shot(68f), bottom = shot(60f), end = shot(44f))
+                    .fillMaxWidth().height(shot(3f)).background(RowLine),
+            )
             Outlined("External playlists", color = Grey, onClick = bringIn)
         }
         if (state.message != null) {
@@ -139,9 +144,10 @@ fun Outlined(
     Row(
         modifier
             .padding(start = shot(41f))
+            .height(shot(98f))
             .border(shot(3f), RowLine, RoundedCornerShape(shot(14f)))
             .clickable(onClick = onClick)
-            .padding(horizontal = shot(44f), vertical = shot(28f)),
+            .padding(horizontal = shot(44f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (plus) {

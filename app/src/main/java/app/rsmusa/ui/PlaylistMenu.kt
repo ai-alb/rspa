@@ -85,47 +85,61 @@ fun PlaylistMenuLayer(
                 size = shotText(48f),
                 medium = true,
             )
+            // An empty playlist has nothing to play or export: it can only be renamed or removed.
+            val empty = list.paths.isEmpty()
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = shot(24f))) {
-                MenuItem(Icons.OpenNew, "Export as .M3U file", onClick = item {
-                    box.exporting = list.id
-                    saveNow = true
-                })
+                if (!empty) {
+                    MenuItem(Icons.Export, "Export as .M3U file", onClick = item {
+                        box.exporting = list.id
+                        saveNow = true
+                    })
+                }
                 MenuItem(Icons.Edit, "Rename playlist", onClick = item { box.rename = list.id })
                 // The playlist's own page has its Edit button instead.
-                if (!onPage) MenuItem(Icons.Edit, "Edit playlist", onClick = item { onEdit(list.id) })
-                MenuItem(Icons.Remove, "Remove playlist", onClick = item { box.remove = list.id })
-                MenuItem(Icons.Shortcut, "Add shortcut to HomeScreen", onClick = item { later(context) })
-                MenuDivider()
-                if (!onPage) {
-                    MenuItem(Icons.Shuffle, "Shuffle and play", onClick = item {
+                if (!onPage && !empty) MenuItem(Icons.EditList, "Edit playlist", onClick = item { onEdit(list.id) })
+                MenuItem(Icons.Remove, "Remove playlist", onClick = item {
+                    // Nothing is lost with an empty one, so there is no question.
+                    if (empty) {
+                        Playlists.remove(list.id)
+                        onRemoved()
+                    } else {
+                        box.remove = list.id
+                    }
+                })
+                if (!empty) {
+                    MenuItem(Icons.Shortcut, "Add shortcut to HomeScreen", onClick = item { later(context) })
+                    MenuDivider()
+                    if (!onPage) {
+                        MenuItem(Icons.Shuffle, "Shuffle and play", onClick = item {
+                            if (ids.isNotEmpty()) {
+                                Playback.shuffleAll(ids, list.name)
+                                onPlayer()
+                            }
+                        })
+                    }
+                    MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", onClick = item { later(context) })
+                    MenuItem(Icons.Play, "Play", onClick = item {
                         if (ids.isNotEmpty()) {
-                            Playback.shuffleAll(ids, list.name)
+                            Playback.play(ids, 0, list.name)
                             onPlayer()
                         }
                     })
+                    MenuDivider(inset = 63f)
+                    MenuItem(Icons.Next, "Play after current song", onClick = item { Playback.playNext(ids) })
+                    MenuItem(Icons.QueuePlay, "Add to currently playing queue", onClick = item { Playback.addToQueue(ids) })
+                    MenuItem(Icons.Queue, "Add to a queue", onClick = item { ToQueue.ask(songs.map { it.id }) })
+                    MenuItem(Icons.PlaylistAdd, "Add to playlists", onClick = item { ToPlaylists.ask(songs.map { it.path }) })
+                    MenuDivider(inset = 63f)
+                    MenuItem(Icons.Edit, "Edit tags", onClick = item { later(context) })
+                    MenuItem(Icons.Speed, "Play speed and Pitch", onClick = item { later(context) })
+                    MenuItem(Icons.Share, "Share", onClick = item { share(context, songs) })
+                    MenuDivider(inset = 63f)
+                    MenuItem(
+                        Icons.SelectAll,
+                        if (onPage) "Select multiple" else "select all from this list",
+                        onClick = item { onSelect(list.id, if (onPage) LongArray(0) else ids) },
+                    )
                 }
-                MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", onClick = item { later(context) })
-                MenuItem(Icons.Play, "Play", onClick = item {
-                    if (ids.isNotEmpty()) {
-                        Playback.play(ids, 0, list.name)
-                        onPlayer()
-                    }
-                })
-                MenuDivider(inset = 63f)
-                MenuItem(Icons.Next, "Play after current song", onClick = item { Playback.playNext(ids) })
-                MenuItem(Icons.QueuePlay, "Add to currently playing queue", onClick = item { Playback.addToQueue(ids) })
-                MenuItem(Icons.Queue, "Add to a queue", onClick = item { ToQueue.ask(songs.map { it.id }) })
-                MenuItem(Icons.PlaylistAdd, "Add to playlists", onClick = item { ToPlaylists.ask(songs.map { it.path }) })
-                MenuDivider(inset = 63f)
-                MenuItem(Icons.Edit, "Edit tags", onClick = item { later(context) })
-                MenuItem(Icons.Speed, "Play speed and Pitch", onClick = item { later(context) })
-                MenuItem(Icons.Share, "Share", onClick = item { share(context, songs) })
-                MenuDivider(inset = 63f)
-                MenuItem(
-                    Icons.SelectAll,
-                    if (onPage) "Select multiple" else "select all from this list",
-                    onClick = item { onSelect(list.id, if (onPage) LongArray(0) else ids) },
-                )
             }
         }
     }
@@ -135,8 +149,9 @@ fun PlaylistMenuLayer(
                 Playlists.rename(list.id, it)
                 box.rename = null
             },
-            title = "Rename playlist",
+            title = "Name of playlist",
             start = list.name,
+            ok = "RENAME",
         ) { box.rename = null }
     }
     playlist(box.remove)?.let { list ->

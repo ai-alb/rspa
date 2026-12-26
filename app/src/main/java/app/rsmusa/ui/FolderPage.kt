@@ -44,10 +44,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 // Leg timing from a screen recording of the screenshot app. Three fades: out, in, out, in, out, then full at once.
-private const val BLINK_LEGS = 5
-private const val BLINK_MS = 300
-private const val BLINK_DELAY_MS = 100L
-private const val BLINK_DIM = 0.33f
+internal const val BLINK_LEGS = 5
+internal const val BLINK_MS = 300
+internal const val BLINK_DELAY_MS = 100L
+internal const val BLINK_DIM = 0.33f
 
 // For animations that must run even when the phone has animations turned off.
 internal object FullMotion : MotionDurationScale {

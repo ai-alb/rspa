@@ -29,6 +29,7 @@ fun NameBox(
     onName: (String) -> Unit,
     title: String = "New Playlist",
     start: String = "",
+    ok: String = "OK",
     onClose: () -> Unit,
 ) {
     val text = rememberTextFieldState(start)
@@ -64,7 +65,7 @@ fun NameBox(
         Row(Modifier.fillMaxWidth().padding(vertical = shot(20f))) {
             Spacer(Modifier.weight(1f))
             BoxButton("CANCEL", onClose)
-            BoxButton("OK", text.text.isNotBlank(), ::done)
+            BoxButton(ok, text.text.isNotBlank(), ::done)
         }
     }
 }

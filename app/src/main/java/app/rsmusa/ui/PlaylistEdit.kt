@@ -64,7 +64,7 @@ fun EditButton(onClick: () -> Unit) {
         Modifier.clickable(onClick = onClick).height(shot(131f)).padding(horizontal = shot(30f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(Icons.Edit, null, Modifier.width(shot(52f)).height(shot(52f)))
+        Image(Icons.EditList, null, Modifier.width(shot(52f)).height(shot(52f)))
         Label("Edit", Modifier.padding(start = shot(12f)), color = Grey, size = shotText(37f))
     }
 }
