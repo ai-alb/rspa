@@ -24,7 +24,7 @@ import java.io.IOException
  * something that stays on screen while that box is open, or the answer is lost.
  */
 @Composable
-fun rememberM3uExport(songs: List<Song>): () -> Unit {
+fun rememberM3uExport(songs: List<Song>, name: String = "Queue"): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(songs)
@@ -43,7 +43,7 @@ fun rememberM3uExport(songs: List<Song>): () -> Unit {
     return {
         if (latest.isNotEmpty()) {
             try {
-                launcher.launch("Queue.m3u")
+                launcher.launch("$name.m3u")
             } catch (e: ActivityNotFoundException) {
                 ErrorLog.add("no app to save a file with", e)
             }

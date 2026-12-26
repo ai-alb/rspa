@@ -381,7 +381,7 @@ private fun QueueList(
 }
 
 @Composable
-private fun QueueRow(
+internal fun QueueRow(
     song: Song,
     current: Boolean,
     onMenu: () -> Unit,

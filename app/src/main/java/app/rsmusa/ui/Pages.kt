@@ -74,6 +74,8 @@ fun Pages() {
     val tree = rememberFolderTree(TabSettings.folderTree)
     // The list open on the Playlists tab, or "" for the tab itself.
     var playlist by rememberSaveable { mutableStateOf("") }
+    // The open playlist is in its edit mode.
+    var editing by rememberSaveable { mutableStateOf(false) }
     // The album, artist and genre open on their tabs, or "" for the tab itself.
     var album by rememberSaveable { mutableStateOf("") }
     var artist by rememberSaveable { mutableStateOf("") }
@@ -147,7 +149,10 @@ fun Pages() {
                             target = 0L
                             from = -1
                         }
-                        if (it == ALL_SONGS) playlist = ""
+                        if (it == ALL_SONGS) {
+                            playlist = ""
+                            editing = false
+                        }
                         if (it == ALBUMS) album = ""
                         if (it == ARTISTS) artist = ""
                         if (it == GENRES) genre = ""
@@ -193,14 +198,33 @@ fun Pages() {
                     }
                     PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
                     ALL_SONGS -> if (playlist.isEmpty()) {
-                        PlaylistsPage(state, onOpen = { playlist = it.name }, onOpenOwn = { playlist = "$OWN$it" }, bar = bar)
+                        PlaylistsPage(
+                            state,
+                            onOpen = { playlist = it.name },
+                            onOpenOwn = {
+                                editing = false
+                                playlist = "$OWN$it"
+                            },
+                            onEdit = {
+                                editing = true
+                                playlist = "$OWN$it"
+                            },
+                            onPlayer = toPlayer,
+                            bar = bar,
+                        )
                     } else {
-                        val back = { playlist = "" }
+                        val back = {
+                            playlist = ""
+                            editing = false
+                        }
                         BackHandler(enabled = shown, onBack = back)
                         key(playlist) {
                             val kind = SmartList.entries.firstOrNull { it.name == playlist }
                             if (kind == null) {
-                                OwnPlaylistPage(state, playlist.removePrefix(OWN), back, toPlayer, openFolder, bar)
+                                OwnPlaylistPage(
+                                    state, playlist.removePrefix(OWN), shown, editing, { editing = it },
+                                    back, toPlayer, openFolder, bar,
+                                )
                             } else if (kind == SmartList.ALL) {
                                 SongsPage(state, onBack = back, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                             } else {
@@ -312,6 +336,9 @@ private const val OWN = "own:"
 private fun OwnPlaylistPage(
     state: PlayState,
     id: String,
+    shown: Boolean,
+    editing: Boolean,
+    onEditing: (Boolean) -> Unit,
     onBack: () -> Unit,
     onPlayer: () -> Unit,
     onFolder: (String, Long) -> Unit,
@@ -320,12 +347,46 @@ private fun OwnPlaylistPage(
     val playlists by Playlists.all.collectAsStateWithLifecycle()
     // Empty until the playlists are read, after the app was closed with this page open.
     val playlist = playlists.firstOrNull { it.id.toString() == id }
-    FolderPage(
-        state, "$OWN$id", 0L, onBack, onPlayer, onFolder, bar,
-        heading = playlist?.name.orEmpty(),
-        picking = "$OWN$id",
-        paths = playlist?.paths.orEmpty(),
-    )
+    val box = rememberPlaylistBox()
+    val picking = "$OWN$id"
+    Box(Modifier.fillMaxSize()) {
+        if (editing && playlist != null) {
+            PlaylistEdit(
+                playlist, shown,
+                onDone = { onEditing(false) },
+                onSelect = {
+                    selectionOf(picking).begin()
+                    onEditing(false)
+                },
+                onPlayer, onFolder, bar,
+            )
+        } else {
+            val actions = remember(playlist?.id) {
+                playlist?.let { list ->
+                    PlaylistActions(
+                        edit = { onEditing(true) },
+                        more = { box.menu = list.id },
+                        drop = { Playlists.take(list.id, setOf(it.path)) },
+                    )
+                }
+            }
+            FolderPage(
+                state, picking, 0L, onBack, onPlayer, onFolder, bar,
+                heading = playlist?.name.orEmpty(),
+                picking = picking,
+                paths = playlist?.paths.orEmpty(),
+                own = actions,
+            )
+        }
+        PlaylistMenuLayer(
+            box,
+            onPage = true,
+            onEdit = { onEditing(true) },
+            onPlayer = onPlayer,
+            onSelect = { _, _ -> selectionOf(picking).begin() },
+            onRemoved = onBack,
+        )
+    }
 }
 
 /** The bottom bar of one page, moved against the swipe so that it seems to stay where it is. */

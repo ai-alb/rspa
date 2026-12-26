@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.Library
 import app.rsmusa.data.Playlists
 
 /** Songs waiting for the user to say which playlists they go to. */
@@ -51,20 +52,26 @@ fun AddToPlaylists() {
     var checked by remember(paths) { mutableStateOf(emptySet<Long>()) }
     var naming by remember(paths) { mutableStateOf(false) }
     fun finish() {
-        Toast.makeText(context, "Added", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Done", Toast.LENGTH_SHORT).show()
         ToPlaylists.done()
     }
     if (naming) {
-        // A new playlist gets the songs at once.
+        // Back to the list, with the new one ticked.
         NameBox(onName = {
-            Playlists.create(it, paths)
-            finish()
+            Playlists.create(it) { id -> checked = checked + id }
+            naming = false
         }) { naming = false }
         return
     }
+    // One song is named on top of the box.
+    val heading = remember(paths) {
+        paths.singleOrNull()
+            ?.let { path -> Library.songs.value?.all?.firstOrNull { it.path == path }?.shownTitle }
+            ?: "Add to playlists"
+    }
     Popup(ToPlaylists::done) {
         Label(
-            "Add to playlists",
+            heading,
             Modifier.padding(start = shot(63f), top = shot(60f), bottom = shot(30f)),
             size = shotText(48f),
             bold = true,
@@ -97,11 +104,9 @@ fun AddToPlaylists() {
         Row(Modifier.fillMaxWidth()) {
             Spacer(Modifier.weight(1f))
             BoxButton("CANCEL", ToPlaylists::done)
-            BoxButton("ADD") {
-                if (checked.isNotEmpty()) {
-                    Playlists.add(checked, paths)
-                    finish()
-                }
+            BoxButton("ADD", checked.isNotEmpty()) {
+                Playlists.add(checked, paths)
+                finish()
             }
         }
     }

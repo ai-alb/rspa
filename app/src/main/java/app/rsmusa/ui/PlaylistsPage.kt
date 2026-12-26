@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,10 +51,18 @@ private fun iconOf(list: SmartList): ImageVector = when (list) {
 }
 
 @Composable
-fun PlaylistsPage(state: PlayState, onOpen: (SmartList) -> Unit, onOpenOwn: (Long) -> Unit, bar: @Composable () -> Unit) {
+fun PlaylistsPage(
+    state: PlayState,
+    onOpen: (SmartList) -> Unit,
+    onOpenOwn: (Long) -> Unit,
+    onEdit: (Long) -> Unit,
+    onPlayer: () -> Unit,
+    bar: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val playlists by Playlists.all.collectAsStateWithLifecycle()
     var naming by rememberSaveable { mutableStateOf(false) }
+    val box = rememberPlaylistBox()
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = shot(12f))) {
@@ -77,7 +86,10 @@ fun PlaylistsPage(state: PlayState, onOpen: (SmartList) -> Unit, onOpenOwn: (Lon
             )
             for (playlist in playlists) {
                 Row(
-                    Modifier.fillMaxWidth().height(shot(148f)).clickable { onOpenOwn(playlist.id) },
+                    Modifier.fillMaxWidth().height(shot(148f)).combinedClickable(
+                        onLongClick = { box.menu = playlist.id },
+                        onClick = { onOpenOwn(playlist.id) },
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.padding(start = shot(49f)).size(shot(70f)), contentAlignment = Alignment.Center) {
@@ -102,6 +114,18 @@ fun PlaylistsPage(state: PlayState, onOpen: (SmartList) -> Unit, onOpenOwn: (Lon
             naming = false
         }) { naming = false }
     }
+    PlaylistMenuLayer(
+        box,
+        onPage = false,
+        onEdit = onEdit,
+        onPlayer = onPlayer,
+        onSelect = { id, ids ->
+            val selection = selectionOf("own:$id")
+            selection.begin()
+            selection.pick(ids.toSet())
+            onOpenOwn(id)
+        },
+    )
     }
 }
 

@@ -159,6 +159,8 @@ fun MenuLayer(
     onFolder: (String, Long) -> Unit,
     /** Set on the queue page, whose song menu takes the song out of the queue and has no "Play". */
     onRemove: ((Song) -> Unit)? = null,
+    /** Set on a playlist's page, whose song menu takes the song out of the playlist. */
+    onDrop: ((Song) -> Unit)? = null,
 ) {
     if (menus.list) {
         val close = { menus.list = false }
@@ -191,7 +193,7 @@ fun MenuLayer(
             }
         }
     }
-    menus.row?.let { song -> SongMenu(song, menus, onPlayer, onRemove) }
+    menus.row?.let { song -> SongMenu(song, menus, onPlayer, onRemove, onDrop) }
     menus.info?.let { song ->
         SongInfo(
             song,
@@ -205,7 +207,13 @@ fun MenuLayer(
 
 /** The menu of one song in a list. */
 @Composable
-private fun SongMenu(song: Song, menus: Menus, onPlayer: () -> Unit, onRemove: ((Song) -> Unit)?) {
+private fun SongMenu(
+    song: Song,
+    menus: Menus,
+    onPlayer: () -> Unit,
+    onRemove: ((Song) -> Unit)?,
+    onDrop: ((Song) -> Unit)?,
+) {
     val context = LocalContext.current
     val soon = { later(context) }
     val close = { menus.row = null }
@@ -224,6 +232,11 @@ private fun SongMenu(song: Song, menus: Menus, onPlayer: () -> Unit, onRemove: (
                 MenuItem(Icons.Remove, "Remove from this queue", start) {
                     close()
                     onRemove(song)
+                }
+            } else if (onDrop != null) {
+                MenuItem(Icons.Remove, "Remove from this playlist", start) {
+                    close()
+                    onDrop(song)
                 }
             } else {
                 MenuItem(Icons.Play, "Play", start) {

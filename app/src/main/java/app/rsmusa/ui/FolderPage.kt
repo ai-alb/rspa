@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -75,6 +76,8 @@ fun FolderPage(
     paths: List<String>? = null,
     /** What the page's songs can be split by, shown as a row of cards. None on folders. */
     kinds: List<CardKind> = emptyList(),
+    /** Set on a playlist's page. */
+    own: PlaylistActions? = null,
 ) {
     val library by Library.songs.collectAsStateWithLifecycle()
     // Already sorted by title, like the whole library.
@@ -100,7 +103,7 @@ fun FolderPage(
     val shownKind = kind
     val cards = rememberCards(all, shownKind)
     // The songs of the cards that are in.
-    val own = remember(all, shownKind, picked) {
+    val inCards = remember(all, shownKind, picked) {
         if (shownKind == null || picked == null) all else all?.filter { shownKind.keyOf(it) == picked }
     }
     var query by rememberSaveable(folder) { mutableStateOf("") }
@@ -108,7 +111,7 @@ fun FolderPage(
     val (choice, setChoice) = rememberSortChoice(
         if (paths != null) "sort_playlist" else if (member == null) "sort_folder" else "sort_group",
     )
-    val sorted = rememberSorted(if (paths != null) "playlist" else if (member == null) "folder" else "group", own, choice)
+    val sorted = rememberSorted(if (paths != null) "playlist" else if (member == null) "folder" else "group", inCards, choice)
     val list = rememberFound(sorted.list, query, ::matches)
     val ids = remember(list) { idsOf(list) }
     // A new order starts at its top.
@@ -140,7 +143,7 @@ fun FolderPage(
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        val total = remember(own) { own?.sumOf { it.durationMs } ?: 0L }
+        val total = remember(inCards) { inCards?.sumOf { it.durationMs } ?: 0L }
         val name = heading ?: title(folder)
         head.keep = with(LocalDensity.current) { shot(138f).roundToPx() }
         Box {
@@ -173,7 +176,7 @@ fun FolderPage(
                         overflow = TextOverflow.MiddleEllipsis,
                     )
                 }
-                Summary(own?.size ?: 0, total)
+                Summary(inCards?.size ?: 0, total)
                 Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
                 Row(
                     Modifier.fillMaxWidth().height(shot(141f)).padding(bottom = shot(10f)),
@@ -181,7 +184,7 @@ fun FolderPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (inTree) {
-                        val count = own?.size ?: 0
+                        val count = inCards?.size ?: 0
                         Label(
                             if (count == 1) "1 song in this folder" else "$count songs in this folder",
                             Modifier.weight(1f).padding(start = shot(39f)),
@@ -189,10 +192,15 @@ fun FolderPage(
                             size = shotText(37f),
                         )
                     } else {
+                        if (own != null) EditButton(own.edit)
                         ShotButton(Icons.Shuffle, "Shuffle", 68f) { Playback.shuffleAll(ids) }
                     }
-                    ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
-                    ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
+                    // One song has no order to change.
+                    val sortable = own == null || (inCards?.size ?: 0) > 1
+                    Box(Modifier.alpha(if (sortable) 1f else 0.4f)) {
+                        ShotButton(Icons.Sort, "Sort", 69f) { if (sortable) sorting = true }
+                    }
+                    ShotButton(Icons.MoreBox, "More", 73f) { if (own != null) own.more() else menus.list = true }
                 }
             }
             // Covers what is left of the head once it has scrolled away.
@@ -206,7 +214,7 @@ fun FolderPage(
                         Label(name, Modifier.weight(1f), size = shotText(37f), bold = true)
                         ShotButton(Icons.Shuffle, "Shuffle", 68f) { Playback.shuffleAll(ids) }
                         ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
-                        ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
+                        ShotButton(Icons.MoreBox, "More", 73f) { if (own != null) own.more() else menus.list = true }
                     }
                     Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
                 }
@@ -294,7 +302,7 @@ fun FolderPage(
         )
     }
     SelectionLayer(selection, list.orEmpty(), onPlayer)
-    MenuLayer(menus, selection, ids, onPlayer, onFolder)
+    MenuLayer(menus, selection, ids, onPlayer, onFolder, onDrop = own?.drop)
     if (sorting) SongSortBox(choice, setChoice) { sorting = false }
     }
     if (settings) {

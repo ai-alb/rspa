@@ -60,7 +60,7 @@ fun QueueMore(songs: List<Song>, onExport: () -> Unit, onSelect: () -> Unit, onC
     }
 }
 
-private fun share(context: Context, songs: List<Song>) {
+internal fun share(context: Context, songs: List<Song>) {
     if (songs.isEmpty()) return
     if (songs.size > SHARE_LIMIT) {
         Toast.makeText(context, "Too many songs to share at once ($SHARE_LIMIT at most)", Toast.LENGTH_SHORT).show()

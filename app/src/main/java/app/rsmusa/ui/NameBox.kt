@@ -23,10 +23,15 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 
-/** Asks for the name of a new playlist. A blank name is not taken. */
+/** Asks for the name of a playlist. A blank name is not taken. */
 @Composable
-fun NameBox(onName: (String) -> Unit, onClose: () -> Unit) {
-    val text = rememberTextFieldState()
+fun NameBox(
+    onName: (String) -> Unit,
+    title: String = "New Playlist",
+    start: String = "",
+    onClose: () -> Unit,
+) {
+    val text = rememberTextFieldState(start)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     fun done() {
@@ -35,13 +40,19 @@ fun NameBox(onName: (String) -> Unit, onClose: () -> Unit) {
     }
     Popup(onClose) {
         Label(
-            "Name of playlist",
+            title,
             Modifier.padding(start = shot(63f), top = shot(60f), bottom = shot(40f)),
             size = shotText(48f),
             bold = true,
         )
         BasicTextField(
             state = text,
+            decorator = { field ->
+                Box {
+                    if (text.text.isEmpty()) Label("Name of playlist", color = Grey, size = shotText(44f))
+                    field()
+                }
+            },
             modifier = Modifier.fillMaxWidth().padding(horizontal = shot(63f)).focusRequester(focus),
             textStyle = TextStyle(color = Color.White, fontSize = shotText(44f)),
             lineLimits = TextFieldLineLimits.SingleLine,
@@ -53,15 +64,19 @@ fun NameBox(onName: (String) -> Unit, onClose: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = shot(20f))) {
             Spacer(Modifier.weight(1f))
             BoxButton("CANCEL", onClose)
-            BoxButton("OK", ::done)
+            BoxButton("OK", text.text.isNotBlank(), ::done)
         }
     }
 }
 
 /** A word to press at the foot of a box. */
 @Composable
-fun BoxButton(name: String, onClick: () -> Unit) {
-    Box(Modifier.clickable(onClick = onClick).padding(horizontal = shot(50f), vertical = shot(36f))) {
-        Label(name, size = shotText(36f), color = Green, bold = true)
+fun BoxButton(name: String, onClick: () -> Unit) = BoxButton(name, true, onClick)
+
+/** As above, dim and dead while [on] is false. */
+@Composable
+fun BoxButton(name: String, on: Boolean, onClick: () -> Unit) {
+    Box(Modifier.clickable(enabled = on, onClick = onClick).padding(horizontal = shot(50f), vertical = shot(36f))) {
+        Label(name, size = shotText(36f), color = if (on) Green else Green.copy(alpha = 0.4f), bold = true)
     }
 }

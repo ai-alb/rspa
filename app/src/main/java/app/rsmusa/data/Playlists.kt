@@ -2,6 +2,7 @@ package app.rsmusa.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import kotlinx.coroutines.CoroutineScope
@@ -11,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** A list the user made: its songs by file path, in the order they were added. */
 data class Playlist(val id: Long, val name: String, val paths: List<String>)
@@ -29,9 +31,38 @@ object Playlists {
         change("playlists not read") {}
     }
 
-    /** Makes a playlist called [name], holding [paths]. */
-    fun create(name: String, paths: List<String> = emptyList()) = change("playlist not saved") {
-        db.create(name, paths)
+    /** Makes a playlist called [name], holding [paths]. [onMade] gets its id, on the main thread. */
+    fun create(name: String, paths: List<String> = emptyList(), onMade: (Long) -> Unit = {}) {
+        scope.launch {
+            try {
+                val id = db.create(name, paths)
+                _all.value = db.all()
+                withContext(Dispatchers.Main) { onMade(id) }
+            } catch (e: SQLException) {
+                ErrorLog.add("playlist not saved", e)
+            }
+        }
+    }
+
+    fun rename(id: Long, name: String) = change("playlist not renamed") {
+        db.rename(id, name)
+    }
+
+    fun remove(id: Long) = change("playlist not removed") {
+        db.remove(id)
+    }
+
+    /** Takes [paths] out of the playlist. The files stay. */
+    fun take(id: Long, paths: Set<String>) = change("playlist not saved") {
+        db.take(id, paths)
+    }
+
+    /**
+     * Gives the playlist the order [paths]. [seen] are the songs that were on screen: one of them
+     * missing from [paths] was taken out. The others, such as files not on the phone now, stay, at the end.
+     */
+    fun order(id: Long, paths: List<String>, seen: Set<String>) = change("playlist not saved") {
+        db.order(id, paths, seen)
     }
 
     /** Puts [paths] at the end of each playlist in [ids]; a song already there stays where it is. */
@@ -60,10 +91,39 @@ private class PlaylistDb(context: Context) : SQLiteOpenHelper(context, "playlist
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
-    fun create(name: String, paths: List<String>) = inOneGo { db ->
+    fun create(name: String, paths: List<String>): Long {
+        var id = 0L
+        inOneGo { db ->
+            val v = ContentValues()
+            v.put("name", name)
+            id = db.insertOrThrow("lists", null, v)
+            insert(db, id, paths)
+        }
+        return id
+    }
+
+    fun rename(id: Long, name: String) = inOneGo { db ->
         val v = ContentValues()
         v.put("name", name)
-        insert(db, db.insertOrThrow("lists", null, v), paths)
+        db.update("lists", v, "id = ?", arrayOf(id.toString()))
+    }
+
+    fun remove(id: Long) = inOneGo { db ->
+        db.delete("entries", "list = ?", arrayOf(id.toString()))
+        db.delete("lists", "id = ?", arrayOf(id.toString()))
+    }
+
+    fun take(id: Long, paths: Set<String>) = inOneGo { db ->
+        for (path in paths) db.delete("entries", "list = ? AND path = ?", arrayOf(id.toString(), path))
+    }
+
+    fun order(id: Long, paths: List<String>, seen: Set<String>) = inOneGo { db ->
+        val kept = ArrayList<String>()
+        db.rawQuery("SELECT path FROM entries WHERE list = ? ORDER BY rowid", arrayOf(id.toString())).use { c ->
+            while (c.moveToNext()) c.getString(0).let { if (it !in seen) kept.add(it) }
+        }
+        db.delete("entries", "list = ?", arrayOf(id.toString()))
+        insert(db, id, paths + kept)
     }
 
     fun add(ids: Set<Long>, paths: List<String>) = inOneGo { db ->
