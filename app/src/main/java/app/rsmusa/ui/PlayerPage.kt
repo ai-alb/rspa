@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.media.AudioManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,11 +45,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -81,9 +77,6 @@ import kotlinx.coroutines.delay
 private const val COVER_PX = 1080
 private val VolumePanel = Color(0xFF282828)
 
-// Measured on screen recordings of the screenshot app.
-private const val PAUSED_SCALE = 0.975f
-private const val GROW_MS = 100
 private const val FADE_MS = 300
 private const val PRESS_MS = 100L
 private const val PRESS_SIDE = 190f / 170f
@@ -130,6 +123,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
     var lyrics by rememberSaveable { mutableStateOf(false) }
     val (lyricsStyle, setLyricsStyle) = rememberLyricsStyle()
     var styleOpen by remember { mutableStateOf(false) }
+    val presses = rememberCoverPresses()
 
     Box(
         Modifier
@@ -144,7 +138,9 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
                     LyricsView(song, lyricsStyle, { styleOpen = true }, { lyrics = false }, Modifier.weight(1f).fillMaxWidth())
                 } else {
                     Spacer(Modifier.weight(1f))
-                    Cover(cover, missing, state.playing, shownId == song?.id) { lyrics = true }
+                    Cover(cover, missing, state.playing, shownId == song?.id, { presses.hold(song) }) {
+                        presses.tap(song) { lyrics = true }
+                    }
                     Spacer(Modifier.weight(1f))
                 }
                 Titles(song, state.message)
@@ -180,37 +176,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
                 onLyrics = if (shown.id == song?.id) ({ lyrics = true }) else null,
             ) { infoFor = null }
         }
-    }
-}
-
-@Composable
-private fun Cover(cover: Bitmap?, missing: Boolean, playing: Boolean, visible: Boolean, onClick: () -> Unit) {
-    // A playing song's cover is a little larger than a paused one's.
-    val grow by animateFloatAsState(if (playing) 1f else PAUSED_SCALE, tween(GROW_MS), label = "cover")
-    Box(
-        Modifier
-            .padding(horizontal = shot(54f))
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .graphicsLayer {
-                scaleX = grow
-                scaleY = grow
-                alpha = if (visible) 1f else 0f
-            }
-            .background(Panel)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (cover != null) {
-            Image(
-                cover.asImageBitmap(),
-                "Album art",
-                Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit,
-            )
-        } else if (missing) {
-            NoArt()
-        }
+        presses.Boxes()
     }
 }
 
