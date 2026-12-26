@@ -9,14 +9,24 @@ data class LyricLine(val atMs: Long?, val text: String)
 /** A `.lrc` file as it is written. */
 data class LrcFile(val name: String, val text: String)
 
-/** The `.lrc` file lying next to a song under the same name. Reads the disk: not for the main thread. */
+/**
+ * A song's words: the `.lrc` file lying next to it under the same name, else what its own tag holds.
+ * Reads the disk: not for the main thread.
+ */
 object Lyrics {
     private const val MAX_BYTES = 1L * 1024 * 1024
     private val time = Regex("""^\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]""")
     private val offset = Regex("""^\[offset:\s*([+-]?\d{1,9})\s*\]""", RegexOption.IGNORE_CASE)
     private val about = Regex("""^\[[a-zA-Z#]+:.*\]$""")
 
-    fun load(songPath: String): List<LyricLine> = raw(songPath)?.let { parse(it.text) }.orEmpty()
+    fun load(songPath: String): List<LyricLine> =
+        (raw(songPath)?.text ?: embedded(songPath))?.let { parse(it) }.orEmpty()
+
+    private fun embedded(path: String): String? = when (path.substringAfterLast('.').lowercase()) {
+        "mp3" -> Id3Art.lyrics(path)
+        "opus", "ogg", "oga" -> OggArt.comments(path).let { it["LYRICS"] ?: it["UNSYNCEDLYRICS"] }
+        else -> null
+    }?.takeIf { it.isNotBlank() }
 
     /** The file's own text, or null when there is none that can be read. */
     fun raw(songPath: String): LrcFile? {

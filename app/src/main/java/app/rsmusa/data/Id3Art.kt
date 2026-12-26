@@ -4,6 +4,7 @@ package app.rsmusa.data
 
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.metadata.id3.ApicFrame
+import androidx.media3.extractor.metadata.id3.BinaryFrame
 import androidx.media3.extractor.metadata.id3.CommentFrame
 import androidx.media3.extractor.metadata.id3.Id3Decoder
 import androidx.media3.extractor.metadata.id3.TextInformationFrame
@@ -12,7 +13,7 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Reads the cover, comment and date in the ID3v2 tag at the start of a file (mostly MP3). The
+ * Reads the cover, comment, date and words in the ID3v2 tag at the start of a file (mostly MP3). The
  * platform reader skips a whole tag larger than 3 MB, so songs with a large cover need this.
  */
 object Id3Art {
@@ -43,6 +44,48 @@ object Id3Art {
     } catch (_: RuntimeException) {
         null
     } ?: Text(null, null)
+
+    /** The words kept in the tag, or null if the file has no such tag or the tag has none. */
+    fun lyrics(path: String): String? = try {
+        DataInputStream(File(path).inputStream().buffered()).use { input ->
+            tag(input)?.let { lyricsFrom(it) }
+        }
+    } catch (_: IOException) {
+        null
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    private fun lyricsFrom(tag: ByteArray): String? {
+        // Unsynchronised words: `USLT`, or `ULT` in ID3v2.2. The decoder hands them over unread.
+        val decoder = Id3Decoder { _, id0, id1, id2, id3 ->
+            (id0 == 'U'.code && id1 == 'S'.code && id2 == 'L'.code && id3 == 'T'.code) ||
+                (id0 == 'U'.code && id1 == 'L'.code && id2 == 'T'.code)
+        }
+        val metadata = decoder.decode(tag, tag.size) ?: return null
+        return (0 until metadata.length())
+            .mapNotNull { metadata.get(it) as? BinaryFrame }
+            .firstNotNullOfOrNull { words(it.data) }
+    }
+
+    /** A words frame: the encoding, three letters of language, a description, then the text. */
+    private fun words(frame: ByteArray): String? {
+        if (frame.size <= 4) return null
+        val charset = when (frame[0].toInt()) {
+            0 -> Charsets.ISO_8859_1
+            1 -> Charsets.UTF_16
+            2 -> Charsets.UTF_16BE
+            3 -> Charsets.UTF_8
+            else -> return null
+        }
+        // The description ends with a zero as wide as one unit of the encoding.
+        val width = if (frame[0].toInt() == 1 || frame[0].toInt() == 2) 2 else 1
+        var at = 4
+        while (at + width <= frame.size && (at until at + width).any { frame[it] != 0.toByte() }) at += width
+        at += width
+        if (at >= frame.size) return null
+        return String(frame, at, frame.size - at, charset).trimEnd('\u0000').ifBlank { null }
+    }
 
     private fun textFrom(tag: ByteArray): Text? {
         // Comment frames (`COMM`, `COM` in ID3v2.2) and date frames (`TDRC`, `TYER`, `TYE`). The

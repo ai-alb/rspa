@@ -20,6 +20,9 @@ object OggArt {
     private const val FRONT_COVER = 3
     private const val MAX_TEXT = 4096
 
+    /** A song's words run longer than other texts. */
+    private const val MAX_WORDS = 256 * 1024
+
     /** The encoded picture, or null if the file is not Ogg or has none. */
     fun picture(path: String): ByteArray? = try {
         DataInputStream(File(path).inputStream().buffered()).use { input ->
@@ -49,8 +52,10 @@ object OggArt {
             val length = data.int
             val at = data.position()
             skip(data, length)
+            val start = String(packet, at, minOf(length, 15), Charsets.ISO_8859_1).uppercase()
+            val words = start.startsWith("LYRICS=") || start.startsWith("UNSYNCEDLYRICS=")
             // A picture is far longer than any text worth showing.
-            if (length <= MAX_TEXT) {
+            if (length <= MAX_TEXT || (words && length <= MAX_WORDS)) {
                 val entry = String(packet, at, length, Charsets.UTF_8)
                 val split = entry.indexOf('=')
                 if (split > 0) out.putIfAbsent(entry.substring(0, split).uppercase(), entry.substring(split + 1))
