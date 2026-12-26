@@ -209,7 +209,7 @@ fun Pages() {
                         val back = { album = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(album) {
-                            FolderPage(state, album, tagTarget, back, toPlayer, openFolder, bar, albumName(album), albumMember(album), "album:$album", kinds = NAME_CARDS, jump = albumJump)
+                            FolderPage(state, album, tagTarget, back, toPlayer, openFolder, bar, albumName(album), albumMember(album), "album:$album", kinds = if (TabSettings.albumSplit) NAME_CARDS else emptyList(), jump = albumJump)
                         }
                     }
                     ARTISTS -> if (artist.isEmpty()) {
@@ -220,7 +220,7 @@ fun Pages() {
                         val back = { artist = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(artist) {
-                            FolderPage(state, artist, tagTarget, back, toPlayer, openFolder, bar, groupName(artist), groupMember(artist), "artist:$artist", kinds = listOf(CardKind.ALBUMS), jump = artistJump)
+                            FolderPage(state, artist, tagTarget, back, toPlayer, openFolder, bar, groupName(artist), groupMember(artist), "artist:$artist", kinds = if (TabSettings.artistSplit) listOf(CardKind.ALBUMS) else emptyList(), jump = artistJump)
                         }
                     }
                     GENRES -> if (genre.isEmpty()) {
@@ -231,7 +231,7 @@ fun Pages() {
                         val back = { genre = "" }
                         BackHandler(enabled = shown, onBack = back)
                         key(genre) {
-                            FolderPage(state, genre, tagTarget, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre), "genre:$genre", kinds = CardKind.entries, jump = genreJump)
+                            FolderPage(state, genre, tagTarget, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre), "genre:$genre", kinds = if (TabSettings.genreSplit) CardKind.entries else emptyList(), jump = genreJump)
                         }
                     }
                     PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)

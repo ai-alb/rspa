@@ -97,12 +97,12 @@ fun FolderPage(
         (if (member == null) library?.all else library?.list)?.filter(belongs)
     }
     // Artists first where there is a choice; an artist's own page has only its albums.
-    var kind by rememberSaveable(picking) {
-        mutableStateOf(if (CardKind.ARTISTS in kinds) CardKind.ARTISTS else kinds.firstOrNull())
-    }
+    val first = if (CardKind.ARTISTS in kinds) CardKind.ARTISTS else kinds.firstOrNull()
+    var kind by rememberSaveable(picking) { mutableStateOf(first) }
     var picked by rememberSaveable(picking) { mutableStateOf<String?>(null) }
     var choosing by remember { mutableStateOf(false) }
-    val shownKind = kind
+    // The kept choice may be from before the tab's split switch was changed.
+    val shownKind = kind?.takeIf { it in kinds } ?: first
     val cards = rememberCards(all, shownKind)
     // The songs of the cards that are in.
     val inCards = remember(all, shownKind, picked) {
