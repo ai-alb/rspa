@@ -91,6 +91,8 @@ object TagWriter {
             }
         } catch (e: IOException) {
             ErrorLog.add("unfinished tag write not looked at", e)
+        } catch (e: SecurityException) {
+            ErrorLog.add("unfinished tag write not looked at", e)
         }
     }
 
@@ -134,6 +136,8 @@ object TagWriter {
             if (modified > 0) file.setLastModified(modified)
             if (mark.delete()) backup.delete()
         } catch (e: IOException) {
+            ErrorLog.add("file not put back, its copy is kept in the app: ${file.path}", e)
+        } catch (e: SecurityException) {
             ErrorLog.add("file not put back, its copy is kept in the app: ${file.path}", e)
         }
     }
