@@ -145,7 +145,7 @@ fun QueuePage(
                         Label(time(total), Modifier.padding(start = shot(9f)), size = shotText(38f))
                     }
                 }
-                ShotButton(Icons.Save, "Save queue", 64f, soon)
+                ShotButton(Icons.Save, "Save queue", 64f) { ToPlaylists.ask(all.map { it.song.path }) }
                 ShotButton(Icons.MoreHoriz, "More", 64f) { more = true }
             }
             Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
