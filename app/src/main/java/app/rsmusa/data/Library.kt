@@ -87,8 +87,14 @@ object Library {
             try {
                 val start = SystemClock.elapsedRealtime()
                 val saved = db.all()
+                val read = SystemClock.elapsedRealtime() - start
                 if (saved.isNotEmpty()) publish(sorted(saved))
-                _timings.value = _timings.value.copy(loadMs = SystemClock.elapsedRealtime() - start)
+                val load = SystemClock.elapsedRealtime() - start
+                _timings.value = _timings.value.copy(loadMs = load)
+                ErrorLog.add(
+                    "library load: ${saved.size} songs from the app's saved copy, " +
+                        "read $read ms, sorted and shown $load ms",
+                )
             } finally {
                 scanLock.unlock()
             }
@@ -142,6 +148,7 @@ object Library {
         val start = SystemClock.elapsedRealtime()
         val old = _songs.value?.byId.orEmpty()
         val listed = Scanner.list(context)
+        val queried = SystemClock.elapsedRealtime() - start
         currentCoroutineContext().ensureActive()
         val merged = listed.associateBy { it.id }
         val changed = merged.values.filter { old[it.id] != it }
@@ -150,10 +157,18 @@ object Library {
         if (removed.isNotEmpty() || changed.isNotEmpty() || _songs.value == null) {
             publish(sorted(merged.values))
         }
+        val shown = SystemClock.elapsedRealtime() - start
         db.apply(changed, removed)
-        _timings.value = _timings.value.copy(
-            listMs = SystemClock.elapsedRealtime() - start,
-            error = null,
+        val total = SystemClock.elapsedRealtime() - start
+        _timings.value = _timings.value.copy(listMs = total, error = null)
+        // Counts of tags too, so that a fast scan can be seen to have read them.
+        ErrorLog.add(
+            "scan: ${merged.size} songs from Android's media index in $queried ms, no song file opened; " +
+                "${changed.size} new or changed, ${removed.size} gone; sorted $shown ms, saved $total ms; " +
+                "with artist ${merged.values.count { it.artist.isNotEmpty() }}, " +
+                "album ${merged.values.count { it.album.isNotEmpty() }}, " +
+                "genre ${merged.values.count { it.genre.isNotEmpty() }}, " +
+                "composer ${merged.values.count { it.composer.isNotEmpty() }}",
         )
     }
 

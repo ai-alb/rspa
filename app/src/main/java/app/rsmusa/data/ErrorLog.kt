@@ -63,10 +63,10 @@ object ErrorLog {
         synchronized(seen) { seen.clear() }
     }
 
-    private fun entry(at: Long, message: String, error: Throwable?): String {
+    private fun entry(at: Long, message: String, error: Throwable?, head: String = header): String {
         val time = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDateTime()
         val trace = error?.stackTraceToString()?.take(MAX_TRACE).orEmpty()
-        return "$time, $header\n$message\n$trace\n"
+        return "$time, $head\n$message\n$trace\n"
     }
 
     @Synchronized
@@ -100,7 +100,10 @@ object ErrorLog {
                 ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "used too much"
                 else -> continue
             }
-            write(entry(exit.timestamp, "earlier run ended: $kind ${exit.description.orEmpty()}", null))
+            // Android keeps these, also over a clearing of the app's storage, without the app's
+            // version: the running one is not to be put on them.
+            val message = "earlier run ended: $kind ${exit.description.orEmpty()}"
+            write(entry(exit.timestamp, message, null, "from Android's history"))
         }
         exits.firstOrNull()?.let { store.edit().putLong("exit", it.timestamp).apply() }
     }
