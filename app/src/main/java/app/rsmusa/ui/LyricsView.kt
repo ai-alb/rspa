@@ -1,6 +1,7 @@
 package app.rsmusa.ui
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,9 +77,17 @@ fun LyricsView(song: Song?, style: LyricsStyle, onStyle: () -> Unit, onClose: ()
             withContext(Dispatchers.IO) { Lyrics.load(song.path) }
         }
     }
+    // The places of the picked lines while picking them, else null. Other words drop it.
+    var picked by remember(words) { mutableStateOf<Set<Int>?>(null) }
     Column(modifier) {
-        TopBar(context, words, onStyle, onClose)
         val shown = words
+        val picks = picked
+        if (picks != null && shown != null) {
+            BackHandler { picked = null }
+            PickBar(shown.lines, picks, { picked = it }) { picked = null }
+        } else {
+            TopBar(context, words, { picked = emptySet() }, onStyle, onClose)
+        }
         if (shown != null && shown.lines.isEmpty()) {
             val none = if (song == null || shown.fromFile) {
                 "No lyrics"
@@ -88,13 +98,19 @@ fun LyricsView(song: Song?, style: LyricsStyle, onStyle: () -> Unit, onClose: ()
                 Line(LyricLine(null, none), false, style)
             }
         } else if (shown != null) {
-            Words(song, shown.lines, style, Modifier.fillMaxWidth().weight(1f))
+            Words(song, shown.lines, style, picks, { picked = it }, Modifier.fillMaxWidth().weight(1f))
         }
     }
 }
 
 @Composable
-private fun TopBar(context: Context, words: SongWords?, onStyle: () -> Unit, onClose: () -> Unit) {
+private fun TopBar(
+    context: Context,
+    words: SongWords?,
+    onPick: () -> Unit,
+    onStyle: () -> Unit,
+    onClose: () -> Unit,
+) {
     Row(Modifier.fillMaxWidth().height(shot(128f)), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.clickable { later(context) }.padding(horizontal = shot(44f), vertical = shot(30f)),
@@ -113,7 +129,7 @@ private fun TopBar(context: Context, words: SongWords?, onStyle: () -> Unit, onC
         IconButton(Icons.Edit, "Edit lyrics", button, shot(48f)) { later(context) }
         // Nothing to pick lines from without words.
         if (words?.lines?.isNotEmpty() == true) {
-            IconButton(Icons.CheckCircle, "Select lines", button, shot(52f)) { later(context) }
+            IconButton(Icons.CheckCircle, "Select lines", button, shot(52f), onClick = onPick)
         }
         IconButton(Icons.TextSize, "Lyrics appearance", button, shot(52f), onClick = onStyle)
         IconButton(Icons.Close, "Close lyrics", button, shot(48f), onClick = onClose)
@@ -121,7 +137,14 @@ private fun TopBar(context: Context, words: SongWords?, onStyle: () -> Unit, onC
 }
 
 @Composable
-private fun Words(song: Song?, lines: List<LyricLine>, style: LyricsStyle, modifier: Modifier) {
+private fun Words(
+    song: Song?,
+    lines: List<LyricLine>,
+    style: LyricsStyle,
+    picked: Set<Int>?,
+    onPicked: (Set<Int>) -> Unit,
+    modifier: Modifier,
+) {
     val timed = lines.firstOrNull()?.atMs != null
     val list = remember(lines) { LazyListState() }
     val dragged by list.interactionSource.collectIsDraggedAsState()
@@ -141,8 +164,10 @@ private fun Words(song: Song?, lines: List<LyricLine>, style: LyricsStyle, modif
     BoxWithConstraints(modifier) {
         val height = maxHeight
         // Follows on each new line. After a scroll by hand it comes back with the next one.
-        LaunchedEffect(list, current, height, style) {
-            if (!timed || dragged) return@LaunchedEffect
+        val picking = picked != null
+        LaunchedEffect(list, current, height, style, picking) {
+            // The list stays put while lines are being picked.
+            if (!timed || dragged || picking) return@LaunchedEffect
             val target = current.coerceAtLeast(0)
             withContext(FullMotion) {
                 // The bold line may be taller than it was; wait until it has been laid out.
@@ -163,16 +188,24 @@ private fun Words(song: Song?, lines: List<LyricLine>, style: LyricsStyle, modif
             contentPadding = PaddingValues(vertical = if (timed) height / 2 else 16.dp),
         ) {
             itemsIndexed(lines) { index, line ->
-                Line(line, index == current, style)
+                if (picked == null) {
+                    Line(line, index == current, style)
+                } else {
+                    val on = index in picked
+                    PickRow(on, { onPicked(if (on) picked - index else picked + index) }) {
+                        Line(line, index == current, style, seeks = false)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Line(line: LyricLine, sung: Boolean, style: LyricsStyle) {
+private fun Line(line: LyricLine, sung: Boolean, style: LyricsStyle, seeks: Boolean = true) {
     val pixels = style.pixels
-    val seek = line.atMs?.let { at -> Modifier.clickable { Playback.seekTo(at.coerceAtLeast(0)) } } ?: Modifier
+    val at = line.atMs?.takeIf { seeks }
+    val seek = if (at != null) Modifier.clickable { Playback.seekTo(at.coerceAtLeast(0)) } else Modifier
     BasicText(
         line.text,
         Modifier
