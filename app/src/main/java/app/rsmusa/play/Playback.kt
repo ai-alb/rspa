@@ -4,7 +4,6 @@ package app.rsmusa.play
 
 import android.content.Context
 import android.content.Intent
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -51,13 +50,6 @@ object Playback : QueueEdits() {
         offload = prefs.getBoolean("offload", true)
 
         player = ExoPlayer.Builder(app).build()
-        player.setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                .build(),
-            true,
-        )
         player.setHandleAudioBecomingNoisy(Behaviour.pauseOnDisconnect)
         player.setWakeMode(C.WAKE_MODE_LOCAL)
         applyOffload()
@@ -66,6 +58,7 @@ object Playback : QueueEdits() {
         player.addListener(PlayCounter(player))
         ResumeOnConnect.watch(app, player)
         MuteGuard.watch(app, player)
+        FocusGuard.watch(app, player)
         publish()
         restore()
     }
@@ -391,6 +384,17 @@ object Playback : QueueEdits() {
     fun setPauseOnDisconnect(on: Boolean) {
         Behaviour.usePauseOnDisconnect(on)
         player.setHandleAudioBecomingNoisy(on)
+    }
+
+    fun setFocusLevel(level: Int) {
+        if (level == Behaviour.focusLevel) return
+        Behaviour.useFocusLevel(level)
+        FocusGuard.apply()
+    }
+
+    fun setResumeAfterCall(on: Boolean) {
+        Behaviour.useResumeAfterCall(on)
+        FocusGuard.apply()
     }
 
     private fun applyOffload() {

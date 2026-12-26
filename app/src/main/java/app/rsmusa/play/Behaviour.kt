@@ -19,6 +19,8 @@ object Behaviour {
     private const val NO_PLAY_AT_ZERO = "no_play_at_zero"
     private const val PAUSE_ON_MUTE = "pause_on_mute"
     private const val RESUME_ON_UNMUTE = "resume_on_unmute"
+    private const val FOCUS_LEVEL = "focus_level"
+    private const val RESUME_AFTER_CALL = "resume_after_call"
     private const val SHUFFLE_BELOW = "shuffle_below"
     private const val RANDOMIZE_BELOW = "randomize_below"
     private const val MERGE_QUEUES = "merge_queues"
@@ -59,6 +61,12 @@ object Behaviour {
     var resumeOnUnmute by mutableStateOf(true)
         private set
 
+    /** How far playback gives way to other sound, 0 to 4; see [FocusGuard]. */
+    var focusLevel by mutableStateOf(3)
+        private set
+    var resumeAfterCall by mutableStateOf(true)
+        private set
+
     /** Shuffle mode, and Randomize, leave what is before the current song as it is. */
     var shuffleBelow by mutableStateOf(false)
         private set
@@ -82,6 +90,8 @@ object Behaviour {
         noPlayAtZero = prefs.getBoolean(NO_PLAY_AT_ZERO, true)
         pauseOnMute = prefs.getBoolean(PAUSE_ON_MUTE, true)
         resumeOnUnmute = prefs.getBoolean(RESUME_ON_UNMUTE, true)
+        focusLevel = prefs.getInt(FOCUS_LEVEL, 3)
+        resumeAfterCall = prefs.getBoolean(RESUME_AFTER_CALL, true)
         shuffleBelow = prefs.getBoolean(SHUFFLE_BELOW, false)
         randomizeBelow = prefs.getBoolean(RANDOMIZE_BELOW, false)
         mergeQueues = prefs.getBoolean(MERGE_QUEUES, false)
@@ -100,6 +110,16 @@ object Behaviour {
     fun useResumeOnUnmute(on: Boolean) {
         resumeOnUnmute = on
         prefs.edit().putBoolean(RESUME_ON_UNMUTE, on).apply()
+    }
+
+    fun useFocusLevel(level: Int) {
+        focusLevel = level
+        prefs.edit().putInt(FOCUS_LEVEL, level).apply()
+    }
+
+    fun useResumeAfterCall(on: Boolean) {
+        resumeAfterCall = on
+        prefs.edit().putBoolean(RESUME_AFTER_CALL, on).apply()
     }
 
     fun useShuffleBelow(on: Boolean) {

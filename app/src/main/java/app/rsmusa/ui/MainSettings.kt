@@ -127,18 +127,26 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
             SettingRow("Artists") { at = SettingsAt.ARTISTS_TAB }
             SettingRow("Genres") { at = SettingsAt.GENRES_TAB }
         }
-        SettingsAt.AUDIO -> SettingsPage(at.title, back) {
-            OptionRow("Audio offload", "Saves battery while the screen is off", state.offload, Playback::setOffload)
-            Divider()
-            Section("Volume")
-            OptionRow(
-                "Do not allow playback if audio volume is 0",
-                null,
-                Behaviour.noPlayAtZero,
-                Behaviour::useNoPlayAtZero,
-            )
-            OptionRow("Pause when audio is muted", null, Behaviour.pauseOnMute, Behaviour::usePauseOnMute)
-            CheckRow("Resume when audio is un-muted", Behaviour.resumeOnUnmute, Behaviour::useResumeOnUnmute)
+        SettingsAt.AUDIO -> {
+            var focus by remember { mutableStateOf(false) }
+            SettingsPage(at.title, back) {
+                val level = Behaviour.focusLevel
+                SettingRow("Audio focus", if (level == 0) "Level 0 (Not recommended)" else "Level $level") {
+                    focus = true
+                }
+                OptionRow("Audio offload", "Saves battery while the screen is off", state.offload, Playback::setOffload)
+                Divider()
+                Section("Volume")
+                OptionRow(
+                    "Do not allow playback if audio volume is 0",
+                    null,
+                    Behaviour.noPlayAtZero,
+                    Behaviour::useNoPlayAtZero,
+                )
+                OptionRow("Pause when audio is muted", null, Behaviour.pauseOnMute, Behaviour::usePauseOnMute)
+                CheckRow("Resume when audio is un-muted", Behaviour.resumeOnUnmute, Behaviour::useResumeOnUnmute)
+            }
+            if (focus) FocusBox { focus = false }
         }
         SettingsAt.LIBRARY -> {
             // Boxes go beside the page: inside its scrolling column they get no height.

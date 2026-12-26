@@ -136,6 +136,8 @@ fun Bar(
     grab: Boolean = false,
     /** Above zero, the thumb rests only on these even steps. */
     steps: Int = 0,
+    /** A small mark on every step. */
+    dots: Boolean = false,
     /** The thumb while held, and the pale ring around it. */
     heldRadius: Dp = radius,
     halo: Dp = 0.dp,
@@ -201,6 +203,12 @@ fun Bar(
         val y = this.size.height / 2
         drawLine(track, Offset(0f, y), Offset(this.size.width, y), thickness.toPx(), StrokeCap.Round)
         drawLine(color, Offset(0f, y), Offset(x, y), thickness.toPx(), StrokeCap.Round)
+        if (dots && steps > 0) {
+            for (i in 0..steps) {
+                val mark = Offset(this.size.width * i / steps, y)
+                drawCircle(if (mark.x <= x) color else Color.Gray, thickness.toPx(), mark)
+            }
+        }
         if (dragged && halo > 0.dp) drawCircle(Color.White, halo.toPx(), Offset(x, y), alpha = 0.16f)
         drawCircle(color, (if (dragged) heldRadius else radius).toPx(), Offset(x, y))
     }
