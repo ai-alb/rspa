@@ -35,6 +35,9 @@ import app.rsmusa.data.Song
 import app.rsmusa.data.Songs
 import app.rsmusa.data.nameOrder
 import app.rsmusa.play.PlayState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -72,6 +75,24 @@ private enum class GroupSort(val title: String) {
 }
 
 private val GROUP_SORTS: List<String> = GroupSort.entries.flatMap { directions(it.title) }
+
+/** The second line of a row, or null for none. [info] is the saved choice, [sort] the sort in use. */
+private fun groupExtra(group: Group, info: Int, sort: Int): String? {
+    val shown = when (info) {
+        0 -> GroupSort.entries.getOrNull(sort / 2)
+        2 -> GroupSort.COUNT
+        3 -> GroupSort.DURATION
+        4 -> GroupSort.MODIFIED
+        else -> null
+    }
+    return when (shown) {
+        GroupSort.COUNT -> if (group.count == 1) "1 song" else "${group.count} songs"
+        GroupSort.DURATION -> time(group.durationMs)
+        GroupSort.MODIFIED -> SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(group.modified * 1000))
+        // By name there is nothing to add.
+        GroupSort.NAME, null -> null
+    }
+}
 
 private class MadeGroups(val from: Songs, val field: GroupField, val list: List<Group>)
 
@@ -197,6 +218,8 @@ private fun GroupsPage(
                         contentPadding = PaddingValues(top = shot(13f)),
                     ) {
                         items(list.size, key = { list[it].name }) { index ->
+                            val info = if (genres) TabSettings.genreInfo else TabSettings.artistInfo
+                            val extra = groupExtra(list[index], info, choice)
                             Box(
                                 pointer.fade(list[index].name)
                                     .fillMaxWidth()
@@ -205,7 +228,12 @@ private fun GroupsPage(
                                     .padding(start = shot(21f), end = shot(56f)),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
-                                Label(list[index].name, size = shotText(42f))
+                                Column {
+                                    Label(list[index].name, size = shotText(42f), lineHeight = shotText(52f))
+                                    if (extra != null) {
+                                        Label(extra, color = Grey, size = shotText(32f), lineHeight = shotText(40f))
+                                    }
+                                }
                             }
                         }
                     }

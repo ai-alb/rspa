@@ -65,6 +65,9 @@ private val FOLDER_INFO = listOf(
     "Date updated",
 )
 
+/** The choices for the rows of artists and genres. */
+private val GROUP_INFO = FOLDER_INFO
+
 /** The settings of the Folders tab. */
 @Composable
 fun FolderSettings(onClose: () -> Unit) {
@@ -152,8 +155,9 @@ fun AlbumSettings(onClose: () -> Unit) {
 @Composable
 fun ArtistSettings(onClose: () -> Unit) {
     val context = LocalContext.current
+    var info by remember { mutableStateOf(false) }
     SettingsPage("Artists", onClose) {
-        SettingRow("Show extra info in the list of artists") { later(context) }
+        SettingRow("Show extra info in the list of artists") { info = true }
         SwitchRow(
             "Split songs of each artist/album-artist/composers into subcategories such as their albums",
             TabSettings.artistSplit,
@@ -162,20 +166,30 @@ fun ArtistSettings(onClose: () -> Unit) {
         SettingRow("Sort albums of an artist/album-artist/composer") { later(context) }
         SwitchRow("Quick search box", TabSettings.artistSearch, TabSettings::showArtistSearch)
     }
+    if (info) {
+        ChoiceBox("Show extra info in the list of artists", GROUP_INFO, TabSettings.artistInfo, {
+            TabSettings.useArtistInfo(it)
+        }) { info = false }
+    }
 }
 
 /** The settings of the Genres tab. */
 @Composable
 fun GenreSettings(onClose: () -> Unit) {
-    val context = LocalContext.current
+    var info by remember { mutableStateOf(false) }
     SettingsPage("Genres", onClose) {
-        SettingRow("Show extra info in the list of genres") { later(context) }
+        SettingRow("Show extra info in the list of genres") { info = true }
         SwitchRow(
             "Split songs of each genre into subcategories such as albums, artists, album-artists or composer",
             TabSettings.genreSplit,
             TabSettings::splitGenres,
         )
         SwitchRow("Quick search box", TabSettings.genreSearch, TabSettings::showGenreSearch)
+    }
+    if (info) {
+        ChoiceBox("Show extra info in the list of genres", GROUP_INFO, TabSettings.genreInfo, {
+            TabSettings.useGenreInfo(it)
+        }) { info = false }
     }
 }
 

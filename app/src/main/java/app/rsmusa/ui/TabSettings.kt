@@ -21,6 +21,8 @@ object TabSettings {
     private const val ARTIST_SEARCH = "artist_search"
     private const val ARTIST_SPLIT = "artist_split"
     private const val ARTIST_KIND = "artist_kind"
+    private const val ARTIST_INFO = "artist_info"
+    private const val GENRE_INFO = "genre_info"
     private const val GENRE_SEARCH = "genre_search"
     private const val GENRE_SPLIT = "genre_split"
 
@@ -64,6 +66,12 @@ object TabSettings {
     var genreSplit by mutableStateOf(true)
         private set
 
+    /** What a row of the artist or genre list adds under the name: the place of the choice in its box. */
+    var artistInfo by mutableIntStateOf(0)
+        private set
+    var genreInfo by mutableIntStateOf(0)
+        private set
+
     /** The chosen button of the Artists tab. */
     var artistKind by mutableIntStateOf(0)
         private set
@@ -83,6 +91,8 @@ object TabSettings {
         artistKind = prefs.getInt(ARTIST_KIND, 0)
         genreSearch = prefs.getBoolean(GENRE_SEARCH, true)
         genreSplit = prefs.getBoolean(GENRE_SPLIT, true)
+        artistInfo = prefs.getInt(ARTIST_INFO, 0)
+        genreInfo = prefs.getInt(GENRE_INFO, 0)
     }
 
     fun showFolderSearch(on: Boolean) {
@@ -143,6 +153,16 @@ object TabSettings {
     fun splitGenres(on: Boolean) {
         genreSplit = on
         prefs.edit().putBoolean(GENRE_SPLIT, on).apply()
+    }
+
+    fun useArtistInfo(choice: Int) {
+        artistInfo = choice
+        prefs.edit().putInt(ARTIST_INFO, choice).apply()
+    }
+
+    fun useGenreInfo(choice: Int) {
+        genreInfo = choice
+        prefs.edit().putInt(GENRE_INFO, choice).apply()
     }
 
     fun useAlbumColumns(count: Int) {
