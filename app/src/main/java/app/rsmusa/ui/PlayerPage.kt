@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.rsmusa.data.Art
+import app.rsmusa.data.Details
 import app.rsmusa.data.Song
 import app.rsmusa.data.Stats
 import app.rsmusa.play.PlayState
@@ -204,7 +205,12 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
         if (repeatOpen) RepeatPanel(state.rules, Playback::setRules) { repeatOpen = false }
         if (moreOpen) PlayerMenu(song, onInfo = { infoFor = song }) { moreOpen = false }
         infoFor?.let { shown ->
-            SongInfo(shown, onFolder = { onFolder(it, shown.id) }) { infoFor = null }
+            SongInfo(
+                shown,
+                onFolder = { onFolder(it, shown.id) },
+                // The words on the player are those of the current song only.
+                onLyrics = if (shown.id == song?.id) ({ lyrics = true }) else null,
+            ) { infoFor = null }
         }
     }
 }
@@ -242,14 +248,22 @@ private fun Cover(cover: Bitmap?, missing: Boolean, playing: Boolean, visible: B
 
 @Composable
 private fun Titles(song: Song?, message: String?) {
+    val openTag = LocalOpenTag.current
+    val year by produceState("", song?.id, song?.modified) {
+        value = ""
+        if (song != null) value = Details.year(song)
+    }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val scroll = Modifier.padding(vertical = 2.dp).basicMarquee(iterations = Int.MAX_VALUE)
         Label(song?.shownTitle ?: "Nothing playing", scroll, size = 18.sp, bold = true)
-        Label(song?.artist ?: "", scroll, color = Grey)
-        Label(song?.album ?: "", scroll, color = Grey)
+        fun link(tag: TagLink) = Modifier.clickable { if (song != null) openTag(tag, song) }.then(scroll)
+        Label(song?.artist ?: "", link(TagLink.ARTIST), color = Grey)
+        val album = song?.album ?: ""
+        val line = if (album.isEmpty() || year.isEmpty()) album else "$album ($year)"
+        Label(line, link(TagLink.ALBUM), color = Grey)
         if (message != null) Label(message, color = Color(0xFFFF8080), lines = 2)
     }
 }

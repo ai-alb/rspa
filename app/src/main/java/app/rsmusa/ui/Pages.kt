@@ -13,6 +13,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.Song
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.launch
 
@@ -83,96 +85,124 @@ fun Pages() {
         go(FOLDERS)
     }
 
+    val openTag: (TagLink, Song) -> Unit = { tag, song ->
+        fun key(name: String) = "${tag.name}\n${name.ifEmpty { "<unknown>" }}"
+        when (tag) {
+            TagLink.ALBUM -> {
+                album = "${song.albumId}\n${song.album}"
+                go(ALBUMS)
+            }
+            TagLink.ARTIST -> {
+                artist = key(song.artist)
+                go(ARTISTS)
+            }
+            TagLink.ALBUM_ARTIST -> {
+                artist = key(song.albumArtist)
+                go(ARTISTS)
+            }
+            TagLink.COMPOSER -> {
+                artist = key(song.composer)
+                go(ARTISTS)
+            }
+            TagLink.GENRE -> {
+                genre = key(song.genre)
+                go(GENRES)
+            }
+        }
+    }
+
     // Leaving a page puts the keyboard away.
     LaunchedEffect(pager.settledPage) { focus.clearFocus() }
     // A page's own back handlers are added later, so they come first.
     BackHandler(enabled = pager.currentPage != BUILT.indexOf(PLAYER), onBack = toPlayer)
 
-    HorizontalPager(pager, Modifier.fillMaxSize().background(Color.Black), key = { BUILT[it] }) { index ->
-        val shown = pager.settledPage == index
-        val bar: @Composable () -> Unit = {
-            StillBar(pager, index) {
-                if (it == MENU) {
-                    menu = true
-                } else {
-                    if (it == FOLDERS) folder = ""
-                    if (it == ALL_SONGS) playlist = ""
-                    if (it == ALBUMS) album = ""
-                    if (it == ARTISTS) artist = ""
-                    if (it == GENRES) genre = ""
-                    go(it)
+    CompositionLocalProvider(LocalOpenTag provides openTag) {
+        HorizontalPager(pager, Modifier.fillMaxSize().background(Color.Black), key = { BUILT[it] }) { index ->
+            val shown = pager.settledPage == index
+            val bar: @Composable () -> Unit = {
+                StillBar(pager, index) {
+                    if (it == MENU) {
+                        menu = true
+                    } else {
+                        if (it == FOLDERS) folder = ""
+                        if (it == ALL_SONGS) playlist = ""
+                        if (it == ALBUMS) album = ""
+                        if (it == ARTISTS) artist = ""
+                        if (it == GENRES) genre = ""
+                        go(it)
+                    }
                 }
             }
-        }
-        Box(Modifier.fillMaxSize()) {
-            when (BUILT[index]) {
-                QUEUE -> QueuePage(state, shown, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
-                ALBUMS -> if (album.isEmpty()) {
-                    tabs.SaveableStateProvider("albums") { AlbumsPage(state, onOpen = { album = it }, bar = bar) }
-                } else {
-                    val back = { album = "" }
-                    BackHandler(enabled = shown, onBack = back)
-                    key(album) {
-                        FolderPage(state, album, 0L, back, toPlayer, openFolder, bar, albumName(album), albumMember(album))
-                    }
-                }
-                ARTISTS -> if (artist.isEmpty()) {
-                    tabs.SaveableStateProvider("artists") { ArtistsPage(state, onOpen = { artist = it }, bar = bar) }
-                } else {
-                    val back = { artist = "" }
-                    BackHandler(enabled = shown, onBack = back)
-                    key(artist) {
-                        FolderPage(state, artist, 0L, back, toPlayer, openFolder, bar, groupName(artist), groupMember(artist))
-                    }
-                }
-                GENRES -> if (genre.isEmpty()) {
-                    tabs.SaveableStateProvider("genres") { GenresPage(state, onOpen = { genre = it }, bar = bar) }
-                } else {
-                    val back = { genre = "" }
-                    BackHandler(enabled = shown, onBack = back)
-                    key(genre) {
-                        FolderPage(state, genre, 0L, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre))
-                    }
-                }
-                PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
-                ALL_SONGS -> if (playlist.isEmpty()) {
-                    PlaylistsPage(state, onOpen = { playlist = it.name }, bar = bar)
-                } else {
-                    val back = { playlist = "" }
-                    BackHandler(enabled = shown, onBack = back)
-                    key(playlist) {
-                        val kind = SmartList.valueOf(playlist)
-                        if (kind == SmartList.ALL) {
-                            SongsPage(state, onBack = back, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
-                        } else {
-                            SmartListPage(state, kind, back, toPlayer, openFolder, bar)
+            Box(Modifier.fillMaxSize()) {
+                when (BUILT[index]) {
+                    QUEUE -> QueuePage(state, shown, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
+                    ALBUMS -> if (album.isEmpty()) {
+                        tabs.SaveableStateProvider("albums") { AlbumsPage(state, onOpen = { album = it }, bar = bar) }
+                    } else {
+                        val back = { album = "" }
+                        BackHandler(enabled = shown, onBack = back)
+                        key(album) {
+                            FolderPage(state, album, 0L, back, toPlayer, openFolder, bar, albumName(album), albumMember(album))
                         }
                     }
-                }
-                SEARCH -> SearchPage(state, shown, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
-                else -> if (folder.isEmpty()) {
-                    FoldersPage(
-                        state,
-                        folderList,
-                        folderQuery,
-                        onQuery = { folderQuery = it },
-                        onOpen = { path ->
-                            folder = path
-                            target = 0L
-                            from = -1
-                        },
-                        onPlayer = toPlayer,
-                        bar = bar,
-                    )
-                } else {
-                    // Back goes to where the folder was opened from.
-                    val back: () -> Unit = {
-                        folder = ""
-                        if (from >= 0) go(from)
+                    ARTISTS -> if (artist.isEmpty()) {
+                        tabs.SaveableStateProvider("artists") { ArtistsPage(state, onOpen = { artist = it }, bar = bar) }
+                    } else {
+                        val back = { artist = "" }
+                        BackHandler(enabled = shown, onBack = back)
+                        key(artist) {
+                            FolderPage(state, artist, 0L, back, toPlayer, openFolder, bar, groupName(artist), groupMember(artist))
+                        }
                     }
-                    BackHandler(enabled = shown, onBack = back)
-                    key(folder) {
-                        FolderPage(state, folder, target, back, toPlayer, openFolder, bar)
+                    GENRES -> if (genre.isEmpty()) {
+                        tabs.SaveableStateProvider("genres") { GenresPage(state, onOpen = { genre = it }, bar = bar) }
+                    } else {
+                        val back = { genre = "" }
+                        BackHandler(enabled = shown, onBack = back)
+                        key(genre) {
+                            FolderPage(state, genre, 0L, back, toPlayer, openFolder, bar, groupName(genre), groupMember(genre))
+                        }
+                    }
+                    PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
+                    ALL_SONGS -> if (playlist.isEmpty()) {
+                        PlaylistsPage(state, onOpen = { playlist = it.name }, bar = bar)
+                    } else {
+                        val back = { playlist = "" }
+                        BackHandler(enabled = shown, onBack = back)
+                        key(playlist) {
+                            val kind = SmartList.valueOf(playlist)
+                            if (kind == SmartList.ALL) {
+                                SongsPage(state, onBack = back, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
+                            } else {
+                                SmartListPage(state, kind, back, toPlayer, openFolder, bar)
+                            }
+                        }
+                    }
+                    SEARCH -> SearchPage(state, shown, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
+                    else -> if (folder.isEmpty()) {
+                        FoldersPage(
+                            state,
+                            folderList,
+                            folderQuery,
+                            onQuery = { folderQuery = it },
+                            onOpen = { path ->
+                                folder = path
+                                target = 0L
+                                from = -1
+                            },
+                            onPlayer = toPlayer,
+                            bar = bar,
+                        )
+                    } else {
+                        // Back goes to where the folder was opened from.
+                        val back: () -> Unit = {
+                            folder = ""
+                            if (from >= 0) go(from)
+                        }
+                        BackHandler(enabled = shown, onBack = back)
+                        key(folder) {
+                            FolderPage(state, folder, target, back, toPlayer, openFolder, bar)
+                        }
                     }
                 }
             }
