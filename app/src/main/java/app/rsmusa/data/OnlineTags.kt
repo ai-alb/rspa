@@ -44,9 +44,8 @@ object OnlineTags {
             title.takeIf { it.isNotEmpty() }?.let { "recording:" + quoted(it) },
             artist.takeIf { it.isNotEmpty() }?.let { "artist:" + quoted(it) },
         ).joinToString(" AND ")
-        val answer = OnlineArt.json(
+        val answer = MusicBrainz.json(
             "https://musicbrainz.org/ws/2/recording/?fmt=json&limit=15&query=" + OnlineArt.encode(query),
-            mapOf("User-Agent" to OnlineArt.AGENT),
         )
         return OnlineArt.objects(answer, "recordings").flatMap { recording ->
             val name = OnlineArt.text(recording, "title")

@@ -57,9 +57,8 @@ object OnlineArt {
         if (album.isEmpty()) return emptyList()
         fun quoted(words: String) = "\"" + words.replace('"', ' ').replace('\\', ' ') + "\""
         val query = "release:" + quoted(album) + if (artist.isEmpty()) "" else " AND artist:" + quoted(artist)
-        val answer = json(
+        val answer = MusicBrainz.json(
             "https://musicbrainz.org/ws/2/release/?fmt=json&limit=25&query=" + encode(query),
-            mapOf("User-Agent" to AGENT),
         )
         // Releases of one album carry the same cover: one for each release group.
         return objects(answer, "releases").mapNotNull { release ->

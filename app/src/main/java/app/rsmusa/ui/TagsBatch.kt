@@ -28,6 +28,7 @@ import app.rsmusa.data.TagMatch
 import app.rsmusa.data.TagWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
 /** After this many failures in a row the site is taken to be unreachable or refusing. */
@@ -74,7 +75,7 @@ fun BatchTagsOnline(songs: List<Song>, onClose: () -> Unit) {
             if (tags == null) {
                 skipped++
             } else {
-                val answer = withContext(Dispatchers.IO) { OnlineTags.search(at, artist, title) }
+                val answer = runInterruptible(Dispatchers.IO) { OnlineTags.search(at, artist, title) }
                 if (answer.problem == null) {
                     failures = 0
                     val pick = TagMatch.best(answer.found, artist, title, tags["ALBUM"].orEmpty())

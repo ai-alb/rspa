@@ -29,7 +29,7 @@ import app.rsmusa.data.TagAnswer
 import app.rsmusa.data.TagFound
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
 
 /**
  * A box that looks for a song's tags online. Nothing is asked before a site is pressed, and only
@@ -52,7 +52,7 @@ fun TagsOnline(startArtist: String, startTitle: String, onClose: () -> Unit, onP
         chosen = site
         busy = true
         scope.launch {
-            answer = withContext(Dispatchers.IO) { OnlineTags.search(site, by, name) }
+            answer = runInterruptible(Dispatchers.IO) { OnlineTags.search(site, by, name) }
             busy = false
         }
     }

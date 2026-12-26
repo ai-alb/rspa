@@ -51,6 +51,7 @@ import app.rsmusa.data.OnlineArt
 import app.rsmusa.data.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
 /** A box that looks for a cover for [song] online; [onPick] gets the chosen picture. */
@@ -78,7 +79,7 @@ fun ArtOnline(song: Song, onClose: () -> Unit, onPick: (PickedCover) -> Unit) {
         waiting = ArtSite.entries.size
         ArtSite.entries.forEach { site ->
             launch {
-                val answer = withContext(Dispatchers.IO) { OnlineArt.search(site, by, name) }
+                val answer = runInterruptible(Dispatchers.IO) { OnlineArt.search(site, by, name) }
                 found = (found + answer.found).distinctBy { it.small }
                 answer.problem?.let { problems = problems + it }
                 waiting--
