@@ -92,6 +92,37 @@ fun AlbumSettings(onClose: () -> Unit) {
     }
 }
 
+/** The settings of the Artists tab. */
+@Composable
+fun ArtistSettings(onClose: () -> Unit) {
+    val context = LocalContext.current
+    SettingsPage("Artists", onClose) {
+        SettingRow("Show extra info in the list of artists") { later(context) }
+        SwitchRow(
+            "Split songs of each artist/album-artist/composers into subcategories such as their albums",
+            TabSettings.artistSplit,
+            TabSettings::splitArtists,
+        )
+        SettingRow("Sort albums of an artist/album-artist/composer") { later(context) }
+        SwitchRow("Quick search box", TabSettings.artistSearch, TabSettings::showArtistSearch)
+    }
+}
+
+/** The settings of the Genres tab. */
+@Composable
+fun GenreSettings(onClose: () -> Unit) {
+    val context = LocalContext.current
+    SettingsPage("Genres", onClose) {
+        SettingRow("Show extra info in the list of genres") { later(context) }
+        SwitchRow(
+            "Split songs of each genre into subcategories such as albums, artists, album-artists or composer",
+            TabSettings.genreSplit,
+            TabSettings::splitGenres,
+        )
+        SwitchRow("Quick search box", TabSettings.genreSearch, TabSettings::showGenreSearch)
+    }
+}
+
 /** A page over the whole tab, bottom bar included. Back closes it. */
 @Composable
 private fun SettingsPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {

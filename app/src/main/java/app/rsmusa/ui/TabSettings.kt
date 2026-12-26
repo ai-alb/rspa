@@ -14,6 +14,12 @@ object TabSettings {
     private const val ALBUM_SPLIT = "album_split"
     private const val ALBUM_COLUMNS = "album_columns"
 
+    private const val ARTIST_SEARCH = "artist_search"
+    private const val ARTIST_SPLIT = "artist_split"
+    private const val ARTIST_KIND = "artist_kind"
+    private const val GENRE_SEARCH = "genre_search"
+    private const val GENRE_SPLIT = "genre_split"
+
     private lateinit var prefs: SharedPreferences
 
     var folderSearch by mutableStateOf(true)
@@ -27,12 +33,32 @@ object TabSettings {
     var albumColumns by mutableIntStateOf(3)
         private set
 
+    var artistSearch by mutableStateOf(true)
+        private set
+    var genreSearch by mutableStateOf(true)
+        private set
+
+    /** Saved for the pages of one artist and one genre, which are not built yet. */
+    var artistSplit by mutableStateOf(true)
+        private set
+    var genreSplit by mutableStateOf(true)
+        private set
+
+    /** The chosen button of the Artists tab. */
+    var artistKind by mutableIntStateOf(0)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
         folderSearch = prefs.getBoolean(FOLDER_SEARCH, true)
         albumSearch = prefs.getBoolean(ALBUM_SEARCH, true)
         albumSplit = prefs.getBoolean(ALBUM_SPLIT, true)
         albumColumns = prefs.getInt(ALBUM_COLUMNS, 3)
+        artistSearch = prefs.getBoolean(ARTIST_SEARCH, true)
+        artistSplit = prefs.getBoolean(ARTIST_SPLIT, true)
+        artistKind = prefs.getInt(ARTIST_KIND, 0)
+        genreSearch = prefs.getBoolean(GENRE_SEARCH, true)
+        genreSplit = prefs.getBoolean(GENRE_SPLIT, true)
     }
 
     fun showFolderSearch(on: Boolean) {
@@ -48,6 +74,31 @@ object TabSettings {
     fun splitAlbums(on: Boolean) {
         albumSplit = on
         prefs.edit().putBoolean(ALBUM_SPLIT, on).apply()
+    }
+
+    fun showArtistSearch(on: Boolean) {
+        artistSearch = on
+        prefs.edit().putBoolean(ARTIST_SEARCH, on).apply()
+    }
+
+    fun splitArtists(on: Boolean) {
+        artistSplit = on
+        prefs.edit().putBoolean(ARTIST_SPLIT, on).apply()
+    }
+
+    fun useArtistKind(kind: Int) {
+        artistKind = kind
+        prefs.edit().putInt(ARTIST_KIND, kind).apply()
+    }
+
+    fun showGenreSearch(on: Boolean) {
+        genreSearch = on
+        prefs.edit().putBoolean(GENRE_SEARCH, on).apply()
+    }
+
+    fun splitGenres(on: Boolean) {
+        genreSplit = on
+        prefs.edit().putBoolean(GENRE_SPLIT, on).apply()
     }
 
     fun useAlbumColumns(count: Int) {
