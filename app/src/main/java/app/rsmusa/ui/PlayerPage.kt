@@ -2,7 +2,6 @@ package app.rsmusa.ui
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.media.AudioManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -10,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -41,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -50,7 +47,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,7 +72,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 
 private const val COVER_PX = 1080
-private val VolumePanel = Color(0xFF282828)
 
 private const val FADE_MS = 300
 private const val DRAG_OUT_MS = 230
@@ -122,6 +117,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
     if (shownId == song?.id) held[0] = fresh
     val base = held[0]
     var volumeOpen by remember { mutableStateOf(false) }
+    val volume = rememberVolume()
     var repeatOpen by remember { mutableStateOf(false) }
     // Kept from the moment it opens, so the next song does not replace what is being read.
     var infoFor by remember { mutableStateOf<Song?>(null) }
@@ -173,13 +169,14 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
                     onMore = { moreOpen = true },
                 ) { repeatOpen = true }
                 Seek(song)
-                Transport(state) { volumeOpen = !volumeOpen }
+                Transport(state, volume) { volumeOpen = !volumeOpen }
             }
             bar()
         }
         if (volumeOpen) {
             Box(Modifier.fillMaxSize().noSwipe().pointerInput(Unit) { detectTapGestures { volumeOpen = false } })
             VolumeCard(
+                volume,
                 Modifier
                     .align(Alignment.BottomStart)
                     .safeDrawingPadding()
@@ -326,14 +323,14 @@ private fun BasicDuration(duration: Long) {
 }
 
 @Composable
-private fun Transport(state: PlayState, onVolume: () -> Unit) {
+private fun Transport(state: PlayState, volume: Volume, onVolume: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(shot(210f)), contentAlignment = Alignment.CenterStart) {
         // Each button is centred where the screenshot has it. The file name button takes the
         // equalizer's place.
         @Composable
         fun at(centre: Float) = Modifier.offset(x = shot(centre - 75f)).size(shot(150f), shot(170f))
 
-        IconButton(Icons.Volume, "Volume", at(117f), shot(50f), onClick = onVolume)
+        IconButton(volume.icon, "Volume", at(117f), shot(50f), onClick = onVolume)
         TransportButton(Icons.Previous, "Previous", at(301f), shot(110f)) { Playback.previous() }
         TransportButton(
             if (state.playing) Icons.Pause else Icons.Play,
@@ -375,75 +372,6 @@ private fun TransportButton(icon: ImageVector, name: String, modifier: Modifier,
     }
     TipBox(name, onClick, modifier.then(square), interaction = source) {
         Image(icon, name, Modifier.size(size), colorFilter = ColorFilter.tint(Color.White))
-    }
-}
-
-/** The phone's media volume. Closes by itself after a few still seconds. */
-@Composable
-private fun VolumeCard(modifier: Modifier, onClose: () -> Unit) {
-    val context = LocalContext.current
-    val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
-    val max = remember { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
-    var level by remember { mutableIntStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC)) }
-    var touched by remember { mutableIntStateOf(0) }
-
-    fun set(fraction: Float) {
-        level = (fraction * max + 0.5f).toInt()
-        touched++
-        audio.setStreamVolume(AudioManager.STREAM_MUSIC, level, 0)
-    }
-
-    // Follows the volume keys while open and on screen: each look is a call into the system.
-    val owner = LocalLifecycleOwner.current
-    LaunchedEffect(owner) {
-        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                delay(200)
-                val now = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                if (now != level) {
-                    level = now
-                    touched++
-                }
-            }
-        }
-    }
-    LaunchedEffect(touched) {
-        delay(3000)
-        onClose()
-    }
-
-    val shape = RoundedCornerShape(shot(20f))
-    Box(
-        modifier
-            .size(shot(715f), shot(128f))
-            .shadow(shot(24f), shape)
-            .background(VolumePanel, shape)
-            .border(shot(4f), Color(0xFF555555), shape)
-            // A tap on the card itself must not reach the layer that closes it.
-            .pointerInput(Unit) { detectTapGestures { } },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        val textSize = with(LocalDensity.current) { shot(42f).toSp() }
-        IconButton(
-            Icons.Volume,
-            "Volume",
-            Modifier.offset(x = shot(22f)).size(shot(100f)),
-            shot(52f),
-            Color.White,
-            onClose,
-        )
-        Label(level.toString(), Modifier.offset(x = shot(143f)), size = textSize)
-        Bar(
-            fraction = level.toFloat() / max,
-            color = Green,
-            modifier = Modifier.offset(x = shot(246f)).width(shot(415f)),
-            height = shot(120f),
-            thickness = shot(5f),
-            radius = shot(15.5f),
-            track = Color(0xFF555555),
-            onChange = ::set,
-            onDone = ::set,
-        )
     }
 }
 

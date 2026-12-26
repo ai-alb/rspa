@@ -4,6 +4,9 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
@@ -129,20 +132,52 @@ fun Bar(
     radius: Dp = 8.dp,
     track: Color = Color(0x55FFFFFF),
     onChange: (Float) -> Unit = {},
+    /** Takes the thumb the moment a finger lands, not only on a tap or a sideways drag. */
+    grab: Boolean = false,
+    /** Above zero, the thumb rests only on these even steps. */
+    steps: Int = 0,
+    /** The thumb while held, and the pale ring around it. */
+    heldRadius: Dp = radius,
+    halo: Dp = 0.dp,
+    onHeld: (Boolean) -> Unit = {},
     onDone: (Float) -> Unit,
 ) {
     var dragged by remember { mutableStateOf(false) }
     var finger by remember { mutableFloatStateOf(0f) }
     val change by rememberUpdatedState(onChange)
     val done by rememberUpdatedState(onDone)
+    val held by rememberUpdatedState(onHeld)
     Canvas(
         modifier
             .fillMaxWidth()
             .height(height)
-            .pointerInput(Unit) {
-                detectTapGestures { done((it.x / size.width).coerceIn(0f, 1f)) }
+            .pointerInput(grab) {
+                if (grab) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        finger = (down.position.x / size.width).coerceIn(0f, 1f)
+                        dragged = true
+                        held(true)
+                        change(finger)
+                        try {
+                            drag(down.id) {
+                                it.consume()
+                                finger = (it.position.x / size.width).coerceIn(0f, 1f)
+                                change(finger)
+                            }
+                            done(finger)
+                        } finally {
+                            dragged = false
+                            held(false)
+                        }
+                    }
+                } else {
+                    detectTapGestures { done((it.x / size.width).coerceIn(0f, 1f)) }
+                }
             }
-            .pointerInput(Unit) {
+            .pointerInput(grab) {
+                if (grab) return@pointerInput
                 detectHorizontalDragGestures(
                     onDragStart = {
                         finger = (it.x / size.width).coerceIn(0f, 1f)
@@ -160,11 +195,14 @@ fun Bar(
                 }
             },
     ) {
-        val x = this.size.width * (if (dragged) finger else fraction).coerceIn(0f, 1f)
+        var at = (if (dragged) finger else fraction).coerceIn(0f, 1f)
+        if (steps > 0) at = (at * steps + 0.5f).toInt() / steps.toFloat()
+        val x = this.size.width * at
         val y = this.size.height / 2
         drawLine(track, Offset(0f, y), Offset(this.size.width, y), thickness.toPx(), StrokeCap.Round)
         drawLine(color, Offset(0f, y), Offset(x, y), thickness.toPx(), StrokeCap.Round)
-        drawCircle(color, radius.toPx(), Offset(x, y))
+        if (dragged && halo > 0.dp) drawCircle(Color.White, halo.toPx(), Offset(x, y), alpha = 0.16f)
+        drawCircle(color, (if (dragged) heldRadius else radius).toPx(), Offset(x, y))
     }
 }
 
