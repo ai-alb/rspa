@@ -131,6 +131,7 @@ fun SearchPage(
                             SongRow(
                                 song,
                                 selected = song.id in selection.ids,
+                                picking = selection.active,
                                 onMenu = { menus.row = song },
                                 onLongClick = { selection.start(song.id) },
                             ) {

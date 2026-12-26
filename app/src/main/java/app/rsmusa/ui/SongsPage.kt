@@ -9,6 +9,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.verticalDrag
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,8 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -71,6 +75,8 @@ import app.rsmusa.play.Playback
 val RowLine = Color(0xFF2E2E2E)
 private val HeldHandle = Color(0xFF00FF66)
 private val Selected = Color(0xFF205032)
+private val PickedInQueue = Color(0xFF0A1B11)
+private val PressedRow = Color(0xFF1A3F27)
 
 @Composable
 fun SongsPage(
@@ -140,6 +146,7 @@ fun SongsPage(
                         SongRow(
                             song,
                             selected = song.id in selection.ids,
+                            picking = selection.active,
                             onMenu = { menus.row = song },
                             onLongClick = { selection.start(song.id) },
                         ) {
@@ -204,6 +211,10 @@ fun SongRow(
     song: Song,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    /** True while songs are being picked in this list: every cover is dimmed and boxed. */
+    picking: Boolean = false,
+    /** The queue's look: the fill is a rounded box inside the row. */
+    boxed: Boolean = false,
     /** Colour of the words and the menu icon when they are not white. */
     tint: Color? = null,
     start: Float = 26f,
@@ -226,12 +237,25 @@ fun SongRow(
     val (cover, missing) = art
     val small = shotText(33f)
     val smallLine = shotText(42f)
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val fill = when {
+        pressed -> PressedRow
+        !selected -> null
+        boxed -> PickedInQueue
+        else -> Selected
+    }
     Row(
         modifier
             .fillMaxWidth()
             .height(shot(195f))
-            .then(if (selected) Modifier.selectedBack(shot(gap)) else Modifier)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .then(if (fill != null) Modifier.rowBack(fill, boxed, shot(gap)) else Modifier)
+            .combinedClickable(
+                interactionSource = press,
+                indication = null,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
             .padding(start = shot(start), end = shot(end)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -240,6 +264,9 @@ fun SongRow(
                 Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else if (missing) {
                 NoArt()
+            }
+            if (picking) {
+                PickBox(Modifier.fillMaxSize())
             }
             if (selected) {
                 PickedMark(Modifier.fillMaxSize())
@@ -292,9 +319,20 @@ private fun PlayBadge(plays: Int, modifier: Modifier) {
     }
 }
 
-/** The green behind a selected row; it stops short of the scroll handle. */
-private fun Modifier.selectedBack(gap: Dp): Modifier = drawBehind {
-    drawRect(Selected, size = Size(size.width - gap.toPx(), size.height))
+/** The fill behind a picked or pressed row. */
+private fun Modifier.rowBack(color: Color, boxed: Boolean, gap: Dp): Modifier = drawBehind {
+    if (boxed) {
+        // Pixels of the 1080 wide reference.
+        val unit = size.width / 1080f
+        drawRoundRect(
+            color,
+            topLeft = Offset(12f * unit, 0f),
+            size = Size(size.width - (12f + 43f) * unit, size.height - 5f * unit),
+            cornerRadius = CornerRadius(20f * unit),
+        )
+    } else {
+        drawRect(color, size = Size(size.width - gap.toPx(), size.height))
+    }
 }
 
 /** The draggable handle at the right edge, for moving through a long list. */

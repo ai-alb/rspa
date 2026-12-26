@@ -3,6 +3,8 @@ package app.rsmusa.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -32,5 +34,22 @@ fun PickedMark(modifier: Modifier) {
         }
         drawPath(tick, MarkEdge, style = Stroke(4f * unit))
         drawPath(tick, Color.White)
+    }
+}
+
+/** The empty box every cover carries while songs are picked, over the dimmed picture. */
+@Composable
+fun PickBox(modifier: Modifier) {
+    Canvas(modifier) {
+        // Measured on a cover 131 across: black at 0.6, a box 66 wide.
+        val unit = size.width / 131f
+        drawRect(Color.Black, alpha = 0.6f)
+        drawRect(
+            Color.White,
+            topLeft = Offset(32.5f * unit, 32.5f * unit),
+            size = Size(66f * unit, 66f * unit),
+            alpha = 0.4f,
+            style = Stroke(3f * unit),
+        )
     }
 }

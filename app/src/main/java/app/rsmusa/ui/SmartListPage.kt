@@ -162,6 +162,7 @@ fun SmartListPage(
                                 song,
                                 badge = if (kind == SmartList.MOST) picked?.plays?.get(song.path) else null,
                                 selected = song.id in selection.ids,
+                                picking = selection.active,
                                 onMenu = { menus.row = song },
                                 onLongClick = { selection.start(song.id) },
                             ) {

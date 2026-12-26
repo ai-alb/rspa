@@ -2,11 +2,17 @@ package app.rsmusa.ui
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +30,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import app.rsmusa.data.Song
 import app.rsmusa.data.Stats
 import app.rsmusa.play.Playback
+import kotlinx.coroutines.withContext
 
 private const val PREFS = "ui"
 private const val CLOSE_AFTER = "close_selection"
@@ -80,6 +89,9 @@ fun selectionOf(list: String): Selection = kept.getOrPut(list) { Selection() }
 @Composable
 fun selectionSpace(selection: Selection): Dp = if (selection.active) shot(160f) else 0.dp
 
+private val PressedCard = Color(0xFF366648)
+private const val SLIDE_MS = 200
+
 /** The card over the bottom of a list while songs are picked, and what it opens. */
 @Composable
 fun SelectionLayer(
@@ -89,7 +101,17 @@ fun SelectionLayer(
     /** Set on the queue page: the options then start with removing from it. */
     onRemove: ((Set<Long>) -> Unit)? = null,
 ) {
-    if (!selection.active) return
+    // 0 with the card in place, 1 with it below the screen.
+    val away = remember { Animatable(if (selection.active) 0f else 1f) }
+    LaunchedEffect(selection.active) {
+        val easing = if (selection.active) LinearOutSlowInEasing else FastOutLinearInEasing
+        // Slides with phone animations off too, as the other measured motions do.
+        withContext(FullMotion) {
+            away.animateTo(if (selection.active) 0f else 1f, tween(SLIDE_MS, easing = easing))
+        }
+    }
+    val gone by remember { derivedStateOf { away.value >= 1f } }
+    if (!selection.active && gone) return
     var advanced by remember { mutableStateOf(false) }
     var options by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
@@ -98,7 +120,7 @@ fun SelectionLayer(
     // The card sits this far above the lower edge: the bottom bar and a gap.
     val above = shot(190f) + 2.dp
 
-    BackHandler {
+    BackHandler(enabled = selection.active) {
         when {
             options -> options = false
             advanced -> advanced = false
@@ -111,6 +133,10 @@ fun SelectionLayer(
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
+                .graphicsLayer {
+                    translationY = away.value * size.height
+                    alpha = 1f - away.value / 2
+                }
                 .padding(start = shot(33f), end = shot(33f), bottom = above)
                 .fillMaxWidth()
                 .background(Sheet, shape)
@@ -118,7 +144,18 @@ fun SelectionLayer(
                 // Taps on the card do not reach the list under it.
                 .pointerInput(Unit) { detectTapGestures {} },
         ) {
-            Box(Modifier.fillMaxWidth().height(shot(75f))) {
+            val head = remember { MutableInteractionSource() }
+            val headPressed by head.collectIsPressedAsState()
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(shot(75f))
+                    .background(if (headPressed) PressedCard else Color.Transparent, shape)
+                    .clickable(head, null) {
+                        advanced = false
+                        expanded = !expanded
+                    },
+            ) {
                 Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
                     val songs = if (picked.size == 1) "song" else "songs"
                     Label("${picked.size} $songs selected", size = shotText(39f))
@@ -127,24 +164,15 @@ fun SelectionLayer(
                     Spacer(Modifier.width(shot(9f)))
                     Label(time(picked.sumOf { it.durationMs }), size = shotText(39f))
                 }
-                val expand = if (expanded) "Collapse" else "Expand"
-                TipBox(
-                    expand,
-                    {
-                        advanced = false
-                        expanded = !expanded
-                    },
+                Image(
+                    Icons.ExpandLess,
+                    if (expanded) "Collapse" else "Expand",
                     Modifier
                         .align(Alignment.CenterEnd)
-                        .width(shot(80f))
-                        .height(shot(75f)),
-                ) {
-                    Image(
-                        Icons.ExpandLess,
-                        expand,
-                        Modifier.size(shot(48f)).graphicsLayer { rotationZ = if (expanded) 180f else 0f },
-                    )
-                }
+                        .padding(end = shot(16f))
+                        .size(shot(48f))
+                        .graphicsLayer { rotationZ = if (expanded) 180f else 0f },
+                )
             }
             if (expanded) {
                 Box(Modifier.fillMaxWidth().height(shot(2f)).background(Edge))
@@ -231,8 +259,13 @@ private fun PickedList(picked: List<Song>, selection: Selection) {
 
 @Composable
 private fun CardButton(icon: ImageVector, name: String, modifier: Modifier, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
     Column(
-        modifier.height(shot(137f)).clickable(onClick = onClick),
+        modifier
+            .height(shot(137f))
+            .background(if (pressed) PressedCard else Color.Transparent)
+            .clickable(press, null, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(shot(14f)))
@@ -255,8 +288,14 @@ private fun Options(
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var closeAfter by remember { mutableStateOf(prefs.getBoolean(CLOSE_AFTER, true)) }
 
-    fun act(action: (LongArray) -> Unit, showPlayer: Boolean = false) {
-        action(LongArray(picked.size) { picked[it].id })
+    // Not kept: asked for each time.
+    var shuffled by remember { mutableStateOf(false) }
+
+    /** The picked songs as they are handed on by the choices under `Shuffle and then`. */
+    fun handed(): List<Song> = if (shuffled) picked.shuffled() else picked
+
+    fun act(action: (LongArray) -> Unit, showPlayer: Boolean = false, songs: List<Song> = picked) {
+        action(LongArray(songs.size) { songs[it].id })
         onClose()
         if (closeAfter) selection.clear()
         if (showPlayer) onPlayer()
@@ -296,11 +335,26 @@ private fun Options(
                     MenuItem(Icons.Shuffle, "Shuffle and play") { act(Playback::shuffleAll, true) }
                     MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", onClick = soon)
                     MenuDivider()
-                    MenuItem(Icons.Next, "Play after current song") { act(Playback::playNext) }
-                    MenuItem(Icons.QueuePlay, "Add to currently playing queue") { act(Playback::addToQueue) }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(shot(120f))
+                            .clickable { shuffled = !shuffled }
+                            .padding(horizontal = shot(64f)),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CheckMark(shuffled)
+                        Label("Shuffle and then:", Modifier.padding(start = shot(58f)), size = shotText(39f))
+                    }
+                    MenuItem(Icons.Next, "Play after current song") {
+                        act(Playback::playNext, songs = handed())
+                    }
+                    MenuItem(Icons.QueuePlay, "Add to currently playing queue") {
+                        act(Playback::addToQueue, songs = handed())
+                    }
                     MenuItem(Icons.Queue, "Add to a queue", onClick = soon)
                     MenuItem(Icons.PlaylistAdd, "Add to playlists") {
-                        act({ ToPlaylists.ask(picked.map { it.path }) })
+                        act({ ToPlaylists.ask(handed().map { it.path }) })
                     }
                     MenuDivider()
                     MenuItem(Icons.HeartFull, "Add to favorites") {
@@ -328,15 +382,7 @@ private fun Options(
                         .padding(horizontal = shot(18f)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val box = RoundedCornerShape(shot(6f))
-                    val look = if (closeAfter) {
-                        Modifier.background(Green, box)
-                    } else {
-                        Modifier.border(shot(5f), Grey, box)
-                    }
-                    Box(Modifier.size(shot(48f)).then(look), contentAlignment = Alignment.Center) {
-                        if (closeAfter) Image(Icons.Check, "Checked", Modifier.size(shot(44f)), colorFilter = black())
-                    }
+                    CheckMark(closeAfter)
                     Label(
                         "Close selection process after an option is selected",
                         Modifier.padding(start = shot(20f)),
@@ -346,6 +392,15 @@ private fun Options(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CheckMark(on: Boolean) {
+    val box = RoundedCornerShape(shot(6f))
+    val look = if (on) Modifier.background(Green, box) else Modifier.border(shot(5f), Grey, box)
+    Box(Modifier.size(shot(48f)).then(look), contentAlignment = Alignment.Center) {
+        if (on) Image(Icons.Check, "Checked", Modifier.size(shot(44f)), colorFilter = black())
     }
 }
 

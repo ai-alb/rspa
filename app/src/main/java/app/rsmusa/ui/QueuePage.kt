@@ -28,16 +28,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -347,6 +347,7 @@ private fun QueueList(
                             entry.song,
                             current = entry.place == current,
                             selected = entry.song.id in selection.ids,
+                            picking = selection.active,
                             onMenu = { onMenu(entry) },
                             onLongClick = { selection.start(entry.song.id) },
                             onClick = { onPlay(entry) },
@@ -377,6 +378,7 @@ private fun QueueRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    picking: Boolean = false,
 ) {
     val inset = shot(12f)
     val corner = shot(20f)
@@ -385,7 +387,9 @@ private fun QueueRow(
     val barSize = shot(42f)
     val barThick = shot(5f)
     val barGap = shot(11f)
-    val marks = modifier.drawBehind {
+    val marks = modifier.drawWithContent {
+        // Over the row's own fill.
+        drawContent()
         if (current) {
             drawRoundRect(
                 CurrentEdge,
@@ -408,6 +412,8 @@ private fun QueueRow(
         song,
         marks,
         selected = selected,
+        picking = picking,
+        boxed = true,
         tint = if (current) Green else null,
         start = 138f,
         end = 53f,
