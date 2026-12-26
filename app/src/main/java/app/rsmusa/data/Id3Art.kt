@@ -6,13 +6,14 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.metadata.id3.ApicFrame
 import androidx.media3.extractor.metadata.id3.CommentFrame
 import androidx.media3.extractor.metadata.id3.Id3Decoder
+import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 
 /**
- * Reads the cover in the ID3v2 tag at the start of a file (mostly MP3). The platform reader
- * skips a whole tag larger than 3 MB, so songs with a large cover need this.
+ * Reads the cover, comment and date in the ID3v2 tag at the start of a file (mostly MP3). The
+ * platform reader skips a whole tag larger than 3 MB, so songs with a large cover need this.
  */
 object Id3Art {
     private const val MAX_TAG = 16 * 1024 * 1024
@@ -29,26 +30,39 @@ object Id3Art {
         null
     }
 
-    /** The text of the first comment without a description, else of the first comment; or null. */
-    fun comment(path: String): String? = try {
+    /** The tag's comment and recording date; null where it has none. */
+    class Text(val comment: String?, val date: String?)
+
+    /** Both are null if the file has no such tag. */
+    fun text(path: String): Text = try {
         DataInputStream(File(path).inputStream().buffered()).use { input ->
-            tag(input)?.let { commentFrom(it) }
+            tag(input)?.let { textFrom(it) }
         }
     } catch (_: IOException) {
         null
     } catch (_: RuntimeException) {
         null
-    }
+    } ?: Text(null, null)
 
-    private fun commentFrom(tag: ByteArray): String? {
-        // Only comment frames: `COMM`, or `COM` in ID3v2.2.
+    private fun textFrom(tag: ByteArray): Text? {
+        // Comment frames (`COMM`, `COM` in ID3v2.2) and date frames (`TDRC`, `TYER`, `TYE`). The
+        // platform reader does not know `TDRC`, the date frame of ID3v2.4.
         val decoder = Id3Decoder { version, id0, id1, id2, id3 ->
-            id0 == 'C'.code && id1 == 'O'.code && id2 == 'M'.code && (version == 2 || id3 == 'M'.code)
+            val comment = id0 == 'C'.code && id1 == 'O'.code && id2 == 'M'.code &&
+                (version == 2 || id3 == 'M'.code)
+            val recorded = id0 == 'T'.code && id1 == 'D'.code && id2 == 'R'.code && id3 == 'C'.code
+            val year = id0 == 'T'.code && id1 == 'Y'.code && id2 == 'E'.code &&
+                (version == 2 || id3 == 'R'.code)
+            comment || recorded || year
         }
         val metadata = decoder.decode(tag, tag.size) ?: return null
-        val comments = (0 until metadata.length()).mapNotNull { metadata.get(it) as? CommentFrame }
+        val frames = (0 until metadata.length()).map { metadata.get(it) }
+        val comments = frames.filterIsInstance<CommentFrame>()
+        val dates = frames.filterIsInstance<TextInformationFrame>()
         // Described ones are often players' own numbers (iTunNORM and the like).
-        return (comments.firstOrNull { it.description.isEmpty() } ?: comments.firstOrNull())?.text
+        val comment = (comments.firstOrNull { it.description.isEmpty() } ?: comments.firstOrNull())?.text
+        val date = (dates.firstOrNull { it.id == "TDRC" } ?: dates.firstOrNull())?.values?.firstOrNull()
+        return Text(comment, date)
     }
 
     private fun tag(input: DataInputStream): ByteArray? {

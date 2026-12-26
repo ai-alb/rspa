@@ -43,11 +43,8 @@ data class Details(
         private fun tags(path: String): Details {
             val extension = path.substringAfterLast('.').lowercase()
             val ogg = if (extension in setOf("opus", "ogg", "oga")) OggArt.comments(path) else emptyMap()
-            val comment = if (extension == "mp3") {
-                Id3Art.comment(path)
-            } else {
-                ogg["COMMENT"] ?: ogg["DESCRIPTION"]
-            }
+            val id3 = if (extension == "mp3") Id3Art.text(path) else null
+            val comment = if (extension == "mp3") id3?.comment else ogg["COMMENT"] ?: ogg["DESCRIPTION"]
             val r = MediaMetadataRetriever()
             return try {
                 r.setDataSource(path)
@@ -55,6 +52,8 @@ data class Details(
                 val date = listOf(
                     tag(MediaMetadataRetriever.METADATA_KEY_YEAR),
                     ogg["DATE"].orEmpty(),
+                    ogg["YEAR"].orEmpty(),
+                    id3?.date.orEmpty(),
                     // Without a tag, MP4 files give the day they were made here.
                     if (extension == "m4a") "" else tag(MediaMetadataRetriever.METADATA_KEY_DATE),
                 ).firstNotNullOfOrNull { fourDigits.find(it)?.value }
@@ -69,7 +68,10 @@ data class Details(
                 )
             } catch (e: RuntimeException) {
                 ErrorLog.add("details not read: $path", e)
-                Details(comment = comment?.trim().orEmpty())
+                Details(
+                    year = fourDigits.find(id3?.date ?: ogg["DATE"].orEmpty())?.value.orEmpty(),
+                    comment = comment?.trim().orEmpty(),
+                )
             } finally {
                 r.release()
             }
