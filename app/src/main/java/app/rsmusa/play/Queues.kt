@@ -49,6 +49,17 @@ object Queues {
     fun rename(id: Long, name: String) =
         save(_all.value.map { if (it.id == id) NamedQueue(id, clean(name)) else it })
 
+    /** Moves the queue [id] one place down the list, or up if [down] is false. False at the end. */
+    fun move(id: Long, down: Boolean): Boolean {
+        val list = _all.value.toMutableList()
+        val from = list.indexOfFirst { it.id == id }
+        val to = if (down) from + 1 else from - 1
+        if (from < 0 || to !in list.indices) return false
+        list.add(to, list.removeAt(from))
+        save(list)
+        return true
+    }
+
     /** The current queue and the last one stay. */
     fun remove(id: Long) {
         if (id == current || _all.value.size < 2) return

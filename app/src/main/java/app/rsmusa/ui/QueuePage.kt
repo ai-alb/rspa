@@ -135,7 +135,9 @@ fun QueuePage(
                 ) {
                     val number = queues.indexOfFirst { it.id == current } + 1
                     val title = queues.getOrNull(number - 1)?.name.orEmpty()
-                    Label("$number. $title", Modifier.weight(1f), size = shotText(42f), bold = true)
+                    Box(Modifier.weight(1f)) {
+                        Label("$number. $title", scrollingLine(), size = shotText(42f), bold = true)
+                    }
                     Image(Icons.ExpandMore, "Queues", Modifier.size(shot(64f)))
                 }
                 ShotButton(Icons.Close, "Close queue", 64f) { closing = current }

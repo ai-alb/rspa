@@ -426,7 +426,7 @@ private fun VolumeCard(modifier: Modifier, onClose: () -> Unit) {
 
 /** A line too long for its place scrolls, and fades out at both edges. */
 @Composable
-private fun scrollingLine(): Modifier {
+internal fun scrollingLine(): Modifier {
     var room by remember { mutableIntStateOf(0) }
     var text by remember { mutableIntStateOf(0) }
     val edge = shot(25f)
