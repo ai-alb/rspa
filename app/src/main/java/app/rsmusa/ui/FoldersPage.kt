@@ -41,12 +41,13 @@ import app.rsmusa.play.PlayState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A folder with songs lying directly in it. [first] stands for the folder when looking for a cover. */
+/** A folder with songs lying directly in it. [stamp] changes when one of [songs] does. */
 private class MusicFolder(
     val path: String,
     val name: String,
     val shown: String,
-    val first: Song,
+    val songs: List<Song>,
+    val stamp: Long,
     val count: Int,
     val durationMs: Long,
     /** The date of its newest song. */
@@ -75,7 +76,8 @@ private fun musicFolders(songs: Songs): List<MusicFolder> {
         val card = if (onPhone) "Phone" else "SD card"
         val name = if (path == root) card else path.substringAfterLast('/')
         val shown = card + path.removePrefix(root).replace("/", " \u203a ")
-        MusicFolder(path, name, shown, own.first(), own.size, own.sumOf { it.durationMs }, own.maxOf { it.modified })
+        val stamp = own.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified }
+        MusicFolder(path, name, shown, own, stamp, own.size, own.sumOf { it.durationMs }, own.maxOf { it.modified })
     }.sortedWith(compareBy<MusicFolder, String>(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.path })
 }
 
@@ -178,8 +180,8 @@ private fun FolderLine(folder: MusicFolder, onClick: () -> Unit) {
     val artSize = shot(105f)
     val px = with(LocalDensity.current) { artSize.roundToPx() }
     // The second value says that the search is over, so the folder icon does not flash before a cover.
-    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, folder.path, folder.first.id, folder.first.modified) {
-        value = Art.folderCover(context, folder.first, px) to true
+    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, folder.path, folder.stamp) {
+        value = Art.folderCover(context, folder.songs, folder.stamp, px) to true
     }
     val (cover, looked) = art
     Row(

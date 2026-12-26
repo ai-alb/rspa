@@ -51,19 +51,44 @@ object Art {
         }
     }
 
-    /** A folder's row cover: the picture lying in the folder if there is one, else that of [song] in it. */
-    suspend fun folderCover(context: Context, song: Song, px: Int): Bitmap? {
+    /**
+     * A folder's row cover: the picture lying in the folder if there is one, else that of the first
+     * of [songs] that has one. [stamp] changes when a song of the folder does.
+     */
+    suspend fun folderCover(context: Context, songs: List<Song>, stamp: Long, px: Int): Bitmap? {
+        val first = songs.firstOrNull() ?: return null
         val own: Bitmap? = withContext(Dispatchers.IO) {
-            val image = FolderArt.file(song.path) ?: return@withContext null
+            val image = FolderArt.file(first.path) ?: return@withContext null
             // Path and date of the picture are in the key, so a changed picture is read again.
             val key = "dir_${image.path.hashCode()}_${image.lastModified()}"
             thumbs.get(key) ?: gate.withPermit {
                 val file = File(context.cacheDir, "thumbs/${key}_$px.jpg")
-                val bitmap = saved(file) ?: folder(song.path, px)?.also { save(it, file) }
+                val bitmap = saved(file) ?: folder(first.path, px)?.also { save(it, file) }
                 bitmap?.also { thumbs.put(key, it) }
             }
         }
-        return own ?: thumbnail(context, song, px)
+        return own ?: songCover(context, songs, stamp, px)
+    }
+
+    // The answer is kept per folder, so songs without a cover are not all read again for each look.
+    private suspend fun songCover(context: Context, songs: List<Song>, stamp: Long, px: Int): Bitmap? {
+        val key = "any_${songs.first().path.substringBeforeLast('/').hashCode()}_$stamp"
+        thumbs.get(key)?.let { return it }
+        if (synchronized(none) { key in none }) return null
+        val file = File(context.cacheDir, "thumbs/${key}_$px.jpg")
+        withContext(Dispatchers.IO) { saved(file) }?.let {
+            thumbs.put(key, it)
+            return it
+        }
+        // One song at a time: a row that scrolls away stops here, and other rows get their turn.
+        for (song in songs) {
+            val bitmap = thumbnail(context, song, px) ?: continue
+            withContext(Dispatchers.IO) { save(bitmap, file) }
+            thumbs.put(key, bitmap)
+            return bitmap
+        }
+        synchronized(none) { none.add(key) }
+        return null
     }
 
     /** The large player cover: the embedded picture if there is one. */
