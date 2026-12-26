@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.ImeAction
 import app.rsmusa.data.FoundLyrics
 import app.rsmusa.data.LyricsAnswer
 import app.rsmusa.data.LyricsSearch
+import app.rsmusa.data.LyricsWant
 import app.rsmusa.data.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,7 +47,8 @@ import kotlinx.coroutines.withContext
 fun LyricsOnline(song: Song, onClose: () -> Unit, onPick: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val first = remember { listOf(song.title, song.artist).filter { it != "<unknown>" }.joinToString(" ") }
+    val artist = song.artist.takeIf { it != "<unknown>" }.orEmpty()
+    val first = remember { listOf(song.title, artist).filter { it != "<unknown>" && it.isNotEmpty() }.joinToString(" ") }
     val words = rememberTextFieldState(first)
     var busy by remember { mutableStateOf(false) }
     var answer by remember { mutableStateOf<LyricsAnswer?>(null) }
@@ -56,12 +58,15 @@ fun LyricsOnline(song: Song, onClose: () -> Unit, onPick: (String) -> Unit) {
         val asked = words.text.toString().trim()
         if (busy || asked.isEmpty()) return
         busy = true
+        val seconds = (song.durationMs / 1000).toInt()
+        // Words typed by hand say what is wanted better than the song's own tags.
+        val want = if (asked == first) LyricsWant(song.title, artist, seconds) else LyricsWant(asked, "", seconds)
         scope.launch {
-            answer = withContext(Dispatchers.IO) {
+            val version = withContext(Dispatchers.IO) {
                 val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
-                val version = info.versionName.orEmpty()
-                LyricsSearch.search(asked, (song.durationMs / 1000).toInt(), version)
+                info.versionName.orEmpty()
             }
+            answer = LyricsSearch.search(asked, want, version)
             busy = false
         }
     }
@@ -70,7 +75,7 @@ fun LyricsOnline(song: Song, onClose: () -> Unit, onPick: (String) -> Unit) {
 
     Popup(onClose) {
         Label(
-            "Online lyrics (LRCLIB)",
+            "Online lyrics",
             Modifier.padding(start = shot(50f), top = shot(40f), bottom = shot(30f)),
             size = shotText(48f),
             color = Green,
@@ -101,8 +106,7 @@ fun LyricsOnline(song: Song, onClose: () -> Unit, onPick: (String) -> Unit) {
         val shown = answer
         val said = when {
             busy -> "Searching\u2026"
-            shown?.problem != null -> shown.problem
-            shown != null && shown.found.isEmpty() -> "Nothing found"
+            shown != null && shown.found.isEmpty() -> shown.problem ?: "Nothing found"
             else -> null
         }
         if (said != null) {
@@ -114,6 +118,16 @@ fun LyricsOnline(song: Song, onClose: () -> Unit, onPick: (String) -> Unit) {
                 lines = 3,
             )
         } else if (shown != null) {
+            // One site failed: say so above what the other one sent.
+            shown.problem?.let {
+                Label(
+                    it,
+                    Modifier.padding(start = shot(50f), end = shot(50f), top = shot(20f)),
+                    size = shotText(34f),
+                    color = Grey,
+                    lines = 3,
+                )
+            }
             LazyColumn(Modifier.weight(1f, fill = false).padding(top = shot(20f))) {
                 items(shown.found) { found -> Found(found) { onPick(found.text) } }
             }
@@ -136,7 +150,7 @@ private fun Found(found: FoundLyrics, onClick: () -> Unit) {
         Label(found.title, size = shotText(40f), bold = true)
         Label("${found.artist} \u00b7 ${found.album}", size = shotText(34f), color = Grey)
         Label(
-            "${time(found.seconds * 1000L)} \u00b7 ${if (found.synced) "Synced" else "Plain"}",
+            "${time(found.seconds * 1000L)} \u00b7 ${if (found.synced) "Synced" else "Plain"} \u00b7 ${found.source}",
             size = shotText(34f),
             color = if (found.synced) Green else Grey,
         )
