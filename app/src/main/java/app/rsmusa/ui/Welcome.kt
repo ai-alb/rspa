@@ -5,7 +5,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.pager.HorizontalPager
 import android.content.Context
-import android.os.Environment
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -54,17 +53,10 @@ object Welcome {
     private fun prefs(context: Context) = context.getSharedPreferences("welcome", Context.MODE_PRIVATE)
 
     /**
-     * True on a fresh install, until [finish]. An app updated from before these pages already has
-     * file access and does not see them.
+     * True until [finish]: on a fresh install, and again after the app's data is cleared. File access
+     * says nothing here, as Android leaves it given when the data is cleared.
      */
-    fun due(context: Context): Boolean {
-        val prefs = prefs(context)
-        // Saved as false while the pages are open, as file access is given on the way through.
-        if (prefs.contains(KEY)) return !prefs.getBoolean(KEY, false)
-        val had = Environment.isExternalStorageManager()
-        prefs.edit().putBoolean(KEY, had).apply()
-        return !had
-    }
+    fun due(context: Context): Boolean = !prefs(context).getBoolean(KEY, false)
 
     fun finish(context: Context) {
         prefs(context).edit().putBoolean(KEY, true).apply()
