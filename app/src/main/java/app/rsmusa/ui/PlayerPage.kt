@@ -80,7 +80,7 @@ private const val TINT_GRID = 32
 private const val MAX_TINT = 0.5f
 
 /** How bright the background is next to the cover it takes its colours from. */
-private const val TINT_SHADE = 0.55f
+private const val TINT_SHADE = 0.62f
 
 /** How far down the screen the colour of each quarter of the cover sits, top quarter first. */
 private val TINT_STOPS = floatArrayOf(0.08f, 0.36f, 0.64f, 0.92f)
