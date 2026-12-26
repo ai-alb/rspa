@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,12 +21,11 @@ private const val FADE_MS = 250
 private val BarGrey = Color(0xFF727272)
 
 /**
- * A thin bar at the right edge that shows how far [scroll] has gone: there when the box opens and
- * while it scrolls, then fades. It cannot be dragged. Put it before `verticalScroll`, so that it
- * measures the visible part.
+ * How strong the bar of [scroll] is: full when the box opens and while it scrolls, then it fades.
+ * Read it while drawing only.
  */
 @Composable
-fun Modifier.fadingBar(scroll: ScrollState): Modifier {
+fun rememberBarAlpha(scroll: ScrollState): State<Float> {
     val alpha = remember { Animatable(1f) }
     val moved = remember { mutableStateOf(false) }
     val moving = scroll.isScrollInProgress
@@ -38,7 +38,15 @@ fun Modifier.fadingBar(scroll: ScrollState): Modifier {
             alpha.animateTo(0f, tween(FADE_MS))
         }
     }
-    return drawWithContent {
+    return alpha.asState()
+}
+
+/**
+ * A thin bar at the right edge that shows how far [scroll] has gone. It cannot be dragged. Put it
+ * before `verticalScroll`, so that it measures the visible part.
+ */
+fun Modifier.fadingBar(scroll: ScrollState, alpha: State<Float>): Modifier =
+    drawWithContent {
         drawContent()
         val max = scroll.maxValue
         // Nothing to show when all fits, or before the first measure.
@@ -50,4 +58,3 @@ fun Modifier.fadingBar(scroll: ScrollState): Modifier {
             drawRect(BarGrey, Offset(size.width - thick, top), Size(thick, length), alpha = alpha.value)
         }
     }
-}

@@ -80,6 +80,7 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onLyrics: (() -> Unit)? = n
     val openTag = LocalOpenTag.current
     var whole by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
+    val bar = rememberBarAlpha(scroll)
     val folder = song.path.substringBeforeLast('/')
 
     fun open(tag: TagLink) {
@@ -121,7 +122,7 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onLyrics: (() -> Unit)? = n
                 Column(
                     Modifier
                         .weight(1f, fill = false)
-                        .fadingBar(scroll)
+                        .fadingBar(scroll, bar)
                         .verticalScroll(scroll)
                         .padding(start = shot(63f), end = shot(63f), bottom = shot(63f)),
                 ) {
