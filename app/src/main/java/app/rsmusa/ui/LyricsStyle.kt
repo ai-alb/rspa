@@ -28,7 +28,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 
 /** How the words look: text size 0..2, side 0..2 (left, middle, right), type face. */
-data class LyricsStyle(val size: Int = 1, val align: Int = 1, val serif: Boolean = true) {
+data class LyricsStyle(
+    val size: Int = 1,
+    val align: Int = 1,
+    val serif: Boolean = true,
+    /** The English line and the word list under each lyric line. */
+    val english: Boolean = true,
+    val words: Boolean = true,
+) {
     /** Text height in pixels of the 1080 px wide reference. */
     val pixels: Float
         get() = when (size) {
@@ -49,6 +56,8 @@ fun rememberLyricsStyle(): Pair<LyricsStyle, (LyricsStyle) -> Unit> {
                 prefs.getInt("lyrics_size", 1),
                 prefs.getInt("lyrics_align", 1),
                 prefs.getBoolean("lyrics_serif", true),
+                prefs.getBoolean("lyrics_english", true),
+                prefs.getBoolean("lyrics_words", true),
             ),
         )
     }
@@ -58,6 +67,8 @@ fun rememberLyricsStyle(): Pair<LyricsStyle, (LyricsStyle) -> Unit> {
             .putInt("lyrics_size", new.size)
             .putInt("lyrics_align", new.align)
             .putBoolean("lyrics_serif", new.serif)
+            .putBoolean("lyrics_english", new.english)
+            .putBoolean("lyrics_words", new.words)
             .apply()
     }
 }
@@ -90,6 +101,8 @@ fun LyricsStyleBox(style: LyricsStyle, onChange: (LyricsStyle) -> Unit, onClose:
                     }
                 }
             }
+            Check(style.english, "English line") { onChange(style.copy(english = !style.english)) }
+            Check(style.words, "Word by word") { onChange(style.copy(words = !style.words)) }
             Box(Modifier.fillMaxWidth().padding(top = shot(40f)), contentAlignment = Alignment.CenterEnd) {
                 Label("CLOSE", Modifier.clickable(onClick = onClose).padding(shot(20f)), color = Green, size = shotText(36f))
             }

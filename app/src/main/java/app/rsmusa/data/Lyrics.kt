@@ -4,7 +4,13 @@ import java.io.File
 import java.io.IOException
 
 /** One line of a song's words; [atMs] is null when the file has no times. */
-data class LyricLine(val atMs: Long?, val text: String)
+data class LyricLine(
+    val atMs: Long?,
+    val text: String,
+    /** The translation and the word list shown under the line, if the song has them. */
+    val english: String? = null,
+    val words: String? = null,
+)
 
 /**
  * A song's words, none if it has none. [fromFile]: they are from a `.lrc` file, else from its tag.
@@ -62,7 +68,7 @@ object Lyrics {
         return String(bytes, charset).removePrefix("\uFEFF")
     }
 
-    private fun parse(text: String): List<LyricLine> {
+    fun parse(text: String): List<LyricLine> {
         val timed = mutableListOf<LyricLine>()
         val plain = mutableListOf<LyricLine>()
         var shift = 0L

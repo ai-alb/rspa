@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.rsmusa.data.LyricLine
 import app.rsmusa.data.Lyrics
+import app.rsmusa.data.LyricsTl
 import app.rsmusa.data.SongWords
 import app.rsmusa.data.Song
 import app.rsmusa.data.TagRules
@@ -93,7 +94,10 @@ fun LyricsView(
         value = if (song == null) {
             SongWords(emptyList(), false)
         } else {
-            withContext(Dispatchers.IO) { Lyrics.load(song.path, preferFile) }
+            withContext(Dispatchers.IO) {
+                val loaded = Lyrics.load(song.path, preferFile)
+                loaded.copy(lines = LyricsTl.attach(song.path, loaded.lines))
+            }
         }
     }
     // The places of the picked lines while picking them, else null. Other words drop it.
@@ -106,6 +110,9 @@ fun LyricsView(
             PickBar(shown.lines, picks, { picked = it }) { picked = null }
         } else {
             TopBar(context, words, { pickedFile = it }, { picked = emptySet() }, onStyle, onEdit, onClose)
+        }
+        if (picks == null && song != null && shown != null && LyricsTl.usable(shown.lines).isNotEmpty()) {
+            LyricsTlBar(song, shown.lines)
         }
         if (shown != null && shown.lines.isEmpty()) {
             val none = if (song == null || shown.fromFile) {
@@ -283,28 +290,44 @@ private fun Line(line: LyricLine, sung: Boolean, style: LyricsStyle, seeks: Bool
     val pixels = style.pixels
     val at = line.atMs?.takeIf { seeks }
     val seek = if (at != null) Modifier.clickable { Playback.seekTo(at.coerceAtLeast(0)) } else Modifier
-    BasicText(
-        line.text,
+    val face = if (style.serif) FontFamily.Serif else FontFamily.SansSerif
+    val side = when (style.align) {
+        0 -> TextAlign.Left
+        2 -> TextAlign.Right
+        else -> TextAlign.Center
+    }
+    Column(
         Modifier
             .fillMaxWidth()
             .background(if (sung) Band else Color.Transparent)
             .then(seek)
             .padding(horizontal = shot(30f), vertical = shot(17f)),
-        style = TextStyle(
-            color = if (sung) Color.White else Other,
-            fontSize = shotText(pixels),
-            lineHeight = shotText(pixels * 1.21f),
-            // Every line gets exactly that height, the first and last too.
-            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-            fontWeight = if (sung) FontWeight.Bold else FontWeight.Normal,
-            fontFamily = if (style.serif) FontFamily.Serif else FontFamily.SansSerif,
-            textAlign = when (style.align) {
-                0 -> TextAlign.Left
-                2 -> TextAlign.Right
-                else -> TextAlign.Center
-            },
-        ),
-    )
+    ) {
+        BasicText(
+            line.text,
+            Modifier.fillMaxWidth(),
+            style = TextStyle(
+                color = if (sung) Color.White else Other,
+                fontSize = shotText(pixels),
+                lineHeight = shotText(pixels * 1.21f),
+                // Every line gets exactly that height, the first and last too.
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+                fontWeight = if (sung) FontWeight.Bold else FontWeight.Normal,
+                fontFamily = face,
+                textAlign = side,
+            ),
+        )
+        val small = TextStyle(fontSize = shotText(pixels * 0.68f), fontFamily = face, textAlign = side)
+        val english = line.english?.takeIf { style.english }
+        if (english != null) {
+            BasicText(english, Modifier.fillMaxWidth(), style = small.copy(color = if (sung) Color.White else Other))
+        }
+        val words = line.words?.takeIf { style.words }
+        if (words != null) {
+            val pairs = words.split(';').joinToString("  \u00b7  ") { it.trim() }
+            BasicText(pairs, Modifier.fillMaxWidth(), style = small.copy(color = Grey))
+        }
+    }
 }
 
 /** Text thins out at the top and bottom edges. */

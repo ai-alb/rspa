@@ -43,7 +43,7 @@ object Mover {
             val mark = if (n == 1) " (copy)" else " (copy $n)"
             val name = shortened(from.nameWithoutExtension, MAX_NAME_BYTES - (mark + extension).toByteArray().size) + mark
             // A words file left over under that name would pass for the copy's own.
-            val taken = listOf("$name$extension", "$name.lrc", "$name.LRC").any { File(from.parentFile, it).exists() }
+            val taken = (listOf("$name$extension") + LYRICS_ENDS.map { "$name.$it" }).any { File(from.parentFile, it).exists() }
             if (!taken) return copyTo(song, File(from.parentFile, "$name$extension"))
         }
         return null
@@ -73,7 +73,7 @@ object Mover {
 
     /** Deletes the `.lrc` file of the song file [from], if it has one. */
     fun deleteLyrics(from: File) {
-        for (end in listOf("lrc", "LRC")) {
+        for (end in LYRICS_ENDS) {
             val words = File(from.parentFile, "${from.nameWithoutExtension}.$end")
             try {
                 if (words.isFile) words.delete()
@@ -84,7 +84,7 @@ object Mover {
 
     /** The words are worth a line in the log if they stay behind, but the song has moved. */
     private fun lyrics(from: File, to: File, shared: Boolean) {
-        for (end in listOf("lrc", "LRC")) {
+        for (end in LYRICS_ENDS) {
             val old = File(from.parentFile, "${from.nameWithoutExtension}.$end")
             val new = File(to.parentFile, "${to.nameWithoutExtension}.$end")
             try {
@@ -126,4 +126,7 @@ object Mover {
 
     private const val MAX_NAME_BYTES = 255
     private const val MAX_COPIES = 99
+
+    /** The words file, then the translation and the word lists beside it. */
+    private val LYRICS_ENDS = listOf("lrc", "LRC", "tl.lrc", "gl.lrc")
 }
