@@ -458,7 +458,6 @@ fun SettingsDialog(state: PlayState, library: Songs?, onPick: () -> Unit, onClos
             Label("Timings", Modifier.padding(top = 10.dp), size = 16.sp, bold = true)
             Label("Saved library load: ${timings.loadMs} ms", color = Grey)
             Label("File list: ${timings.listMs} ms", color = Grey)
-            Label("Tags read: ${timings.tagged} of ${timings.toTag} in ${timings.tagMs} ms", color = Grey)
             timings.error?.let { Label("Scan failed: $it", color = Color(0xFFFF8080), lines = 4) }
             LogSection()
         }

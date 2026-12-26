@@ -5,12 +5,8 @@ import android.content.SharedPreferences
 import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -44,9 +40,6 @@ fun inFolders(path: String, folders: Set<String>): Boolean {
 data class Timings(
     val loadMs: Long = 0,
     val listMs: Long = 0,
-    val tagMs: Long = 0,
-    val tagged: Int = 0,
-    val toTag: Int = 0,
     val error: String? = null,
 )
 
@@ -56,7 +49,6 @@ data class Timings(
  */
 data class ScanProgress(val found: Int = 0, val total: Int = 0, val path: String = "")
 
-@OptIn(ExperimentalCoroutinesApi::class)
 object Library {
     private lateinit var context: Context
     private lateinit var db: Db
@@ -64,7 +56,6 @@ object Library {
     /** Scans only, so that they can be stopped without the rest. */
     private val scans = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val scanLock = Mutex()
-    private val tagThreads = Dispatchers.IO.limitedParallelism(TAG_THREADS)
 
     private val _songs = MutableStateFlow<Songs?>(null)
     /** Null until the saved library has been loaded. */
@@ -128,7 +119,7 @@ object Library {
         }
     }
 
-    /** Stops the running scan. Files whose tags were not read yet are read by the next one. */
+    /** Stops the running scan. */
     fun cancelScan() {
         scans.coroutineContext.cancelChildren()
     }
@@ -150,55 +141,20 @@ object Library {
     private suspend fun scan() {
         val start = SystemClock.elapsedRealtime()
         val old = _songs.value?.byId.orEmpty()
-        val merged = HashMap<Long, Song>()
-        val pending = ArrayList<Song>()
         val listed = Scanner.list(context)
         currentCoroutineContext().ensureActive()
-        for (found in listed) {
-            val before = old[found.id]
-            val same = before != null && before.path == found.path &&
-                before.modified == found.modified && before.size == found.size
-            val song = if (same) before else found
-            merged[song.id] = song
-            if (!song.tagged) pending.add(song)
-        }
+        val merged = listed.associateBy { it.id }
+        val changed = merged.values.filter { old[it.id] != it }
         val removed = old.keys.filter { it !in merged }
-        if (removed.isNotEmpty() || pending.isNotEmpty() || merged.size != old.size || _songs.value == null) {
+        _scanning.value = ScanProgress(merged.size, merged.size, listed.lastOrNull()?.path.orEmpty().substringBeforeLast('/'))
+        if (removed.isNotEmpty() || changed.isNotEmpty() || _songs.value == null) {
             publish(sorted(merged.values))
         }
-        db.apply(pending, removed)
+        db.apply(changed, removed)
         _timings.value = _timings.value.copy(
             listMs = SystemClock.elapsedRealtime() - start,
-            tagged = 0,
-            toTag = pending.size,
             error = null,
         )
-
-        val tagStart = SystemClock.elapsedRealtime()
-        // Files that need no reading count as found from the start.
-        val known = merged.size - pending.size
-        _scanning.value = ScanProgress(known, merged.size, listed.lastOrNull()?.path.orEmpty().substringBeforeLast('/'))
-        var done = 0
-        try {
-            for (batch in pending.chunked(BATCH)) {
-                val read = coroutineScope {
-                    batch.map { async(tagThreads) { Scanner.readTags(it) } }.awaitAll()
-                }
-                db.apply(read, emptyList())
-                for (song in read) merged[song.id] = song
-                done += read.size
-                _scanning.value = ScanProgress(known + done, merged.size, read.last().path.substringBeforeLast('/'))
-                _timings.value = _timings.value.copy(
-                    tagged = done,
-                    tagMs = SystemClock.elapsedRealtime() - tagStart,
-                )
-                // Re-sorting is costly for a big library, so publish now and then.
-                if (done % PUBLISH_EVERY == 0 || done == pending.size) publish(sorted(merged.values))
-            }
-        } finally {
-            // A stopped scan keeps what it has read.
-            if (done < pending.size && done % PUBLISH_EVERY != 0) publish(sorted(merged.values))
-        }
     }
 
     private fun sorted(songs: Collection<Song>): List<Song> {
@@ -207,8 +163,5 @@ object Library {
         return keyed.sortedBy { it.first }.map { it.second }
     }
 
-    private const val TAG_THREADS = 8
-    private const val BATCH = 200
-    private const val PUBLISH_EVERY = 1000
     private const val MIN_SCAN_MS = 1000L
 }

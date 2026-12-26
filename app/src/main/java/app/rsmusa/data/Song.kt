@@ -16,7 +16,7 @@ data class Song(
     val durationMs: Long,
     val modified: Long,
     val size: Long,
-    /** True once the app has read the file's own tags. */
+    /** True once the tags are filled in. Old saved rows can still be false; a scan replaces them. */
     val tagged: Boolean,
     val albumArtist: String = "",
     val composer: String = "",

@@ -1,10 +1,12 @@
 package app.rsmusa.data
 
 import android.content.Context
-import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
 
-/** Lists audio from Android's index, then reads each new file's own tags. */
+/**
+ * Lists audio and its tags from Android's index. Android fills the index with the same platform reader
+ * the app would use, so no file is opened here.
+ */
 object Scanner {
 
     fun list(context: Context): List<Song> {
@@ -18,6 +20,9 @@ object Scanner {
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DATE_MODIFIED,
             MediaStore.Audio.Media.SIZE,
+            MediaStore.Audio.Media.ALBUM_ARTIST,
+            MediaStore.Audio.Media.COMPOSER,
+            MediaStore.Audio.Media.GENRE,
         )
         val cursor = context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
@@ -35,14 +40,17 @@ object Scanner {
                     Song(
                         id = c.getLong(0),
                         path = path,
-                        title = c.getString(2)?.takeIf { it.isNotBlank() } ?: fileName,
+                        title = c.getString(2)?.trim()?.takeIf { it.isNotEmpty() } ?: fileName,
                         artist = known(c.getString(3)),
                         album = known(c.getString(4)),
                         albumId = c.getLong(5),
                         durationMs = c.getLong(6),
                         modified = c.getLong(7),
                         size = c.getLong(8),
-                        tagged = false,
+                        tagged = true,
+                        albumArtist = known(c.getString(9)),
+                        composer = known(c.getString(10)),
+                        genre = known(c.getString(11)),
                     ),
                 )
             }
@@ -51,30 +59,5 @@ object Scanner {
     }
 
     private fun known(value: String?): String =
-        if (value == null || value == MediaStore.UNKNOWN_STRING) "" else value
-
-    /** Returns the song corrected by the file's tags. A file that cannot be read keeps the index values. */
-    fun readTags(song: Song): Song {
-        val r = MediaMetadataRetriever()
-        return try {
-            r.setDataSource(song.path)
-            fun tag(key: Int) = r.extractMetadata(key)?.trim()?.takeIf { it.isNotEmpty() }
-            song.copy(
-                title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE) ?: song.title,
-                artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST) ?: song.artist,
-                album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM) ?: song.album,
-                albumArtist = tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST).orEmpty(),
-                composer = tag(MediaMetadataRetriever.METADATA_KEY_COMPOSER).orEmpty(),
-                genre = tag(MediaMetadataRetriever.METADATA_KEY_GENRE).orEmpty(),
-                durationMs = tag(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                    ?: song.durationMs,
-                tagged = true,
-            )
-        } catch (e: RuntimeException) {
-            ErrorLog.add("tags not read: ${song.path}", e)
-            song.copy(tagged = true)
-        } finally {
-            r.release()
-        }
-    }
+        if (value == null || value == MediaStore.UNKNOWN_STRING) "" else value.trim()
 }
