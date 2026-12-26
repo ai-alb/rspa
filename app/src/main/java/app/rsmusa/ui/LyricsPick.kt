@@ -47,7 +47,6 @@ fun PickBar(lines: List<LyricLine>, picked: Set<Int>, onPicked: (Set<Int>) -> Un
         IconButton(Icons.Deselect, "Deselect all", button, shot(52f)) { onPicked(emptySet()) }
         IconButton(Icons.Copy, "Copy", button, shot(48f)) { text()?.let { copy(context, it) } }
         IconButton(Icons.Share, "Share", button, shot(48f)) { text()?.let { send(context, it) } }
-        IconButton(Icons.RepeatQueue, "A-B repeat", button, shot(52f)) { later(context) }
         IconButton(Icons.Close, "Stop selecting", button, shot(48f), onClick = onClose)
     }
 }

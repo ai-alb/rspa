@@ -299,8 +299,6 @@ private fun SongMenu(
                 ToMove.ask(listOf(song))
             }
             if (onDrop != null) {
-                MenuItem(Icons.Cutter, "Audio cutter", start, soon)
-                MenuItem(Icons.Ringtone, "Set as ringtone", start, soon)
                 MenuItem(Icons.Share, "Share", start) {
                     close()
                     share(context, listOf(song))
