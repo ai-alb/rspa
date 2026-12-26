@@ -16,6 +16,8 @@ fun FolderMenu(
     onPlayer: () -> Unit,
     /** Opens the folder's page, for picking its songs there; null where that is not built. */
     onOpen: (() -> Unit)? = null,
+    /** Set on the hierarchical view, where this row takes the place of renaming. */
+    onSetMain: (() -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -38,7 +40,14 @@ fun FolderMenu(
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = shot(24f)),
         ) {
-            MenuItem(Icons.Edit, "Rename this folder", start, soon)
+            if (onSetMain == null) {
+                MenuItem(Icons.Edit, "Rename this folder", start, soon)
+            } else {
+                MenuItem(Icons.FolderOutline, "Set as main music folder", start) {
+                    onClose()
+                    onSetMain()
+                }
+            }
             MenuItem(Icons.Cancel, "Exclude this folder from scanning", start, soon)
             MenuDivider(inset = 76f)
             MenuItem(Icons.Shuffle, "Shuffle and play", start) { act(true) { Playback.shuffleAll(it, folder.name) } }

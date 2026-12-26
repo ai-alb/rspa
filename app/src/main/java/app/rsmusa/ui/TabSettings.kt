@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 object TabSettings {
     private const val FOLDER_SEARCH = "folder_search"
     private const val FOLDER_TREE = "folder_tree"
+    private const val MAIN_FOLDER = "main_folder"
     private const val ALBUM_SEARCH = "album_search"
     private const val ALBUM_SPLIT = "album_split"
     private const val ALBUM_COLUMNS = "album_columns"
@@ -30,6 +31,10 @@ object TabSettings {
 
     /** Folders within folders, instead of all folders in one list. */
     var folderTree by mutableStateOf(false)
+        private set
+
+    /** The folder the hierarchical view starts at, or "" for the storage itself. */
+    var mainFolder by mutableStateOf("")
         private set
 
     /** Saved for the page of one album, which is not built yet. */
@@ -58,6 +63,7 @@ object TabSettings {
         folderSearch = prefs.getBoolean(FOLDER_SEARCH, true)
         albumSearch = prefs.getBoolean(ALBUM_SEARCH, true)
         folderTree = prefs.getBoolean(FOLDER_TREE, false)
+        mainFolder = prefs.getString(MAIN_FOLDER, "").orEmpty()
         albumSplit = prefs.getBoolean(ALBUM_SPLIT, true)
         albumColumns = prefs.getInt(ALBUM_COLUMNS, 3)
         artistSearch = prefs.getBoolean(ARTIST_SEARCH, true)
@@ -75,6 +81,11 @@ object TabSettings {
     fun useFolderTree(on: Boolean) {
         folderTree = on
         prefs.edit().putBoolean(FOLDER_TREE, on).apply()
+    }
+
+    fun useMainFolder(path: String) {
+        mainFolder = path
+        prefs.edit().putString(MAIN_FOLDER, path).apply()
     }
 
     fun showAlbumSearch(on: Boolean) {

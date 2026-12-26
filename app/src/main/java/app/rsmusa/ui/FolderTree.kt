@@ -61,6 +61,10 @@ class FolderTree(val top: String, private val folders: Map<String, TreeFolder>, 
 
     /** Where Back goes from [path]; "" for the first page. */
     fun parent(path: String): String = parents[path].orEmpty().let { if (it == top) "" else it }
+
+    /** The same folders with [main] as the first page; this tree if [main] holds no music now. */
+    fun startingAt(main: String): FolderTree =
+        if (main.isEmpty() || main !in folders) this else FolderTree(main, folders, parents)
 }
 
 private var made: Pair<Songs, FolderTree>? = null
@@ -128,7 +132,8 @@ fun rememberFolderTree(wanted: Boolean): FolderTree? {
         made = library to tree
         value = tree
     }
-    return tree
+    val main = TabSettings.mainFolder
+    return remember(tree, main) { tree?.startingAt(main) }
 }
 
 /**
@@ -252,7 +257,16 @@ fun FolderTreePage(
         held?.let {
             val name = if (it.path.isEmpty()) "Folders" else it.name
             val menuFolder = MusicFolder(it.path, name, name, it.all, 0L, it.all.size, 0L, 0L)
-            FolderMenu(menuFolder, onPlayer) { held = null }
+            // Not for the list of storages, which is no folder.
+            val setMain: (() -> Unit)? = if (it.path.isEmpty()) {
+                null
+            } else {
+                {
+                    TabSettings.useMainFolder(it.path)
+                    onOpen("")
+                }
+            }
+            FolderMenu(menuFolder, onPlayer, onSetMain = setMain) { held = null }
         }
     }
 }

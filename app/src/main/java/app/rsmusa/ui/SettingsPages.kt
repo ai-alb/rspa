@@ -56,7 +56,12 @@ fun FolderSettings(onClose: () -> Unit) {
         SwitchRow("Quick search box", TabSettings.folderSearch, TabSettings::showFolderSearch)
         SettingRow("Folder tab's structure", if (treeOn) tree else linear) { structure = true }
         if (treeOn) {
-            SettingRow("Reset main music folder", "Main music folder is not set yet.", enabled = false) {}
+            val main = TabSettings.mainFolder
+            SettingRow(
+                "Reset main music folder",
+                if (main.isEmpty()) "Main music folder is not set yet." else shownPath(main),
+                enabled = main.isNotEmpty(),
+            ) { TabSettings.useMainFolder("") }
             SettingRow(
                 "Show extra info in the list of folders",
                 "Not available for hierarchical folder structure",
