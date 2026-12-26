@@ -1,6 +1,7 @@
 package app.rsmusa.ui
 
 import android.widget.Toast
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -20,7 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -31,9 +32,11 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Let go past this, in reference pixels, and the song changes. */
+/** How much of the finger's travel the page follows: the drag is meant to feel heavy. */
+private const val FOLLOW = 0.4f
+/** Let go with the page moved past this, in reference pixels, and the song changes. */
 private const val CHANGE_AT = 200f
-private const val BACK_MS = 200
+private const val BACK_MS = 150
 
 /** The player follows a drag: down for the previous song, up for the next one. */
 @Composable
@@ -47,7 +50,7 @@ fun SongDrag(enabled: Boolean, modifier: Modifier, content: @Composable ColumnSc
 
     fun settle() {
         back[0] = scope.launch {
-            animate(moved, 0f, animationSpec = tween(BACK_MS)) { value, _ -> moved = value }
+            animate(moved, 0f, animationSpec = tween(BACK_MS, easing = LinearOutSlowInEasing)) { value, _ -> moved = value }
         }
     }
 
@@ -66,7 +69,7 @@ fun SongDrag(enabled: Boolean, modifier: Modifier, content: @Composable ColumnSc
                 onDragCancel = { settle() },
             ) { change, amount ->
                 change.consume()
-                moved += amount
+                moved += amount * FOLLOW
             }
         }
     }
@@ -82,8 +85,9 @@ fun SongDrag(enabled: Boolean, modifier: Modifier, content: @Composable ColumnSc
             ) {
                 Label(
                     if (moved > 0) "Previous song" else "Next song",
-                    Modifier.graphicsLayer { alpha = (abs(moved) / far).coerceAtMost(1f) },
                     size = shotText(34f),
+                    // Turns white once letting go would change the song.
+                    color = if (abs(moved) > far) Color.White else Color.White.copy(alpha = 0.4f),
                     bold = true,
                 )
             }
