@@ -70,7 +70,7 @@ object Scanner {
     /** Android's index has no year for an ID3 2.4 tag: an MP3 file's own year, or 0. Reads the disk. */
     fun year(path: String): Int =
         if (!path.endsWith(".mp3", ignoreCase = true)) 0
-        else Id3Art.text(path).date?.take(4)?.toIntOrNull() ?: 0
+        else Id3Art.year(path)
 
     private fun known(value: String?): String =
         if (value == null || value == MediaStore.UNKNOWN_STRING) "" else value.trim()

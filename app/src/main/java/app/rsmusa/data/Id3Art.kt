@@ -11,6 +11,7 @@ import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 
 /**
  * Reads the cover, comment, date and words in the ID3v2 tag at the start of a file (mostly MP3). The
@@ -44,6 +45,78 @@ object Id3Art {
     } catch (_: RuntimeException) {
         null
     } ?: Text(null, null)
+
+    /**
+     * The year of the tag's date, or 0. Only frame headers and the date are read, the rest (the
+     * cover above all) is skipped over. Falls back to [text] where the frames cannot be walked.
+     */
+    fun year(path: String): Int = try {
+        RandomAccessFile(path, "r").use { quickYear(it) }
+    } catch (_: IOException) {
+        0
+    } catch (_: RuntimeException) {
+        null
+    } ?: yearOf(text(path).date)
+
+    private fun yearOf(date: String?): Int = date?.take(4)?.toIntOrNull() ?: 0
+
+    /** Null when only a full read can tell. */
+    private fun quickYear(file: RandomAccessFile): Int? {
+        val header = ByteArray(Id3Decoder.ID3_HEADER_LENGTH)
+        if (file.length() < header.size) return 0
+        file.readFully(header)
+        if (String(header, 0, 3, Charsets.US_ASCII) != "ID3") return 0
+        val version = header[3].toInt()
+        // Unsynchronised tags and extended headers are left to the decoder.
+        if (version !in 2..4 || header[5].toInt() and 0xC0 != 0) return null
+        val end = header.size + number(header, 6, 4, 7)
+        val idLength = if (version == 2) 3 else 4
+        val frame = ByteArray(if (version == 2) 6 else 10)
+        var at = header.size.toLong()
+        var older = 0
+        while (at + frame.size <= minOf(end.toLong(), file.length())) {
+            file.seek(at)
+            file.readFully(frame)
+            // Padding fills the rest of the tag.
+            if (frame[0] == 0.toByte()) break
+            val id = String(frame, 0, idLength, Charsets.US_ASCII)
+            if (!id.all { it in 'A'..'Z' || it in '0'..'9' }) return null
+            val size = number(frame, idLength, idLength, if (version == 4) 7 else 8)
+            at += frame.size
+            if (size < 0 || at + size > end) return null
+            if (id == "TDRC" || id == "TYER" || id == "TYE") {
+                // Compressed or encrypted, or too long to be a date.
+                if ((version != 2 && frame[9] != 0.toByte()) || size !in 2..64) return null
+                val body = ByteArray(size)
+                file.seek(at)
+                file.readFully(body)
+                val year = yearOf(dateText(body))
+                if (id == "TDRC") return year
+                older = year
+            }
+            at += size
+        }
+        // Some writers give ID3 2.4 sizes the wrong way, so finding nothing there proves nothing.
+        return if (older == 0 && version == 4) null else older
+    }
+
+    /** A number of [count] bytes from [from], each holding [bits] bits. */
+    private fun number(bytes: ByteArray, from: Int, count: Int, bits: Int): Int {
+        var out = 0
+        for (i in from until from + count) out = (out shl bits) or (bytes[i].toInt() and 0xFF)
+        return out
+    }
+
+    /** A text frame's body: the encoding, then the text. */
+    private fun dateText(body: ByteArray): String {
+        val charset = when (body[0].toInt()) {
+            1 -> Charsets.UTF_16
+            2 -> Charsets.UTF_16BE
+            3 -> Charsets.UTF_8
+            else -> Charsets.ISO_8859_1
+        }
+        return String(body, 1, body.size - 1, charset).trimEnd('\u0000')
+    }
 
     /** The words kept in the tag, or null if the file has no such tag or the tag has none. */
     fun lyrics(path: String): String? = try {
