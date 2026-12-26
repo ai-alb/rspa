@@ -54,6 +54,7 @@ import app.rsmusa.play.Behaviour
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 import app.rsmusa.play.Queues
+import app.rsmusa.play.Removed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -94,6 +95,8 @@ fun QueuePage(
     val scope = rememberCoroutineScope()
     // While a row is dragged, the place the current song would have if it were dropped now.
     var draggedPlace by remember { mutableStateOf<Int?>(null) }
+    // The song last swiped away, while it can still be put back.
+    var swiped by remember { mutableStateOf<Pair<Removed, String>?>(null) }
 
     // Opens at the current song.
     LaunchedEffect(shown, all.isEmpty()) {
@@ -204,6 +207,9 @@ fun QueuePage(
                             menuPlace = it.place
                             menus.row = it.song
                         },
+                        onSwiped = { entry ->
+                            Playback.remove(entry.place, entry.song.id)?.let { swiped = it to entry.song.title }
+                        },
                         onPlay = {
                             if (selection.active) {
                                 selection.toggle(it.song.id)
@@ -214,6 +220,19 @@ fun QueuePage(
                         },
                     )
                     Scrollbar(listState, list.size, reveal, Modifier.align(Alignment.CenterEnd))
+                }
+                // Not for another queue than the one it was taken from.
+                swiped?.takeIf { it.first.queue == current }?.let { (removed, title) ->
+                    UndoBar(
+                        removed,
+                        "Removed $title",
+                        onUndo = {
+                            Playback.putBack(removed)
+                            swiped = null
+                        },
+                        onGone = { swiped = null },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = selectionSpace(selection)),
+                    )
                 }
             }
             if (state.message != null) {
@@ -295,6 +314,7 @@ private fun QueueList(
     canDrag: Boolean,
     fade: (Queued) -> Modifier,
     onCurrentPlace: (Int?) -> Unit,
+    onSwiped: (Queued) -> Unit,
     onMenu: (Queued) -> Unit,
     onPlay: (Queued) -> Unit,
 ) {
@@ -418,7 +438,7 @@ private fun QueueList(
                             entry.song,
                             current = entry.place == current,
                             modifier = swipeRemove(TabSettings.queueSwipe && !selection.active) {
-                                Playback.remove(entry.place, entry.song.id)
+                                onSwiped(entry)
                             }.then(fade(entry)),
                             art = TabSettings.queueArt,
                             selected = entry.song.id in selection.ids,

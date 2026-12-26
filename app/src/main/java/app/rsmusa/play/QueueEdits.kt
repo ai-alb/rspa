@@ -13,6 +13,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** What it takes to put a song taken out of the queue back. */
+class Removed(
+    val queue: Long,
+    val id: Long,
+    val place: Int,
+    val index: Int,
+    val stopAfter: Boolean,
+    /** Set if it was the current song: where it was, and whether it played. */
+    val position: Long?,
+    val playing: Boolean,
+    /** The song that became current in its place. */
+    val next: Long?,
+)
+
 /**
  * The queue of [Playback]: what is in it, and every change to what is in it.
  * Use from the main thread only.
@@ -264,10 +278,16 @@ abstract class QueueEdits {
         saveQueue()
     }
 
-    /** Takes song [id], at [place] of the play order, out of the queue. The file stays. */
-    fun remove(place: Int, id: Long) {
-        val q = queue ?: return
-        if (place !in 0 until q.size || q.id(place) != id) return
+    /**
+     * Takes song [id], at [place] of the play order, out of the queue. The file stays. The result
+     * is for [putBack]; null if nothing was taken out.
+     */
+    fun remove(place: Int, id: Long): Removed? {
+        val q = queue ?: return null
+        if (place !in 0 until q.size || q.id(place) != id) return null
+        val index = q.order[place]
+        val position = if (place == q.at) player.currentPosition else null
+        val stopped = stopAfter == id
         val current = place == q.at
         val wasLast = place == q.size - 1
         val playing = player.playWhenReady &&
@@ -278,7 +298,7 @@ abstract class QueueEdits {
         queue = new
         if (new == null) {
             clear()
-            return
+            return Removed(Queues.current, id, place, index, stopped, position, playing, null)
         }
         if (!current) {
             rewindow()
@@ -287,6 +307,30 @@ abstract class QueueEdits {
             player.pause()
             // Removing the last song does not go round to the first by itself.
             load(0, playing && !wasLast)
+        }
+        saveQueue()
+        return Removed(Queues.current, id, place, index, stopped, position, playing, new.id(new.at).takeIf { current })
+    }
+
+    /**
+     * Puts a removed song back where it was. If it was the current one and nothing else has been
+     * picked since, it is current again, from where it was.
+     */
+    fun putBack(removed: Removed) {
+        if (removed.queue != Queues.current) return
+        val old = queue
+        if (old != null && removed.id in old.ids) return
+        val new = old?.restored(removed.id, removed.index, removed.place)
+            ?: PlayQueue(longArrayOf(removed.id), intArrayOf(0), 0)
+        queue = new
+        if (removed.stopAfter) stopAfter = removed.id
+        val position = removed.position
+        if (position != null && (old == null || old.id(old.at) == removed.next)) {
+            if (old != null) new.at = removed.place.coerceIn(0, new.size - 1)
+            player.pause()
+            load(position, removed.playing)
+        } else {
+            rewindow()
         }
         saveQueue()
     }

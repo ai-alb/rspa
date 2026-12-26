@@ -97,6 +97,31 @@ class PlayQueue(val ids: LongArray, var order: IntArray, var at: Int) {
     }
 
     /**
+     * A copy with [id] back at [index] of [ids] and at [place] of the play order, the undoing of
+     * [without]. The current song stays current.
+     */
+    fun restored(id: Long, index: Int, place: Int): PlayQueue {
+        val i = index.coerceIn(0, size)
+        val p = place.coerceIn(0, size)
+        val newIds = LongArray(size + 1) {
+            when {
+                it < i -> ids[it]
+                it == i -> id
+                else -> ids[it - 1]
+            }
+        }
+        val newOrder = IntArray(size + 1) {
+            if (it == p) {
+                i
+            } else {
+                val old = order[if (it < p) it else it - 1]
+                if (old < i) old else old + 1
+            }
+        }
+        return PlayQueue(newIds, newOrder, if (p <= at) at + 1 else at)
+    }
+
+    /**
      * A copy without every song in [gone], or null if none are left. The current song stays
      * current; if it goes, the next one kept takes its turn, or the first one if none follows.
      */
