@@ -4,6 +4,7 @@ package app.rsmusa.data
 
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.metadata.id3.ApicFrame
+import androidx.media3.extractor.metadata.id3.CommentFrame
 import androidx.media3.extractor.metadata.id3.Id3Decoder
 import java.io.DataInputStream
 import java.io.File
@@ -26,6 +27,28 @@ object Id3Art {
         null
     } catch (_: RuntimeException) {
         null
+    }
+
+    /** The text of the first comment without a description, else of the first comment; or null. */
+    fun comment(path: String): String? = try {
+        DataInputStream(File(path).inputStream().buffered()).use { input ->
+            tag(input)?.let { commentFrom(it) }
+        }
+    } catch (_: IOException) {
+        null
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    private fun commentFrom(tag: ByteArray): String? {
+        // Only comment frames: `COMM`, or `COM` in ID3v2.2.
+        val decoder = Id3Decoder { version, id0, id1, id2, id3 ->
+            id0 == 'C'.code && id1 == 'O'.code && id2 == 'M'.code && (version == 2 || id3 == 'M'.code)
+        }
+        val metadata = decoder.decode(tag, tag.size) ?: return null
+        val comments = (0 until metadata.length()).mapNotNull { metadata.get(it) as? CommentFrame }
+        // Described ones are often players' own numbers (iTunNORM and the like).
+        return (comments.firstOrNull { it.description.isEmpty() } ?: comments.firstOrNull())?.text
     }
 
     private fun tag(input: DataInputStream): ByteArray? {
