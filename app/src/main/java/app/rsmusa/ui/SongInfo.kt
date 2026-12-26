@@ -1,8 +1,6 @@
 package app.rsmusa.ui
 
 import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -194,8 +192,6 @@ fun SongInfo(song: Song, onFolder: (String) -> Unit, onClose: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = shot(30f))) {
                     Action("EDIT TAGS") { later(context) }
                     Spacer(Modifier.weight(1f))
-                    Action("COPY PATH") { copy(context, song.path) }
-                    Spacer(Modifier.weight(1f))
                     Action("DONE", onClose)
                 }
             }
@@ -320,10 +316,4 @@ private fun crumbs(folder: String): String {
         "SD card" to path.removePrefix("/storage/").substringAfter('/')
     }
     return (listOf(volume) + rest.split('/').filter { it.isNotEmpty() }).joinToString(" \u203a ")
-}
-
-private fun copy(context: Context, path: String) {
-    // Android shows its own "copied" note.
-    context.getSystemService(ClipboardManager::class.java)
-        .setPrimaryClip(ClipData.newPlainText("File path", path))
 }

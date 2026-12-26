@@ -52,7 +52,16 @@ class TreeFolder(
     val all: List<Song>,
     /** How many folders there are below, at any depth. */
     val below: Int,
-)
+) {
+    /** Changes when a song at or below the folder does. */
+    val stamp: Long by lazy { all.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified } }
+
+    /** The songs a row cover is looked for in: a few of its own, then a few from further down. */
+    fun coverSongs(): List<Song> = (own.take(COVER_TRIES) + all.take(COVER_TRIES)).distinct()
+}
+
+/** A folder high up holds thousands of songs; a row does not read them all for one picture. */
+private const val COVER_TRIES = 20
 
 /** The folders by path. [top] is the path of the first page: "" when there is more than one storage. */
 class FolderTree(val top: String, private val folders: Map<String, TreeFolder>, private val parents: Map<String, String>) {
@@ -236,12 +245,12 @@ fun FolderTreePage(
                     val ownRow = songs > 0 && query.isBlank()
                     LazyColumn(Modifier.fillMaxSize(), state = listState) {
                         items(list, key = { it.path }) { dir ->
-                            TreeLine(dir.name, onLongClick = { held = dir }) { onOpen(dir.path) }
+                            TreeLine(dir.name, dir, onLongClick = { held = dir }) { onOpen(dir.path) }
                         }
                         if (ownRow) {
                             item(key = "") {
                                 val words = if (songs == 1) "1 song in this folder" else "$songs songs in this folder"
-                                TreeLine(words, onLongClick = null, onClick = onOwnSongs)
+                                TreeLine(words, null, onLongClick = null, onClick = onOwnSongs)
                             }
                         }
                     }
@@ -272,7 +281,7 @@ fun FolderTreePage(
 }
 
 @Composable
-private fun TreeLine(name: String, onLongClick: (() -> Unit)?, onClick: () -> Unit) {
+private fun TreeLine(name: String, folder: TreeFolder?, onLongClick: (() -> Unit)?, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -281,8 +290,13 @@ private fun TreeLine(name: String, onLongClick: (() -> Unit)?, onClick: () -> Un
             .padding(start = shot(26f), end = shot(58f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(shot(105f)), contentAlignment = Alignment.Center) {
-            Image(Icons.FolderOutline, null, Modifier.size(shot(80f)))
+        if (folder != null) {
+            val songs = remember(folder) { folder.coverSongs() }
+            FolderThumb(folder.path, songs, folder.stamp, tree = true)
+        } else {
+            Box(Modifier.size(shot(105f)), contentAlignment = Alignment.Center) {
+                Image(Icons.FolderOutline, null, Modifier.size(shot(80f)))
+            }
         }
         Label(name, Modifier.weight(1f).padding(start = shot(26f)), size = shotText(47f))
     }

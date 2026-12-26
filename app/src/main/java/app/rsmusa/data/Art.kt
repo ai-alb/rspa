@@ -53,26 +53,33 @@ object Art {
 
     /**
      * A folder's row cover: the picture lying in the folder if there is one, else that of the first
-     * of [songs] that has one. [stamp] changes when a song of the folder does.
+     * of [songs] that has one. [stamp] changes when a song of the folder does. [tree] is the folder
+     * of a hierarchical row, whose [songs] may lie further down.
      */
-    suspend fun folderCover(context: Context, songs: List<Song>, stamp: Long, px: Int): Bitmap? {
+    suspend fun folderCover(context: Context, songs: List<Song>, stamp: Long, px: Int, tree: String? = null): Bitmap? {
         val first = songs.firstOrNull() ?: return null
+        // FolderArt looks beside the path it is given.
+        val inside = if (tree == null) first.path else "$tree/."
         val own: Bitmap? = withContext(Dispatchers.IO) {
-            val image = FolderArt.file(first.path) ?: return@withContext null
+            val image = FolderArt.file(inside) ?: return@withContext null
             // Path and date of the picture are in the key, so a changed picture is read again.
             val key = "dir_${image.path.hashCode()}_${image.lastModified()}"
             thumbs.get(key) ?: gate.withPermit {
                 val file = File(context.cacheDir, "thumbs/${key}_$px.jpg")
-                val bitmap = saved(file) ?: folder(first.path, px)?.also { save(it, file) }
+                val bitmap = saved(file) ?: folder(inside, px)?.also { save(it, file) }
                 bitmap?.also { thumbs.put(key, it) }
             }
         }
-        return own ?: songCover(context, songs, stamp, px)
+        val key = if (tree == null) {
+            "any_${first.path.substringBeforeLast('/').hashCode()}_$stamp"
+        } else {
+            "tree_${tree.hashCode()}_$stamp"
+        }
+        return own ?: songCover(context, songs, key, px)
     }
 
     // The answer is kept per folder, so songs without a cover are not all read again for each look.
-    private suspend fun songCover(context: Context, songs: List<Song>, stamp: Long, px: Int): Bitmap? {
-        val key = "any_${songs.first().path.substringBeforeLast('/').hashCode()}_$stamp"
+    private suspend fun songCover(context: Context, songs: List<Song>, key: String, px: Int): Bitmap? {
         thumbs.get(key)?.let { return it }
         if (synchronized(none) { key in none }) return null
         val file = File(context.cacheDir, "thumbs/${key}_$px.jpg")

@@ -220,14 +220,6 @@ fun FoldersPage(
 
 @Composable
 private fun FolderLine(folder: MusicFolder, room: Float, onLongClick: () -> Unit, onClick: () -> Unit) {
-    val context = LocalContext.current
-    val artSize = shot(105f)
-    val px = with(LocalDensity.current) { artSize.roundToPx() }
-    // The second value says that the search is over, so the folder icon does not flash before a cover.
-    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, folder.path, folder.stamp) {
-        value = Art.folderCover(context, folder.songs, folder.stamp, px) to true
-    }
-    val (cover, looked) = art
     Row(
         Modifier
             .fillMaxWidth()
@@ -236,13 +228,7 @@ private fun FolderLine(folder: MusicFolder, room: Float, onLongClick: () -> Unit
             .padding(start = shot(26f), end = shot(58f + room)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(artSize).clip(RoundedCornerShape(shot(18f))), contentAlignment = Alignment.Center) {
-            if (cover != null) {
-                Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            } else if (looked) {
-                Image(Icons.FolderOutline, null, Modifier.size(shot(80f)))
-            }
-        }
+        FolderThumb(folder.path, folder.songs, folder.stamp)
         Column(Modifier.weight(1f).padding(start = shot(26f))) {
             Label(folder.name, size = shotText(47f), lineHeight = shotText(56f))
             Label(
@@ -252,6 +238,26 @@ private fun FolderLine(folder: MusicFolder, room: Float, onLongClick: () -> Unit
                 lineHeight = shotText(40f),
                 overflow = TextOverflow.MiddleEllipsis,
             )
+        }
+    }
+}
+
+/** The square at the start of a folder row: the folder's cover, else the outline folder. */
+@Composable
+fun FolderThumb(path: String, songs: List<Song>, stamp: Long, tree: Boolean = false) {
+    val context = LocalContext.current
+    val artSize = shot(105f)
+    val px = with(LocalDensity.current) { artSize.roundToPx() }
+    // The second value says that the search is over, so the folder icon does not flash before a cover.
+    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, path, stamp) {
+        value = Art.folderCover(context, songs, stamp, px, path.takeIf { tree }) to true
+    }
+    val (cover, looked) = art
+    Box(Modifier.size(artSize).clip(RoundedCornerShape(shot(18f))), contentAlignment = Alignment.Center) {
+        if (cover != null) {
+            Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else if (looked) {
+            Image(Icons.FolderOutline, null, Modifier.size(shot(80f)))
         }
     }
 }
