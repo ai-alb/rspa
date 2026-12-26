@@ -66,8 +66,6 @@ private enum class AlbumSort(val title: String) {
 
 private val ALBUM_SORTS: List<String> = AlbumSort.entries.flatMap { directions(it.title) }
 
-private const val COLUMNS = 3
-
 /** The last list made, so that coming back to the tab does not start from an empty page. */
 private var made: Pair<Songs, List<Album>>? = null
 
@@ -110,12 +108,15 @@ fun AlbumsPage(state: PlayState, bar: @Composable () -> Unit) {
     }
     var query by rememberSaveable { mutableStateOf("") }
     var sorting by remember { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    val searching = TabSettings.albumSearch
+    val columns = TabSettings.albumColumns
     val (choice, setChoice) = rememberSortChoice("sort_albums")
     // Only when the list or the choice changes.
     val sorted = remember(albums, choice) { albums?.let { sortAlbums(it, choice) } }
-    val found = rememberFound(sorted, query) { album, words -> album.name.contains(words, ignoreCase = true) }
+    val found = rememberFound(sorted, if (searching) query else "") { album, words -> album.name.contains(words, ignoreCase = true) }
     // A list of rows, so that the scroll handle of the other lists serves here too.
-    val rows = remember(found) { found?.chunked(COLUMNS) }
+    val rows = remember(found, columns) { found?.chunked(columns) }
     val listState = rememberLazyListState()
 
     Box(Modifier.fillMaxSize()) {
@@ -124,18 +125,22 @@ fun AlbumsPage(state: PlayState, bar: @Composable () -> Unit) {
                 Modifier.fillMaxWidth().height(shot(119f)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SearchLine(
-                    query,
-                    {
-                        query = it
-                        if (it.isNotEmpty()) listState.requestScrollToItem(0)
-                    },
-                    "Search an album\u2026",
-                    119f,
-                    Modifier.weight(1f),
-                )
+                if (searching) {
+                    SearchLine(
+                        query,
+                        {
+                            query = it
+                            if (it.isNotEmpty()) listState.requestScrollToItem(0)
+                        },
+                        "Search an album\u2026",
+                        119f,
+                        Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 ShotButton(Icons.Sort, "Sort", 52f) { sorting = true }
-                ShotButton(Icons.Gear, "Settings", 54f) { later(context) }
+                ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
             }
             Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -153,7 +158,7 @@ fun AlbumsPage(state: PlayState, bar: @Composable () -> Unit) {
                         contentPadding = PaddingValues(top = shot(24f)),
                     ) {
                         items(list.size, key = { list[it].first().let { album -> "${album.id}/${album.name}" } }) { index ->
-                            AlbumRow(list[index]) { later(context) }
+                            AlbumRow(list[index], columns) { later(context) }
                         }
                     }
                     Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
@@ -170,29 +175,32 @@ fun AlbumsPage(state: PlayState, bar: @Composable () -> Unit) {
                 listState.requestScrollToItem(0)
             }) { sorting = false }
         }
+        if (settings) AlbumSettings { settings = false }
     }
 }
 
 @Composable
-private fun AlbumRow(albums: List<Album>, onClick: (Album) -> Unit) {
+private fun AlbumRow(albums: List<Album>, columns: Int, onClick: (Album) -> Unit) {
     // The wider gap at the right is room for the scroll handle.
     Row(
         Modifier.fillMaxWidth().padding(start = shot(17f), end = shot(56f), bottom = shot(34f)),
         horizontalArrangement = Arrangement.spacedBy(shot(30f)),
     ) {
         for (album in albums) {
-            AlbumCard(album, Modifier.weight(1f)) { onClick(album) }
+            AlbumCard(album, columns, Modifier.weight(1f)) { onClick(album) }
         }
-        repeat(COLUMNS - albums.size) { Spacer(Modifier.weight(1f)) }
+        repeat(columns - albums.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
 @Composable
-private fun AlbumCard(album: Album, modifier: Modifier, onClick: () -> Unit) {
+private fun AlbumCard(album: Album, columns: Int, modifier: Modifier, onClick: () -> Unit) {
     val context = LocalContext.current
-    val px = with(LocalDensity.current) { shot(316f).roundToPx() }
+    // Of 1080 across: 17 and 56 at the sides, 30 between cards.
+    val width = (1080f - 17f - 56f - 30f * (columns - 1)) / columns
+    val px = with(LocalDensity.current) { shot(width).roundToPx() }
     // The second value says that the search is over, so the note does not flash before a cover.
-    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, album.id, album.stamp) {
+    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, album.id, album.stamp, px) {
         value = Art.albumCover(context, album.songs, album.stamp, px) to true
     }
     val (cover, looked) = art

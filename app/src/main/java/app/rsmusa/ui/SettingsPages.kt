@@ -1,0 +1,200 @@
+package app.rsmusa.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+
+private val HeaderFill = Color(0xFF181818)
+private val TrackOn = Color(0xFF205032)
+private val TrackOff = Color(0xFF4D4D4D)
+private val Disabled = Color(0xFF555555)
+
+private val GRID_SIZES = listOf("Small" to 4, "Medium" to 3, "Large" to 2)
+
+/** The settings of the Folders tab. */
+@Composable
+fun FolderSettings(onClose: () -> Unit) {
+    val context = LocalContext.current
+    var structure by remember { mutableStateOf(false) }
+    val linear = "Linear (all folders at once)"
+    SettingsPage("Folders", onClose) {
+        SwitchRow("Quick search box", TabSettings.folderSearch, TabSettings::showFolderSearch)
+        SettingRow("Folder tab's structure", linear) { structure = true }
+        SettingRow("Show extra info in the list of folders") { later(context) }
+        SettingRow("Reset main music folder", "Not available for linear folder structure", enabled = false) {}
+    }
+    if (structure) {
+        ChoiceBox("Folder tab's structure", listOf(linear, "Hierarchical (folders within folders)"), 0, {
+            if (it != 0) later(context)
+        }) { structure = false }
+    }
+}
+
+/** The settings of the Albums tab. */
+@Composable
+fun AlbumSettings(onClose: () -> Unit) {
+    val context = LocalContext.current
+    var mode by remember { mutableStateOf(false) }
+    var sizes by remember { mutableStateOf(false) }
+    val size = GRID_SIZES.indexOfFirst { it.second == TabSettings.albumColumns }.coerceAtLeast(0)
+    SettingsPage("Albums", onClose) {
+        SettingRow("Album view mode", "Grid view") { mode = true }
+        SettingRow("Grid size", GRID_SIZES[size].first) { sizes = true }
+        SettingRow("Show extra info in the list of albums") { later(context) }
+        SwitchRow(
+            "Split songs of each album into subcategories such as its artists, album-artists or composers",
+            TabSettings.albumSplit,
+            TabSettings::splitAlbums,
+        )
+        SwitchRow("Quick search box", TabSettings.albumSearch, TabSettings::showAlbumSearch)
+    }
+    if (mode) {
+        ChoiceBox("Album view mode", listOf("Grid view", "List view"), 0, {
+            if (it != 0) later(context)
+        }) { mode = false }
+    }
+    if (sizes) {
+        ChoiceBox("Grid size", GRID_SIZES.map { it.first }, size, {
+            TabSettings.useAlbumColumns(GRID_SIZES[it].second)
+        }) { sizes = false }
+    }
+}
+
+/** A page over the whole tab, bottom bar included. Back closes it. */
+@Composable
+private fun SettingsPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    BackHandler(onBack = onClose)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .noSwipe()
+            .pointerInput(Unit) { detectTapGestures {} },
+    ) {
+        Box(Modifier.fillMaxWidth().background(HeaderFill).statusBarsPadding()) {
+            Row(Modifier.height(shot(160f)), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.padding(start = shot(7f)).size(shot(131f)).clickable(onClick = onClose),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(Icons.Back, "Back", Modifier.size(shot(70f)))
+                }
+                Label(title, Modifier.padding(start = shot(52f)), size = shotText(52f), bold = true)
+            }
+        }
+        Column(
+            Modifier.weight(1f).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(top = shot(12f)),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun SettingRow(title: String, value: String? = null, enabled: Boolean = true, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(start = shot(192f), end = shot(54f), top = shot(40f), bottom = shot(40f)),
+    ) {
+        Label(title, size = shotText(42f), color = if (enabled) Color.White else Disabled, lines = 2)
+        if (value != null) {
+            Label(value, size = shotText(37f), color = if (enabled) Grey else Disabled, lines = 2)
+        }
+    }
+}
+
+/** A setting that is on or off, with the switch of the screenshot. */
+@Composable
+private fun SwitchRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = shot(150f))
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .padding(start = shot(192f), end = shot(54f), top = shot(24f), bottom = shot(24f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Label(title, Modifier.weight(1f).padding(end = shot(60f)), size = shotText(37f), color = Grey, lines = 4)
+        Box(Modifier.width(shot(80f)).height(shot(52f)), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().height(shot(37f)).background(if (on) TrackOn else TrackOff, CircleShape))
+            Box(
+                Modifier
+                    .offset(x = shot(if (on) 28f else 0f))
+                    .size(shot(52f))
+                    .background(if (on) Green else Grey, CircleShape),
+            )
+        }
+    }
+}
+
+/** One choice out of a few; picking one closes the box. */
+@Composable
+private fun ChoiceBox(heading: String, choices: List<String>, chosen: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
+    Popup(onClose) {
+        Label(
+            heading,
+            Modifier.padding(start = shot(63f), top = shot(60f), bottom = shot(30f)),
+            size = shotText(52f),
+            bold = true,
+        )
+        choices.forEachIndexed { i, name ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = shot(125f))
+                    .clickable {
+                        onPick(i)
+                        onClose()
+                    }
+                    .padding(start = shot(69f), end = shot(40f)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(shot(54f)).border(shot(5f), if (i == chosen) Green else Grey, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (i == chosen) Box(Modifier.size(shot(28f)).background(Green, CircleShape))
+                }
+                Label(name, Modifier.padding(start = shot(69f)), size = shotText(46f), lines = 2)
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(shot(150f)), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.clickable(onClick = onClose).padding(horizontal = shot(52f), vertical = shot(30f))) {
+                Label("CANCEL", color = Green, size = shotText(38f), bold = true)
+            }
+        }
+    }
+}

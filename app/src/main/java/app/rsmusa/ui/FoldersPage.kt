@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,10 +119,12 @@ fun FoldersPage(
         value = list
     }
     var sorting by remember { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    val searching = TabSettings.folderSearch
     val (choice, setChoice) = rememberSortChoice("sort_folders")
     // A few thousand folders at most, and only when the list or the choice changes.
     val sorted = remember(folders, choice) { folders?.let { sortFolders(it, choice) } }
-    val found = rememberFound(sorted, query) { folder, words -> folder.name.contains(words, ignoreCase = true) }
+    val found = rememberFound(sorted, if (searching) query else "") { folder, words -> folder.name.contains(words, ignoreCase = true) }
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
@@ -129,18 +132,22 @@ fun FoldersPage(
             Modifier.fillMaxWidth().height(shot(119f)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SearchLine(
-                query,
-                {
-                    onQuery(it)
-                    if (it.isNotEmpty()) listState.requestScrollToItem(0)
-                },
-                "Search a folder\u2026",
-                119f,
-                Modifier.weight(1f),
-            )
+            if (searching) {
+                SearchLine(
+                    query,
+                    {
+                        onQuery(it)
+                        if (it.isNotEmpty()) listState.requestScrollToItem(0)
+                    },
+                    "Search a folder\u2026",
+                    119f,
+                    Modifier.weight(1f),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             ShotButton(Icons.Sort, "Sort", 52f) { sorting = true }
-            ShotButton(Icons.Gear, "Settings", 54f) { later(context) }
+            ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
         }
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -172,6 +179,7 @@ fun FoldersPage(
             listState.requestScrollToItem(0)
         }) { sorting = false }
     }
+    if (settings) FolderSettings { settings = false }
     }
 }
 
