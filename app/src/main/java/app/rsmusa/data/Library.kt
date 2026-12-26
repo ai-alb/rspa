@@ -461,6 +461,7 @@ object Library {
     }
 
     private suspend fun scan(reload: Boolean = false) {
+        Art.rescanned()
         val old = _songs.value?.byId.orEmpty()
         val listed = Scanner.list(context) { n, all, at -> _scanning.value = ScanProgress(n, all, at.substringBeforeLast('/')) }
         currentCoroutineContext().ensureActive()

@@ -23,6 +23,9 @@ object FolderArt {
         return if (path.isEmpty()) null else File(path)
     }
 
+    /** Folders are listed again when next asked: a picture may have been added. */
+    fun rescanned() = found.clear()
+
     fun picture(songPath: String): ByteArray? {
         val image = file(songPath) ?: return null
         return try {

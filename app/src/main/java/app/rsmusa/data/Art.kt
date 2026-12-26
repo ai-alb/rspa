@@ -244,6 +244,12 @@ object Art {
         return folders
     }
 
+    /** After a scan, songs once found without a cover are looked at again. */
+    fun rescanned() {
+        synchronized(none) { none.clear() }
+        FolderArt.rescanned()
+    }
+
     /** Drops every kept cover, after the rule for them changed. Deletes files: not for the main thread. */
     fun forget(context: Context) {
         thumbs.evictAll()
