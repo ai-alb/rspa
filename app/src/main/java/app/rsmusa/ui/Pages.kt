@@ -161,6 +161,7 @@ fun Pages() {
                             target = 0L
                             from = -1
                         },
+                        onPlayer = toPlayer,
                         bar = bar,
                     )
                 } else {

@@ -1,0 +1,55 @@
+package app.rsmusa.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import app.rsmusa.play.Playback
+
+/** The menu of a folder held down in the folder list. */
+@Composable
+fun FolderMenu(folder: MusicFolder, onPlayer: () -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val soon = { later(context) }
+    val start = 77f
+    // Its songs in title order, read at the press.
+    fun act(showPlayer: Boolean, action: (LongArray) -> Unit) {
+        onClose()
+        action(LongArray(folder.songs.size) { folder.songs[it].id })
+        if (showPlayer) onPlayer()
+    }
+    Popup(onClose) {
+        Label(
+            folder.name,
+            Modifier.padding(start = shot(63f), top = shot(70f), bottom = shot(35f), end = shot(30f)),
+            size = shotText(52f),
+            bold = true,
+            lines = 2,
+        )
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = shot(24f)),
+        ) {
+            MenuItem(Icons.Edit, "Rename this folder", start, soon)
+            MenuItem(Icons.Cancel, "Exclude this folder from scanning", start, soon)
+            MenuDivider(inset = 76f)
+            MenuItem(Icons.Shuffle, "Shuffle and play", start) { act(true, Playback::shuffleAll) }
+            MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", start, soon)
+            MenuItem(Icons.Play, "Play", start) { act(true) { Playback.play(it, 0) } }
+            MenuDivider(inset = 76f)
+            MenuItem(Icons.Next, "Play after current song", start) { act(false, Playback::playNext) }
+            MenuItem(Icons.QueuePlay, "Add to currently playing queue", start) { act(false, Playback::addToQueue) }
+            MenuItem(Icons.Queue, "Add to a queue", start, soon)
+            MenuItem(Icons.PlaylistAdd, "Add to playlists", start, soon)
+            MenuDivider(inset = 76f)
+            MenuItem(Icons.Edit, "Edit tags", start, soon)
+            MenuItem(Icons.FolderMove, "Move to a folder", start, soon)
+            MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
+            MenuItem(Icons.Delete, "Delete permanently", start, soon)
+            MenuDivider(inset = 76f)
+            MenuItem(Icons.SelectAll, "Select all songs in this folder", start, soon)
+        }
+    }
+}

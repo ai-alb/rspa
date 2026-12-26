@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import android.os.Environment
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,7 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** A folder with songs lying directly in it. [stamp] changes when one of [songs] does. */
-private class MusicFolder(
+class MusicFolder(
     val path: String,
     val name: String,
     val shown: String,
@@ -106,6 +106,7 @@ fun FoldersPage(
     query: String,
     onQuery: (String) -> Unit,
     onOpen: (String) -> Unit,
+    onPlayer: () -> Unit,
     bar: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -123,6 +124,8 @@ fun FoldersPage(
     }
     var sorting by remember { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    // The folder whose menu is open.
+    var held by remember { mutableStateOf<MusicFolder?>(null) }
     val searching = TabSettings.folderSearch
     val (choice, setChoice) = rememberSortChoice("sort_folders")
     // A few thousand folders at most, and only when the list or the choice changes.
@@ -169,7 +172,11 @@ fun FoldersPage(
                 LazyColumn(Modifier.fillMaxSize(), state = listState) {
                     items(list.size, key = { list[it].path }) { index ->
                         val folder = list[index]
-                        FolderLine(folder, if (strip) STRIP_PIXELS else 0f) { onOpen(folder.path) }
+                        FolderLine(
+                            folder,
+                            if (strip) STRIP_PIXELS else 0f,
+                            onLongClick = { held = folder },
+                        ) { onOpen(folder.path) }
                     }
                 }
                 val name = remember(list) { { i: Int -> list[i].name } }
@@ -198,11 +205,12 @@ fun FoldersPage(
         }) { sorting = false }
     }
     if (settings) FolderSettings { settings = false }
+    held?.let { folder -> FolderMenu(folder, onPlayer) { held = null } }
     }
 }
 
 @Composable
-private fun FolderLine(folder: MusicFolder, room: Float, onClick: () -> Unit) {
+private fun FolderLine(folder: MusicFolder, room: Float, onLongClick: () -> Unit, onClick: () -> Unit) {
     val context = LocalContext.current
     val artSize = shot(105f)
     val px = with(LocalDensity.current) { artSize.roundToPx() }
@@ -215,7 +223,7 @@ private fun FolderLine(folder: MusicFolder, room: Float, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .height(shot(157f))
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = shot(26f), end = shot(58f + room)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
