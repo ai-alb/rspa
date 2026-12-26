@@ -37,7 +37,8 @@ private class PressNode(
                 when (interaction) {
                     is PressInteraction.Press -> launch { strength.snapTo(1f) }
                     is PressInteraction.Release, is PressInteraction.Cancel ->
-                        launch { strength.animateTo(0f, tween(FADE_MS)) }
+                        // Fades also with the phone's animations off.
+                        launch(FullMotion) { strength.animateTo(0f, tween(FADE_MS)) }
                 }
             }
         }

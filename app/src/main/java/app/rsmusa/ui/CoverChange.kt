@@ -206,6 +206,9 @@ private fun small(context: Context, uri: Uri): ImageBitmap? = try {
     context.contentResolver.loadThumbnail(uri, Size(SMALL_SIDE, SMALL_SIDE), null).asImageBitmap()
 } catch (e: IOException) {
     null
+} catch (e: RuntimeException) {
+    // A picture's provider may fail in any way.
+    null
 }
 
 @Composable
@@ -252,6 +255,9 @@ private fun read(context: Context, uri: Uri): PickedCover? = try {
 } catch (e: IOException) {
     null
 } catch (e: SecurityException) {
+    null
+} catch (e: RuntimeException) {
+    // A picture's provider may fail in any way.
     null
 }
 

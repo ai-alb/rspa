@@ -1,7 +1,10 @@
 package app.rsmusa.data
 
 import android.content.SharedPreferences
+import android.database.sqlite.SQLiteException
 import android.os.SystemClock
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -12,8 +15,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Reads from the files the years Android's index does not have. Opening thousands of files takes
@@ -73,8 +74,12 @@ object YearFill {
                     }
                 }
             }
-            done(years)
-            finished(prefs)
+            try {
+                done(years)
+                finished(prefs)
+            } catch (e: SQLiteException) {
+                // Disk full, say. Not marked as done, so the years are read again at the next start.
+            }
             if (files.isNotEmpty()) {
                 val seconds = "%.1f".format((SystemClock.elapsedRealtime() - start) / 1000f)
                 val words = "Years read: ${files.size} MP3s, ${years.size} with a year, $seconds s"

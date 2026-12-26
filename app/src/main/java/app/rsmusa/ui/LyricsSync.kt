@@ -158,7 +158,11 @@ fun LyricsSync(song: Song, text: TextFieldState, modifier: Modifier) {
         }
         val length = song.durationMs.coerceAtLeast(1)
         Bar(position.toFloat() / length, Green, Modifier.padding(horizontal = shot(20f))) {
-            if (here) Playback.seekTo((it * length).toLong()) else notPlaying(context)
+            if (!here) {
+                notPlaying(context)
+            } else if (song.durationMs > 0) {
+                Playback.seekTo((it * length).toLong())
+            }
         }
         Row(Modifier.padding(bottom = shot(36f)), verticalAlignment = Alignment.CenterVertically) {
             val playing = here && state.playing
@@ -174,7 +178,7 @@ fun LyricsSync(song: Song, text: TextFieldState, modifier: Modifier) {
             }
             Control(Icons.FastForward, "Forward 10 seconds") {
                 if (here) {
-                    Playback.seekTo((Playback.player.currentPosition + SKIP_MS).coerceAtMost(length))
+                    Playback.seekTo((Playback.player.currentPosition + SKIP_MS).coerceAtMost(if (song.durationMs > 0) length else Long.MAX_VALUE))
                 } else {
                     notPlaying(context)
                 }

@@ -180,9 +180,9 @@ private fun CardView(name: String, cover: Card?, on: Boolean, onClick: () -> Uni
     ) {
         if (cover != null) {
             val px = 256
-            val art by produceState<Bitmap?>(null, cover.key) {
-                // The same mark the Albums tab makes, so that both use one saved picture.
-                val stamp = cover.songs.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified }
+            // The same mark the Albums tab makes, so that both use one saved picture.
+            val stamp = cover.songs.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified }
+            val art by produceState<Bitmap?>(null, cover.key, stamp) {
                 value = Art.albumCover(context, cover.songs, stamp, px)
             }
             art?.let {

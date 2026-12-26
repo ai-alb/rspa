@@ -39,7 +39,7 @@
             android:label="Play"
             android:taskAffinity=""
             android:excludeFromRecents="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|fontScale|density"
             android:theme="@style/OverlayTheme">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
