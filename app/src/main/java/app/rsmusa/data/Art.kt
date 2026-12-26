@@ -149,7 +149,7 @@ object Art {
 
     /** The stored pictures of a song, the embedded ones first; the folder's comes with its name. */
     private fun stored(path: String): Sequence<Pair<ByteArray, String?>> = sequence {
-        for ((_, reader) in readers) reader(path)?.let { yield(it to null) }
+        for (reader in readers) reader(path)?.let { yield(it to null) }
         FolderArt.picture(path)?.let { yield(it to FolderArt.file(path)?.name) }
     }
 
