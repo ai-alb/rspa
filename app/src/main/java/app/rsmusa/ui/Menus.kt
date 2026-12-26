@@ -197,7 +197,7 @@ fun MenuLayer(
             }
         }
     }
-    menus.row?.let { song -> SongMenu(song, menus, onPlayer, onRemove, onDrop) }
+    menus.row?.let { song -> SongMenu(song, menus, onRemove, onDrop) }
     menus.info?.let { song ->
         SongInfo(
             song,
@@ -214,7 +214,6 @@ fun MenuLayer(
 private fun SongMenu(
     song: Song,
     menus: Menus,
-    onPlayer: () -> Unit,
     onRemove: ((Song) -> Unit)?,
     onDrop: ((Song) -> Unit)?,
 ) {
@@ -241,12 +240,6 @@ private fun SongMenu(
                 MenuItem(Icons.Remove, "Remove from this playlist", start) {
                     close()
                     onDrop(song)
-                }
-            } else {
-                MenuItem(Icons.Play, "Play", start) {
-                    close()
-                    Playback.play(one, 0, menus.queueName)
-                    onPlayer()
                 }
             }
             MenuDivider(inset = 76f)
@@ -278,8 +271,8 @@ private fun SongMenu(
                     Toast.makeText(context, said, Toast.LENGTH_SHORT).show()
                 }
             }
-            // A playlist's song has its own rows here, in this order.
-            if (onDrop != null) MenuItem(Icons.Preview, "Preview", start, soon)
+            // In a queue it came above, with "Stop after this song".
+            if (onRemove == null) MenuItem(Icons.Preview, "Preview", start, soon)
             MenuItem(Icons.Edit, "Edit tags", start, soon)
             MenuItem(Icons.FolderMove, "Move to a folder", start, soon)
             if (onDrop != null) {
