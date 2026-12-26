@@ -36,7 +36,7 @@ object LrcEdit {
         val problem = when {
             text == null -> "This .lrc file cannot be read"
             // Saving would replace whatever was not understood.
-            !read.unicode || '\uFFFD' in text || '\u0000' in text -> "This .lrc file is not UTF-8, it cannot be edited here"
+            read?.unicode == false || '\uFFFD' in text || '\u0000' in text -> "This .lrc file is not UTF-8, it cannot be edited here"
             text.length > MAX_CHARS -> "This .lrc file is too big to edit here"
             else -> null
         }

@@ -88,7 +88,7 @@ object TagWriter {
 
     /**
      * Moves the copy that cannot be put back out of the way, so that tags can be saved again.
-     * It stays in the app's storage; nothing is deleted.
+     * It goes beside the song, or stays in the app's storage if that fails; nothing is lost.
      */
     @Synchronized
     fun setAside(context: Context) {
@@ -97,10 +97,8 @@ object TagWriter {
         val mark = File(dir, "path")
         try {
             if (!mark.isFile) return
-            val name = File(mark.readText()).name.takeLast(60)
-            val aside = File(dir, "kept-${System.currentTimeMillis()}-$name")
             // A copy that cannot be moved keeps its mark, so that it is not written over.
-            if (backup.isFile && !backup.renameTo(aside)) return
+            if (backup.isFile && !moveOut(dir, backup, File(mark.readText()))) return
             mark.delete()
         } catch (e: IOException) {
         } catch (e: SecurityException) {
@@ -123,7 +121,7 @@ object TagWriter {
                 restore(file, backup, mark, 0L)
             } else {
                 // The file has gone from there; the copy is kept, out of the way.
-                if (backup.isFile) backup.renameTo(File(dir, "kept-${System.currentTimeMillis()}-${file.name}"))
+                if (backup.isFile) moveOut(dir, backup, file)
                 mark.delete()
             }
         } catch (e: IOException) {
@@ -133,10 +131,42 @@ object TagWriter {
 
     /** A copy that stays: the put-back that follows writes over [file]. Throws if it cannot. */
     private fun keepNewer(dir: File, file: File) {
+        if (putBeside(file, file)) return
         val part = File(dir, "newer.part")
         copy(file, part)
-        val kept = File(dir, "kept-${System.currentTimeMillis()}-${file.name.takeLast(60)}")
-        if (!part.renameTo(kept)) throw IOException("the newer file could not be kept")
+        if (!part.renameTo(kept(dir, file))) throw IOException("the newer file could not be kept")
+    }
+
+    /** Takes [backup], a copy of [song], out of the way of the next save. */
+    private fun moveOut(dir: File, backup: File, song: File): Boolean {
+        if (!putBeside(backup, song)) return backup.renameTo(kept(dir, song))
+        backup.delete()
+        return true
+    }
+
+    private fun kept(dir: File, song: File) =
+        File(dir, "kept-${System.currentTimeMillis()}-${song.name.takeLast(60)}")
+
+    /** Writes [from] next to [song] as `name (kept copy)`, where the user can get at it. */
+    private fun putBeside(from: File, song: File): Boolean {
+        val folder = song.parentFile ?: return false
+        val extension = if (song.extension.isEmpty()) "" else ".${song.extension}"
+        val to = (1..MAX_KEPT).asSequence()
+            .map { n -> File(folder, "${song.nameWithoutExtension} (kept copy${if (n == 1) "" else " $n"})$extension") }
+            .firstOrNull { !it.exists() } ?: return false
+        var part: File? = null
+        return try {
+            val written = File.createTempFile("rsmusa-kept-", ".part", folder)
+            part = written
+            copy(from, written)
+            written.length() == from.length() && !to.exists() && written.renameTo(to)
+        } catch (e: IOException) {
+            false
+        } catch (e: SecurityException) {
+            false
+        } finally {
+            part?.takeIf { it.exists() }?.delete()
+        }
     }
 
     private fun write(file: File, changes: Map<String, String>, cover: CoverEdit?): Map<String, String>? {
@@ -211,7 +241,7 @@ object TagWriter {
         }
         val why = problem?.let { " ($it)" }.orEmpty()
         stuck.value = "No tags can be saved: the old copy of $name cannot be put back$why. " +
-            "Keep that copy aside and save tags again? It stays in app storage, not openable yet."
+            "Keep that copy and save tags again? It is put beside the song as \"(kept copy)\" if possible."
     }
 
     private fun copy(from: File, to: File) {
@@ -226,6 +256,7 @@ object TagWriter {
     private const val DIR = "tagedit"
     private const val WARN_GAP_MS = 10_000L
     private const val WRITE_MS = 60_000L
+    private const val MAX_KEPT = 20
     private var warnedAt = -WARN_GAP_MS
     private var problem: String? = null
 }

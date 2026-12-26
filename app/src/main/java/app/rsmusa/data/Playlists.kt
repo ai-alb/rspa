@@ -2,7 +2,6 @@ package app.rsmusa.data
 
 import android.content.ContentValues
 import android.content.Context
-import android.database.SQLException
 import android.database.DatabaseUtils
 import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
