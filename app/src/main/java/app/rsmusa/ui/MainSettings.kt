@@ -92,7 +92,7 @@ private fun above(at: SettingsAt): SettingsAt? = when (at) {
 
 /** The app's settings, laid out as the reference app's. */
 @Composable
-fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClose: () -> Unit) {
+fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
     var at by rememberSaveable { mutableStateOf(start) }
     val back: () -> Unit = {
         val up = above(at)
@@ -151,6 +151,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
         SettingsAt.LIBRARY -> {
             // Boxes go beside the page: inside its scrolling column they get no height.
             var short by remember { mutableStateOf(false) }
+            var scan by remember { mutableStateOf(false) }
             SettingsPage(at.title, back) {
                 Section("Song library")
                 SettingRow("Folders to scan") { at = SettingsAt.TO_SCAN }
@@ -158,9 +159,17 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
                 SettingRow("Exclude small duration files") { short = true }
                 Divider()
                 Section("Scan")
-                SettingRow("Scan", onClick = onScan)
+                SettingRow("Scan") { scan = true }
             }
             if (short) ShortSongsBox { short = false }
+            if (scan) {
+                ScanBox(
+                    onSettings = { scan = false },
+                    onFolders = { at = SettingsAt.TO_SCAN },
+                    onExcluded = { at = SettingsAt.EXCLUDED },
+                    onClose = { scan = false },
+                )
+            }
         }
         SettingsAt.HEADSET -> SettingsPage(at.title, back) {
             Section("Pause when disconnect")
@@ -265,8 +274,8 @@ private fun MenuRow(icon: ImageVector, title: String, onClick: () -> Unit) {
         Modifier.fillMaxWidth().height(shot(141f)).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(icon, null, Modifier.padding(start = shot(45f)).size(shot(55f)), colorFilter = ColorFilter.tint(Grey))
-        Label(title, Modifier.padding(start = shot(92f)), size = shotText(42f))
+        Image(icon, null, Modifier.padding(start = shot(40f)).size(shot(66f)), colorFilter = ColorFilter.tint(Grey))
+        Label(title, Modifier.padding(start = shot(86f)), size = shotText(42f))
     }
 }
 

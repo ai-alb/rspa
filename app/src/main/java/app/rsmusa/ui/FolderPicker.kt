@@ -1,5 +1,7 @@
 package app.rsmusa.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,8 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.rsmusa.data.Library
 import java.io.File
 
@@ -37,6 +37,7 @@ import java.io.File
 private sealed interface Over {
     data object None : Over
     data object Add : Over
+    data object Exclude : Over
     class Into(val storage: Storage) : Over
     class Row(val folder: String) : Over
     class Sub(val folder: String, val storage: Storage) : Over
@@ -58,7 +59,7 @@ fun FolderPicker(excluded: Boolean = false, onClose: () -> Unit) {
 
     fun storageOf(path: String) = all.firstOrNull { path == it.top.path || path.startsWith("${it.top.path}/") }
 
-    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Box(Modifier.fillMaxSize().background(Color.Black).noSwipe().pointerInput(Unit) { detectTapGestures {} }) {
         BackHandler { if (leftPage && !excluded) leftPage = false else onClose() }
         Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = shot(63f))) {
@@ -69,13 +70,13 @@ fun FolderPicker(excluded: Boolean = false, onClose: () -> Unit) {
                 )
                 Label(
                     if (leftPage) {
-                        "Songs in these folders are not shown. The files stay."
+                        "Songs in folders listed below will not be scanned. Songs in the sub-folders of these folders will also not be scanned."
                     } else {
                         "Select the folders where you keep your audio files."
                     },
                     size = shotText(36f),
                     color = Grey,
-                    lines = 3,
+                    lines = 4,
                 )
                 val shown = (if (leftPage) left else chosen).sorted()
                 val round = RoundedCornerShape(shot(20f))
@@ -104,7 +105,19 @@ fun FolderPicker(excluded: Boolean = false, onClose: () -> Unit) {
                         )
                     }
                 }
-                if (!leftPage) {
+                if (leftPage) {
+                    Row(
+                        Modifier
+                            .padding(top = shot(60f))
+                            .border(shot(3f), Edge, RoundedCornerShape(shot(12f)))
+                            .clickable { over = Over.Exclude }
+                            .padding(horizontal = shot(55f), vertical = shot(40f)),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Image(Icons.FolderMove, null, Modifier.size(shot(56f)), colorFilter = ColorFilter.tint(Green))
+                        Label("Add folder", Modifier.padding(start = shot(35f)), size = shotText(38f), medium = true)
+                    }
+                } else {
                     Row(
                         Modifier
                             .padding(top = shot(60f))
@@ -167,7 +180,30 @@ fun FolderPicker(excluded: Boolean = false, onClose: () -> Unit) {
                     over = Over.None
                 },
                 onLeave = { over = Over.Add },
+                onUseMany = { dirs ->
+                    val paths = dirs.map { it.path }
+                    chosen = chosen + paths
+                    left = left - paths.toSet()
+                    over = Over.None
+                },
             )
+            // The folder to leave one out of: a scanned one, or a whole storage when all are.
+            Over.Exclude -> Popup(close) {
+                Label(
+                    "Select a folder",
+                    Modifier.padding(start = shot(63f), top = shot(60f), bottom = shot(30f)),
+                    size = shotText(48f),
+                    bold = true,
+                )
+                val roots = chosen.sorted().ifEmpty { all.map { it.top.path } }
+                for (root in roots) {
+                    val storage = storageOf(root)
+                    if (storage != null) {
+                        BoxLine(shownFolder(storage, root)) { over = Over.Sub(root, storage) }
+                    }
+                }
+                Box(Modifier.size(shot(30f)))
+            }
             is Over.Row -> Popup(close) {
                 Label(
                     open.folder.substringAfterLast('/'),
@@ -196,6 +232,10 @@ fun FolderPicker(excluded: Boolean = false, onClose: () -> Unit) {
                     over = Over.None
                 },
                 onLeave = close,
+                onUseMany = { dirs ->
+                    left = left + dirs.map { it.path }
+                    over = Over.None
+                },
             )
         }
     }

@@ -1,5 +1,9 @@
 package app.rsmusa.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
 import android.content.Context
 import android.os.Environment
 import androidx.activity.compose.BackHandler
@@ -28,7 +32,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +76,9 @@ private const val PAGES = 3
 /** The first-run pages: what the app is, file access, the folders to scan. */
 @Composable
 fun WelcomePages(granted: Boolean, onAsk: () -> Unit, onDone: () -> Unit) {
-    var page by rememberSaveable { mutableStateOf(0) }
+    // Without file access there is nothing to swipe to beyond the second page.
+    val pager = rememberPagerState { if (granted) PAGES else 2 }
+    val scope = rememberCoroutineScope()
     var chosen by remember { mutableStateOf(Library.chosenFolders) }
     var adding by remember { mutableStateOf(false) }
     var into by remember { mutableStateOf<Storage?>(null) }
@@ -84,26 +89,26 @@ fun WelcomePages(granted: Boolean, onAsk: () -> Unit, onDone: () -> Unit) {
         // Kept at once, so that a restart does not lose the choice.
         Library.setFolders(folders, Library.excludedFolders)
     }
-    // The folders page needs file access, which can be taken back on the way.
-    val at = if (granted) page else minOf(page, 1)
-    BackHandler(at > 0) { page = at - 1 }
+    val at = pager.currentPage
+    fun go(to: Int) {
+        scope.launch { pager.animateScrollToPage(to) }
+    }
+    BackHandler(at > 0) { go(at - 1) }
     Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(bottom = shot(260f))
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = shot(63f)),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            when (at) {
-                0 -> About()
-                1 -> Access(granted, onAsk)
-                else -> WelcomeFolders(chosen, onChange = ::choose, onAdd = { adding = true })
+        HorizontalPager(pager, Modifier.fillMaxSize().padding(bottom = shot(260f))) { index ->
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = shot(63f)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                when (index) {
+                    0 -> About()
+                    1 -> Access(granted, onAsk)
+                    else -> WelcomeFolders(chosen, onChange = ::choose, onAdd = { adding = true })
+                }
             }
         }
         if (at > 0) {
-            Round(Icons.Back, "Back", Panel, Color.White, Modifier.align(Alignment.BottomStart)) { page = at - 1 }
+            Round(Icons.Back, "Back", Panel, Color.White, Modifier.align(Alignment.BottomStart)) { go(at - 1) }
         }
         Row(
             Modifier.align(Alignment.BottomCenter).padding(bottom = shot(125f)),
@@ -124,7 +129,7 @@ fun WelcomePages(granted: Boolean, onAsk: () -> Unit, onDone: () -> Unit) {
                 Modifier.align(Alignment.BottomEnd),
                 turned = !last,
             ) {
-                if (last) onDone() else page = at + 1
+                if (last) onDone() else go(at + 1)
             }
         }
     }
@@ -142,6 +147,11 @@ fun WelcomePages(granted: Boolean, onAsk: () -> Unit, onDone: () -> Unit) {
                 adding = false
             },
             onLeave = { into = null },
+            onUseMany = { dirs ->
+                choose(chosen + dirs.map { it.path })
+                into = null
+                adding = false
+            },
         )
     } else if (adding) {
         StorageBox(

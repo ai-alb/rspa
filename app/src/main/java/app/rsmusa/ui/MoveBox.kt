@@ -1,5 +1,7 @@
 package app.rsmusa.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import android.content.Context
 import android.os.storage.StorageManager
 import android.text.format.Formatter
@@ -168,8 +170,8 @@ fun StorageBox(
             Label(title, size = shotText(44f), bold = true)
             Label("Select a folder from:", Modifier.padding(top = shot(60f), start = shot(40f)), size = shotText(34f))
             Row(
-                Modifier.fillMaxWidth().padding(vertical = shot(40f)),
-                horizontalArrangement = Arrangement.spacedBy(shot(30f), Alignment.CenterHorizontally),
+                Modifier.fillMaxWidth().padding(start = shot(40f), top = shot(40f), bottom = shot(40f)),
+                horizontalArrangement = Arrangement.spacedBy(shot(30f)),
             ) {
                 for (one in all) {
                     val round = RoundedCornerShape(shot(12f))
@@ -183,7 +185,7 @@ fun StorageBox(
                         Image(
                             if (one.primary) Icons.Phone else Icons.SdCard,
                             null,
-                            Modifier.size(shot(42f)),
+                            Modifier.size(shot(56f)),
                             colorFilter = ColorFilter.tint(Grey),
                         )
                         Label(one.name, Modifier.padding(start = shot(28f)), size = shotText(34f), medium = true)
@@ -217,8 +219,11 @@ fun FolderList(
     newFolder: Boolean,
     onUse: (File) -> Unit,
     onLeave: () -> Unit,
+    /** Set, folders can be ticked, also in different places, and are taken together. */
+    onUseMany: ((List<File>) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    var ticked by remember { mutableStateOf(emptySet<File>()) }
     val scope = rememberCoroutineScope()
     var dir by remember { mutableStateOf(from) }
     var made by remember { mutableIntStateOf(0) }
@@ -281,7 +286,20 @@ fun FolderList(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Image(Icons.Folder, null, Modifier.size(shot(62f)), colorFilter = ColorFilter.tint(Grey))
-                                Label(folder.name, Modifier.padding(start = shot(50f)), size = shotText(38f), lines = 2)
+                                Label(folder.name, Modifier.weight(1f).padding(start = shot(50f)), size = shotText(38f), lines = 2)
+                                if (onUseMany != null) {
+                                    val on = folder in ticked
+                                    Box(
+                                        Modifier
+                                            .size(shot(100f))
+                                            .toggleable(value = on, role = Role.Checkbox) {
+                                                ticked = if (it) ticked + folder else ticked - folder
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CheckMark(on)
+                                    }
+                                }
                             }
                         }
                     }
@@ -294,12 +312,19 @@ fun FolderList(
             Modifier
                 .fillMaxWidth()
                 .padding(shot(30f))
-                .background(if (top) Color(0xFF333333) else Green, round)
-                .clickable(enabled = !top) { onUse(dir) }
+                .background(if (top && ticked.isEmpty()) Color(0xFF333333) else Green, round)
+                .clickable(enabled = !top || ticked.isNotEmpty()) {
+                    if (ticked.isEmpty()) onUse(dir) else onUseMany?.invoke(ticked.toList())
+                }
                 .padding(vertical = shot(34f)),
             contentAlignment = Alignment.Center,
         ) {
-            Label(button, size = shotText(36f), color = if (top) Grey else Color.Black, medium = true)
+            val words = when (ticked.size) {
+                0 -> button
+                1 -> "$button (1 TICKED)"
+                else -> "$button (${ticked.size} TICKED)"
+            }
+            Label(words, size = shotText(36f), color = if (top && ticked.isEmpty()) Grey else Color.Black, medium = true)
         }
     }
     peeked?.let { file -> FilePeek(file) { peeked = null } }

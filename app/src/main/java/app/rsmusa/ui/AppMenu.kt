@@ -60,8 +60,8 @@ fun AppMenu(state: PlayState, onClose: () -> Unit) {
             onExcluded = { open = Open.EXCLUDED },
             onClose = onClose,
         )
-        Open.SETTINGS -> MainSettings(state, SettingsAt.TOP, onScan = { open = Open.SCAN }, onClose = onClose)
-        Open.LIBRARY_SETTINGS -> MainSettings(state, SettingsAt.LIBRARY, onScan = { open = Open.SCAN }, onClose = onClose)
+        Open.SETTINGS -> MainSettings(state, SettingsAt.TOP, onClose = onClose)
+        Open.LIBRARY_SETTINGS -> MainSettings(state, SettingsAt.LIBRARY, onClose = onClose)
         Open.FOLDERS -> FolderPicker(onClose = onClose)
         Open.EXCLUDED -> FolderPicker(excluded = true, onClose = onClose)
     }
@@ -109,7 +109,7 @@ private fun MenuList(
 
 /** Looks for new and removed files, and says how many songs the library holds. */
 @Composable
-private fun ScanBox(
+internal fun ScanBox(
     onSettings: () -> Unit,
     onFolders: () -> Unit,
     onExcluded: () -> Unit,
