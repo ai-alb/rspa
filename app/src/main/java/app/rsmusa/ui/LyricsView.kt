@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.rsmusa.data.LyricLine
 import app.rsmusa.data.Lyrics
+import app.rsmusa.data.SongWords
 import app.rsmusa.data.Song
 import app.rsmusa.play.Playback
 import kotlinx.coroutines.Dispatchers
@@ -66,37 +67,54 @@ private val Other = Color(0xFFD0D0D0)
 @Composable
 fun LyricsView(song: Song?, style: LyricsStyle, onStyle: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
-    val lines by produceState<List<LyricLine>?>(null, song?.id, song?.modified) {
+    val words by produceState<SongWords?>(null, song?.id, song?.modified) {
         value = null
-        value = if (song == null) emptyList() else withContext(Dispatchers.IO) { Lyrics.load(song.path) }
+        value = if (song == null) {
+            SongWords(emptyList(), false)
+        } else {
+            withContext(Dispatchers.IO) { Lyrics.load(song.path) }
+        }
     }
     Column(modifier) {
-        TopBar(context, onStyle, onClose)
-        val shown = lines
-        if (shown != null && shown.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Label("No lyrics", color = Grey, size = shotText(42f))
+        TopBar(context, words, onStyle, onClose)
+        val shown = words
+        if (shown != null && shown.lines.isEmpty()) {
+            val none = if (song == null || shown.fromFile) {
+                "No lyrics"
+            } else {
+                "Could not find embedded lyrics in tags of \"${song.path.substringAfterLast('/')}\" file."
+            }
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                Line(LyricLine(null, none), false, style)
             }
         } else if (shown != null) {
-            Words(song, shown, style, Modifier.fillMaxWidth().weight(1f))
+            Words(song, shown.lines, style, Modifier.fillMaxWidth().weight(1f))
         }
     }
 }
 
 @Composable
-private fun TopBar(context: Context, onStyle: () -> Unit, onClose: () -> Unit) {
+private fun TopBar(context: Context, words: SongWords?, onStyle: () -> Unit, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(shot(128f)), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.clickable { later(context) }.padding(horizontal = shot(44f), vertical = shot(30f)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Label(".LRC file", color = Grey, size = shotText(32f))
+            val source = when {
+                words == null -> ""
+                words.fromFile -> ".LRC file"
+                else -> "Embedded lyrics"
+            }
+            Label(source, color = Grey, size = shotText(32f))
             Image(Icons.ExpandMore, null, Modifier.size(shot(34f)), colorFilter = ColorFilter.tint(Grey))
         }
         Spacer(Modifier.weight(1f))
         val button = Modifier.size(shot(127f))
         IconButton(Icons.Edit, "Edit lyrics", button, shot(48f)) { later(context) }
-        IconButton(Icons.CheckCircle, "Select lines", button, shot(52f)) { later(context) }
+        // Nothing to pick lines from without words.
+        if (words?.lines?.isNotEmpty() == true) {
+            IconButton(Icons.CheckCircle, "Select lines", button, shot(52f)) { later(context) }
+        }
         IconButton(Icons.TextSize, "Lyrics appearance", button, shot(52f), onClick = onStyle)
         IconButton(Icons.Close, "Close lyrics", button, shot(48f), onClick = onClose)
     }

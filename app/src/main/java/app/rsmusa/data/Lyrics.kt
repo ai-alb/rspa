@@ -6,6 +6,9 @@ import java.io.IOException
 /** One line of a song's words; [atMs] is null when the file has no times. */
 data class LyricLine(val atMs: Long?, val text: String)
 
+/** A song's words, none if it has none. [fromFile]: they are from a `.lrc` file, else from its tag. */
+data class SongWords(val lines: List<LyricLine>, val fromFile: Boolean)
+
 /** A `.lrc` file as it is written. */
 data class LrcFile(val name: String, val text: String)
 
@@ -19,8 +22,11 @@ object Lyrics {
     private val offset = Regex("""^\[offset:\s*([+-]?\d{1,9})\s*\]""", RegexOption.IGNORE_CASE)
     private val about = Regex("""^\[[a-zA-Z#]+:.*\]$""")
 
-    fun load(songPath: String): List<LyricLine> =
-        (raw(songPath)?.text ?: embedded(songPath))?.let { parse(it) }.orEmpty()
+    fun load(songPath: String): SongWords {
+        val file = raw(songPath)
+        val text = file?.text ?: embedded(songPath)
+        return SongWords(text?.let { parse(it) }.orEmpty(), file != null)
+    }
 
     private fun embedded(path: String): String? = when (path.substringAfterLast('.').lowercase()) {
         "mp3" -> Id3Art.lyrics(path)
