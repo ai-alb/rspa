@@ -125,6 +125,28 @@ object Art {
                 ?.also { covers.put("${key(song)}_$px", it) }
         }
 
+    /** The cover as stored and decoded large, for the whole-cover view. */
+    class Original(val bytes: ByteArray, val bitmap: Bitmap)
+
+    /** The embedded picture if one decodes, else the folder's. Not cached: it can be large. */
+    suspend fun original(song: Song): Original? = withContext(Dispatchers.IO) {
+        val stored = readers.asSequence().map { it.second(song.path) } +
+            sequence { yield(FolderArt.picture(song.path)) }
+        stored.filterNotNull()
+            .mapNotNull { bytes -> decodeWithin(bytes, LARGEST_SIDE)?.let { Original(bytes, it) } }
+            .firstOrNull()
+    }
+
+    /** Halves the picture until no side is over [side]. */
+    private fun decodeWithin(bytes: ByteArray, side: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > side) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }
+
     private fun saved(file: File): Bitmap? = if (file.isFile) BitmapFactory.decodeFile(file.path) else null
 
     /** A failed write only means the cover is read from the song again next time. */
@@ -202,4 +224,5 @@ object Art {
     }
 
     private const val ROW_DECODES = 4
+    private const val LARGEST_SIDE = 4096
 }

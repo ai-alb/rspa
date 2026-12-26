@@ -237,20 +237,6 @@ private fun Corners(modifier: Modifier) {
     }
 }
 
-/** The cover alone on black. A tap or Back closes it. */
-@Composable
-private fun WholeCover(song: Song, onClose: () -> Unit) {
-    val context = LocalContext.current
-    val cover by produceState(Art.cachedFull(song, 1080), song.id) { value = Art.full(context, song, 1080) }
-    BackHandler(onBack = onClose)
-    Box(
-        Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { onClose() } },
-        contentAlignment = Alignment.Center,
-    ) {
-        cover?.let { Image(it.asImageBitmap(), "Album art", Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth) }
-    }
-}
-
 @Composable
 private fun Rule() {
     Spacer(Modifier.height(shot(34f)))
