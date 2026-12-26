@@ -75,6 +75,8 @@ fun Label(
     size: TextUnit = 14.sp,
     color: Color = Color.White,
     bold: Boolean = false,
+    medium: Boolean = false,
+    spacing: TextUnit = TextUnit.Unspecified,
     lines: Int = 1,
     lineHeight: TextUnit = TextUnit.Unspecified,
     overflow: TextOverflow = TextOverflow.Ellipsis,
@@ -88,7 +90,12 @@ fun Label(
             color = color,
             fontSize = size,
             lineHeight = lineHeight,
-            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = when {
+                bold -> FontWeight.Bold
+                medium -> FontWeight.Medium
+                else -> FontWeight.Normal
+            },
+            letterSpacing = spacing,
             textDecoration = decoration,
             textAlign = align ?: TextAlign.Unspecified,
         ),

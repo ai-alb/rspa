@@ -83,7 +83,7 @@ fun PlaylistMenuLayer(
                 list.name,
                 Modifier.padding(start = shot(63f), top = shot(55f), bottom = shot(30f)),
                 size = shotText(48f),
-                bold = true,
+                medium = true,
             )
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = shot(24f))) {
                 MenuItem(Icons.OpenNew, "Export as .M3U file", onClick = item {
@@ -91,8 +91,10 @@ fun PlaylistMenuLayer(
                     saveNow = true
                 })
                 MenuItem(Icons.Edit, "Rename playlist", onClick = item { box.rename = list.id })
-                MenuItem(Icons.PlaylistAdd, "Edit playlist", onClick = item { onEdit(list.id) })
+                // The playlist's own page has its Edit button instead.
+                if (!onPage) MenuItem(Icons.Edit, "Edit playlist", onClick = item { onEdit(list.id) })
                 MenuItem(Icons.Remove, "Remove playlist", onClick = item { box.remove = list.id })
+                MenuItem(Icons.Shortcut, "Add shortcut to HomeScreen", onClick = item { later(context) })
                 MenuDivider()
                 if (!onPage) {
                     MenuItem(Icons.Shuffle, "Shuffle and play", onClick = item {
@@ -102,6 +104,7 @@ fun PlaylistMenuLayer(
                         }
                     })
                 }
+                MenuItem(Icons.AdvancedShuffle, "Advanced shuffle", onClick = item { later(context) })
                 MenuItem(Icons.Play, "Play", onClick = item {
                     if (ids.isNotEmpty()) {
                         Playback.play(ids, 0, list.name)
@@ -114,6 +117,8 @@ fun PlaylistMenuLayer(
                 MenuItem(Icons.Queue, "Add to a queue", onClick = item { ToQueue.ask(songs.map { it.id }) })
                 MenuItem(Icons.PlaylistAdd, "Add to playlists", onClick = item { ToPlaylists.ask(songs.map { it.path }) })
                 MenuDivider(inset = 63f)
+                MenuItem(Icons.Edit, "Edit tags", onClick = item { later(context) })
+                MenuItem(Icons.Speed, "Play speed and Pitch", onClick = item { later(context) })
                 MenuItem(Icons.Share, "Share", onClick = item { share(context, songs) })
                 MenuDivider(inset = 63f)
                 MenuItem(

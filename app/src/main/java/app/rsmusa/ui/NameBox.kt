@@ -43,7 +43,7 @@ fun NameBox(
             title,
             Modifier.padding(start = shot(63f), top = shot(60f), bottom = shot(40f)),
             size = shotText(48f),
-            bold = true,
+            medium = true,
         )
         BasicTextField(
             state = text,
@@ -77,6 +77,7 @@ fun BoxButton(name: String, onClick: () -> Unit) = BoxButton(name, true, onClick
 @Composable
 fun BoxButton(name: String, on: Boolean, onClick: () -> Unit) {
     Box(Modifier.clickable(enabled = on, onClick = onClick).padding(horizontal = shot(50f), vertical = shot(36f))) {
-        Label(name, size = shotText(36f), color = if (on) Green else Green.copy(alpha = 0.4f), bold = true)
+        val color = if (on) Green else Green.copy(alpha = 0.4f)
+        Label(name, size = shotText(36f), color = color, medium = true, spacing = shotText(2f))
     }
 }

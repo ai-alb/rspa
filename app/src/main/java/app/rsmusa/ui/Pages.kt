@@ -374,7 +374,16 @@ private fun OwnPlaylistPage(
                     PlaylistActions(
                         edit = { onEditing(true) },
                         more = { box.menu = list.id },
-                        drop = { Playlists.take(list.id, setOf(it.path)) },
+                        // Taking out the only song takes the playlist away too.
+                        drop = { song ->
+                            val now = Playlists.all.value.firstOrNull { it.id == list.id }
+                            if (now?.paths == listOf(song.path)) {
+                                Playlists.remove(list.id)
+                                onBack()
+                            } else {
+                                Playlists.take(list.id, setOf(song.path))
+                            }
+                        },
                     )
                 }
             }

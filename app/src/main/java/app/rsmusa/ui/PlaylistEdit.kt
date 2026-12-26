@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -133,15 +135,27 @@ fun PlaylistEdit(
         }
         if (more) {
             val close = { more = false }
-            Popup(close) {
-                MenuItem(Icons.Sort, "Sort listed songs") {
-                    close()
-                    sorting = true
-                }
-                MenuItem(Icons.SelectAll, "Select multiple") {
-                    close()
-                    save()
-                    onSelect()
+            BackHandler(onBack = close)
+            // A small list under the button, the page not darkened.
+            Box(Modifier.fillMaxSize().noSwipe().pointerInput(Unit) { detectTapGestures { close() } }) {
+                Column(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .safeDrawingPadding()
+                        .padding(top = shot(20f), end = shot(20f))
+                        .width(shot(712f))
+                        .background(Sheet, RoundedCornerShape(shot(14f)))
+                        .padding(vertical = shot(20f)),
+                ) {
+                    MenuItem(Icons.Sort, "Sort listed songs") {
+                        close()
+                        sorting = true
+                    }
+                    MenuItem(Icons.SelectAll, "Select multiple") {
+                        close()
+                        save()
+                        onSelect()
+                    }
                 }
             }
         }

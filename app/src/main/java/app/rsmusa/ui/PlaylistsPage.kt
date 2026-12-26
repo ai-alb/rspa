@@ -82,7 +82,7 @@ fun PlaylistsPage(
                 Modifier.padding(start = shot(41f), top = shot(40f), bottom = shot(30f)),
                 size = shotText(37f),
                 color = Green,
-                bold = true,
+                medium = true,
             )
             for (playlist in playlists) {
                 Row(
@@ -96,12 +96,11 @@ fun PlaylistsPage(
                         Image(Icons.Playlists, null, Modifier.fillMaxSize())
                     }
                     Label(playlist.name, Modifier.weight(1f).padding(start = shot(55f)), size = shotText(48f))
-                    Label("${playlist.paths.size}", Modifier.padding(horizontal = shot(41f)), size = shotText(36f), color = Grey)
                 }
             }
-            Outlined("+  New Playlist") { naming = true }
+            Outlined("New Playlist", plus = true) { naming = true }
             Box(Modifier.padding(vertical = shot(48f)).fillMaxWidth().height(shot(2f)).background(RowLine))
-            Outlined("External playlists") { later(context) }
+            Outlined("External playlists", color = Grey) { later(context) }
         }
         if (state.message != null) {
             Label(state.message, Modifier.padding(horizontal = shot(41f)), color = Color(0xFFFF8080), lines = 2)
@@ -129,15 +128,26 @@ fun PlaylistsPage(
     }
 }
 
+/** A button with a thin frame, as under the playlists and in the add box; [plus] puts a green + first. */
 @Composable
-private fun Outlined(name: String, onClick: () -> Unit) {
-    Box(
-        Modifier
+fun Outlined(
+    name: String,
+    modifier: Modifier = Modifier,
+    plus: Boolean = false,
+    color: Color = Color.White,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier
             .padding(start = shot(41f))
             .border(shot(3f), RowLine, RoundedCornerShape(shot(14f)))
             .clickable(onClick = onClick)
             .padding(horizontal = shot(44f), vertical = shot(28f)),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Label(name, size = shotText(36f), bold = true)
+        if (plus) {
+            Label("+", Modifier.padding(end = shot(36f)), size = shotText(48f), color = Green, medium = true)
+        }
+        Label(name, size = shotText(36f), color = color, medium = true, spacing = shotText(2f))
     }
 }

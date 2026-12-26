@@ -278,9 +278,21 @@ private fun SongMenu(
                     Toast.makeText(context, said, Toast.LENGTH_SHORT).show()
                 }
             }
+            // A playlist's song has its own rows here, in this order.
+            if (onDrop != null) MenuItem(Icons.Preview, "Preview", start, soon)
             MenuItem(Icons.Edit, "Edit tags", start, soon)
             MenuItem(Icons.FolderMove, "Move to a folder", start, soon)
-            MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
+            if (onDrop != null) {
+                MenuItem(Icons.Cutter, "Audio cutter", start, soon)
+                MenuItem(Icons.Ringtone, "Set as ringtone", start, soon)
+                MenuItem(Icons.Speed, "Play speed and Pitch", start, soon)
+                MenuItem(Icons.Share, "Share", start) {
+                    close()
+                    share(context, listOf(song))
+                }
+            } else {
+                MenuItem(Icons.FolderCopy, "Copy to a folder", start, soon)
+            }
             MenuItem(Icons.Delete, "Delete permanently", start) {
                 close()
                 askDelete(context, listOf(song))
