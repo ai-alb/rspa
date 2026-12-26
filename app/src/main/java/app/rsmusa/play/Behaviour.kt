@@ -16,6 +16,9 @@ object Behaviour {
     private const val RESUME_AFTER_DISCONNECT_ONLY = "resume_after_disconnect_only"
     private const val RESUME_ON_BLUETOOTH = "resume_on_bluetooth"
     private const val RESUME_ON_WIRED = "resume_on_wired"
+    private const val SHUFFLE_BELOW = "shuffle_below"
+    private const val RANDOMIZE_BELOW = "randomize_below"
+    private const val MERGE_QUEUES = "merge_queues"
 
     private lateinit var prefs: SharedPreferences
 
@@ -44,6 +47,16 @@ object Behaviour {
     var resumeOnWired by mutableStateOf(false)
         private set
 
+    /** Shuffle mode, and Randomize, leave what is before the current song as it is. */
+    var shuffleBelow by mutableStateOf(false)
+        private set
+    var randomizeBelow by mutableStateOf(false)
+        private set
+
+    /** Playing a list again adds to its queue instead of replacing it. */
+    var mergeQueues by mutableStateOf(false)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("behaviour", Context.MODE_PRIVATE)
         pauseOnDisconnect = prefs.getBoolean(PAUSE_ON_DISCONNECT, true)
@@ -54,6 +67,24 @@ object Behaviour {
         resumeAfterDisconnectOnly = prefs.getBoolean(RESUME_AFTER_DISCONNECT_ONLY, false)
         resumeOnBluetooth = prefs.getBoolean(RESUME_ON_BLUETOOTH, false)
         resumeOnWired = prefs.getBoolean(RESUME_ON_WIRED, false)
+        shuffleBelow = prefs.getBoolean(SHUFFLE_BELOW, false)
+        randomizeBelow = prefs.getBoolean(RANDOMIZE_BELOW, false)
+        mergeQueues = prefs.getBoolean(MERGE_QUEUES, false)
+    }
+
+    fun useShuffleBelow(on: Boolean) {
+        shuffleBelow = on
+        prefs.edit().putBoolean(SHUFFLE_BELOW, on).apply()
+    }
+
+    fun useRandomizeBelow(on: Boolean) {
+        randomizeBelow = on
+        prefs.edit().putBoolean(RANDOMIZE_BELOW, on).apply()
+    }
+
+    fun useMergeQueues(on: Boolean) {
+        mergeQueues = on
+        prefs.edit().putBoolean(MERGE_QUEUES, on).apply()
     }
 
     /** The player is told by [Playback.setPauseOnDisconnect]. */

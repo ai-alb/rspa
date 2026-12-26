@@ -29,6 +29,8 @@ abstract class QueueEdits {
     protected var queueVersion = 0
     /** The song after which playing stops, once. Not saved. */
     protected var stopAfter: Long? = null
+    /** Counts picks of a queue, so that a merge still being read gives way to a newer one. */
+    private var picks = 0
 
     /** Fills the player afresh around the current song. */
     protected abstract fun load(positionMs: Long, start: Boolean)
@@ -40,10 +42,43 @@ abstract class QueueEdits {
 
     /**
      * Makes [ids] the queue called [name] and starts the song at [index]. The queue that was
-     * current is kept under its own name.
+     * current is kept under its own name. If the settings say so, a queue that already has the
+     * name is added to instead of replaced.
      */
     fun play(ids: LongArray, index: Int, name: String = "Queue") {
         if (index !in ids.indices) return
+        val pick = ++picks
+        val target = if (Behaviour.mergeQueues) Queues.find(name) else null
+        if (target == null) {
+            replace(ids, index, name)
+            return
+        }
+        val loaded = queue
+        if (target == Queues.current && loaded != null) {
+            merge(loaded.ids, ids, index, name)
+            return
+        }
+        val store = Queues.store(target)
+        disk.launch {
+            val saved = store.read()
+            withContext(Dispatchers.Main) {
+                if (pick == picks) merge(saved?.first, ids, index, name)
+            }
+        }
+    }
+
+    /** As [replace], with the songs of [old] kept ahead of the ones it does not have yet. */
+    private fun merge(old: LongArray?, ids: LongArray, index: Int, name: String) {
+        if (old == null) {
+            replace(ids, index, name)
+            return
+        }
+        val have = old.toHashSet()
+        val all = old + ids.filter { it !in have }
+        replace(all, all.indexOf(ids[index]), name)
+    }
+
+    private fun replace(ids: LongArray, index: Int, name: String) {
         into(name)
         val q = PlayQueue(ids, IntArray(ids.size) { it }, index)
         if (shuffle) q.shuffle(true)
@@ -58,7 +93,9 @@ abstract class QueueEdits {
         if (ids.isEmpty()) return
         shuffle = false
         prefs.edit().putBoolean("shuffle", false).apply()
-        play(ids, 0, name)
+        // Never merged: that would break the order given.
+        picks++
+        replace(ids, 0, name)
     }
 
     /** Turns shuffle on and plays [ids] from a random song. */
@@ -90,6 +127,7 @@ abstract class QueueEdits {
     /** Goes over to the queue [id], paused where it was left. */
     fun switchTo(id: Long) {
         if (id == Queues.current) return
+        picks++
         keepPlace()
         player.pause()
         player.stop()

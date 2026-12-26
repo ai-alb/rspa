@@ -60,6 +60,16 @@ private val BACK_CHOICES = listOf(
     "If not in 'Now playing' tab then go there, otherwise exit the app",
 )
 
+private const val SHUFFLE_TITLE = "When I turn on the 'Shuffle mode'..."
+private val SHUFFLE_CHOICES = listOf("Shuffle all songs in each queue", "Only shuffle songs below the currently playing song")
+
+private const val RANDOMIZE_TITLE = "When I select 'Randomize' sort-option for a queue..."
+private val RANDOMIZE_CHOICES = listOf("Shuffle all songs in that queue", "Only shuffle songs below the currently playing song")
+
+private const val SAME_NAME_TITLE =
+    "When a queue with the same name as the source (playlist/album/artist/folder/genre) already exists..."
+private val SAME_NAME_CHOICES = listOf("Replace existing queue with the source", "Merge existing queue with the source")
+
 /** Where Back leads from [at], or null out of the settings. */
 private fun above(at: SettingsAt): SettingsAt? = when (at) {
     SettingsAt.TOP -> null
@@ -167,6 +177,9 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
                 Behaviour.confirmExit,
                 Behaviour::useConfirmExit,
             )
+            PairRow(SHUFFLE_TITLE, SHUFFLE_CHOICES, Behaviour.shuffleBelow, Behaviour::useShuffleBelow)
+            PairRow(RANDOMIZE_TITLE, RANDOMIZE_CHOICES, Behaviour.randomizeBelow, Behaviour::useRandomizeBelow)
+            PairRow(SAME_NAME_TITLE, SAME_NAME_CHOICES, Behaviour.mergeQueues, Behaviour::useMergeQueues)
         }
         SettingsAt.FOLDERS_TAB -> FolderSettings(back)
         SettingsAt.ALBUMS_TAB -> AlbumSettings(back)
@@ -175,6 +188,15 @@ fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClos
         SettingsAt.TO_SCAN -> FolderPicker(onClose = back)
         SettingsAt.EXCLUDED -> FolderPicker(excluded = true, onClose = back)
     }
+}
+
+/** A row that opens a box with two choices; [second] says which of them holds. */
+@Composable
+private fun PairRow(title: String, choices: List<String>, second: Boolean, onPick: (Boolean) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val chosen = if (second) 1 else 0
+    SettingRow(title, choices[chosen]) { open = true }
+    if (open) ChoiceBox(title, choices, chosen, { onPick(it == 1) }) { open = false }
 }
 
 /** A row of the first page: icon and name. */

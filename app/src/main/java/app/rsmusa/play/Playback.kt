@@ -239,7 +239,7 @@ object Playback : QueueEdits() {
         shuffle = !shuffle
         prefs.edit().putBoolean("shuffle", shuffle).apply()
         queue?.let {
-            it.shuffle(shuffle)
+            if (shuffle && Behaviour.shuffleBelow) it.shuffleBelow() else it.shuffle(shuffle)
             rewindow()
             saveQueue()
         }

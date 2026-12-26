@@ -127,6 +127,13 @@ class PlayQueue(val ids: LongArray, var order: IntArray, var at: Int) {
         at = if (toStart) 0 else order.indexOf(current)
     }
 
+    /** Mixes only what plays after the current song. */
+    fun shuffleBelow() {
+        if (size == 0) return
+        val rest = order.copyOfRange(at + 1, size).also { it.shuffle() }
+        rest.copyInto(order, at + 1)
+    }
+
     /** Mixes the order, keeping the current song first, or restores the list order. */
     fun shuffle(on: Boolean) {
         if (size == 0) return

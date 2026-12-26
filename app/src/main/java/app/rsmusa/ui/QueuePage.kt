@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
+import app.rsmusa.play.Behaviour
 import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 import app.rsmusa.play.Queues
@@ -267,9 +268,10 @@ fun QueuePage(
                     return@SortBox
                 }
                 val before = Playback.queued()
+                val keep = if (Behaviour.randomizeBelow) state.place else -1
                 val byId = library?.byId.orEmpty()
                 scope.launch {
-                    val places = withContext(Dispatchers.Default) { queueOrder(before, byId, choice) }
+                    val places = withContext(Dispatchers.Default) { queueOrder(before, byId, choice, keep) }
                     Playback.arrange(before, places)
                 }
             }) { sorting = false }

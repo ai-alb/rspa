@@ -7,13 +7,13 @@ val QUEUE_SORTS: List<String> = listOf("Randomize", "Reverse") + SONG_SORTS + "A
 
 /**
  * The places of the queue [ids] (in play order) in the order [choice] asks for. Songs that are
- * gone from the phone keep their order at the end.
+ * gone from the phone keep their order at the end. Randomize leaves the places up to [keep] alone.
  */
-fun queueOrder(ids: LongArray, byId: Map<Long, Song>, choice: Int): IntArray {
+fun queueOrder(ids: LongArray, byId: Map<Long, Song>, choice: Int, keep: Int = -1): IntArray {
     val found = ids.indices.filter { byId[ids[it]] != null }
     val gone = ids.indices.filter { byId[ids[it]] == null }
     val ordered = when (choice) {
-        0 -> found.shuffled()
+        0 -> found.filter { it <= keep } + found.filter { it > keep }.shuffled()
         1 -> found.asReversed()
         else -> {
             // A song may be in the queue more than once: hand its places out one at a time.
