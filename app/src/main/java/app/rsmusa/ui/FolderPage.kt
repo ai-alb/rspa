@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
@@ -108,28 +110,51 @@ fun FolderPage(
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        Row(
-            Modifier.fillMaxWidth().height(shot(136f)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ShotButton(Icons.Back, "Back", 80f, onBack)
-            Label(heading ?: title(folder), Modifier.weight(1f), size = shotText(47f), bold = true)
-            ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
-        }
         val total = remember(own) { own?.sumOf { it.durationMs } ?: 0L }
-        Summary(own?.size ?: 0, total)
-        Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-        Row(
-            Modifier.fillMaxWidth().height(shot(141f)).padding(bottom = shot(10f)),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ShotButton(Icons.Shuffle, "Shuffle", 68f) { Playback.shuffleAll(ids) }
-            ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
-            ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
+        val name = heading ?: title(folder)
+        val head = remember(folder) { HeadScroll() }
+        head.keep = with(LocalDensity.current) { shot(138f).roundToPx() }
+        Box {
+            Column(Modifier.scrollsAway(head)) {
+                Row(
+                    Modifier.fillMaxWidth().height(shot(136f)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ShotButton(Icons.Back, "Back", 80f, onBack)
+                    Label(name, Modifier.weight(1f), size = shotText(47f), bold = true)
+                    ShotButton(Icons.Gear, "Settings", 54f) { settings = true }
+                }
+                Summary(own?.size ?: 0, total)
+                Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
+                Row(
+                    Modifier.fillMaxWidth().height(shot(141f)).padding(bottom = shot(10f)),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ShotButton(Icons.Shuffle, "Shuffle", 68f) { Playback.shuffleAll(ids) }
+                    ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
+                    ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
+                }
+            }
+            // Covers what is left of the head once it has scrolled away.
+            if (head.small) {
+                Column(Modifier.fillMaxWidth().height(shot(138f)).background(Color.Black)) {
+                    Row(
+                        Modifier.fillMaxWidth().height(shot(136f)),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ShotButton(Icons.Back, "Back", 80f, onBack)
+                        Label(name, Modifier.weight(1f), size = shotText(37f), bold = true)
+                        ShotButton(Icons.Shuffle, "Shuffle", 68f) { Playback.shuffleAll(ids) }
+                        ShotButton(Icons.Sort, "Sort", 69f) { sorting = true }
+                        ShotButton(Icons.MoreBox, "More", 73f) { menus.list = true }
+                    }
+                    Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
+                }
+            }
         }
         val reveal = rememberReveal()
-        Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal)) {
+        Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal).nestedScroll(head)) {
             if (list == null || list.isEmpty()) {
                 Label(
                     if (list == null) "Loading\u2026" else "No songs found",
@@ -173,17 +198,17 @@ fun FolderPage(
                         }
                     }
                 }
-                val name = remember(list, byFile) { { i: Int -> if (byFile) list[i].fileName else list[i].title } }
+                val entry = remember(list, byFile) { { i: Int -> if (byFile) list[i].fileName else list[i].title } }
                 Scrollbar(
                     listState,
                     list.size,
                     reveal,
                     Modifier.align(Alignment.CenterEnd),
-                    name.takeIf { sorted.choice / 2 <= 1 },
+                    entry.takeIf { sorted.choice / 2 <= 1 },
                     boxEnd = 44f + STRIP_PIXELS + 12f,
                 )
                 if (strip) {
-                    LetterStrip(listState, list.size, reveal, sorted.choice % 2 == 1, name, selectionSpace(selection))
+                    LetterStrip(listState, list.size, reveal, sorted.choice % 2 == 1, entry, selectionSpace(selection))
                 }
             }
         }
