@@ -35,7 +35,7 @@ object TagRules {
         private set
 
     /** Which words win where a song has both: those in its tag, or its `.lrc` file. */
-    var embeddedFirst by mutableStateOf(true)
+    var embeddedFirst by mutableStateOf(false)
         private set
 
     var folderPictures by mutableIntStateOf(ALWAYS)
@@ -58,7 +58,7 @@ object TagRules {
     fun init(context: Context) {
         prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
         autoScan = prefs.getBoolean(AUTO_SCAN, true)
-        embeddedFirst = prefs.getBoolean(EMBEDDED_FIRST, true)
+        embeddedFirst = prefs.getBoolean(EMBEDDED_FIRST, false)
         folderPictures = prefs.getInt(FOLDER_PICTURES, ALWAYS)
         albumMerge = prefs.getInt(ALBUM_MERGE, 0)
         hideNow = prefs.getBoolean(HIDE_NOW, false)

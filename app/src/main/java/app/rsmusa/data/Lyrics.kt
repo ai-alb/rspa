@@ -35,9 +35,11 @@ object Lyrics {
     fun load(songPath: String, preferFile: Boolean): SongWords {
         val file = raw(songPath)
         val own = embedded(songPath)
-        val fromFile = file != null && (preferFile || own == null)
+        // A blank file does not stand in the way of the words in the tag.
+        val written = file != null && file.text.isNotBlank()
+        val fromFile = file != null && (own == null || preferFile && written)
         val text = if (fromFile) file.text else own
-        return SongWords(text?.let { parse(it) }.orEmpty(), fromFile, file != null && own != null)
+        return SongWords(text?.let { parse(it) }.orEmpty(), fromFile, written && own != null)
     }
 
     fun embedded(path: String): String? = when (path.substringAfterLast('.').lowercase()) {
