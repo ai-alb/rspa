@@ -62,9 +62,22 @@ private enum class AlbumSort(val title: String) {
     DURATION("Duration"),
     MODIFIED("Date updated"),
     ARTIST("Artist"),
+    // The saved choice counts places in this list: new ones go at the end.
+    YEAR("Year"),
+    ALBUM_ARTIST("Album-Artist"),
+    COMPOSER("Composer"),
 }
 
-private val ALBUM_SORTS: List<String> = AlbumSort.entries.flatMap { directions(it.title) }
+/** The fields in the order the sort box shows them. */
+private val SHOWN = listOf(
+    AlbumSort.NAME, AlbumSort.COUNT, AlbumSort.DURATION, AlbumSort.YEAR, AlbumSort.MODIFIED,
+    AlbumSort.ARTIST, AlbumSort.ALBUM_ARTIST, AlbumSort.COMPOSER,
+)
+
+private val ALBUM_SORTS: List<String> = SHOWN.flatMap { directions(it.title) }
+
+/** The saved choice each row of [ALBUM_SORTS] stands for. */
+private val ALBUM_CHOICES: List<Int> = SHOWN.flatMap { listOf(it.ordinal * 2, it.ordinal * 2 + 1) }
 
 /** The last list made, so that coming back to the tab does not start from an empty page. */
 private var made: Pair<Songs, List<Album>>? = null
@@ -95,6 +108,14 @@ private fun sortAlbums(list: List<Album>, choice: Int): List<Album> {
         AlbumSort.MODIFIED -> list.sortedBy { it.modified }
         AlbumSort.ARTIST -> list.sortedWith(
             compareBy<Album, Any>(nameOrder()) { it.songs.first().artist },
+        )
+        // An album's year is that of its newest song.
+        AlbumSort.YEAR -> list.sortedBy { album -> album.songs.maxOf { it.year } }
+        AlbumSort.ALBUM_ARTIST -> list.sortedWith(
+            compareBy<Album, Any>(nameOrder()) { it.songs.first().albumArtist },
+        )
+        AlbumSort.COMPOSER -> list.sortedWith(
+            compareBy<Album, Any>(nameOrder()) { it.songs.first().composer },
         )
     }
     return if (choice % 2 == 0) up else up.asReversed()
@@ -180,8 +201,8 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
             bar()
         }
         if (sorting) {
-            SortBox("Sort albums by\u2026", ALBUM_SORTS, choice, {
-                setChoice(it)
+            SortBox("Sort albums by\u2026", ALBUM_SORTS, ALBUM_CHOICES.indexOf(choice), {
+                setChoice(ALBUM_CHOICES[it])
                 listState.requestScrollToItem(0)
             }) { sorting = false }
         }
