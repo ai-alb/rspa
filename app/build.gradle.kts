@@ -14,8 +14,8 @@ android {
         applicationId = "app.rsmusa"
         minSdk = 36
         targetSdk = 36
-        versionCode = 108
-        versionName = "1.8"
+        versionCode = 109
+        versionName = "1.9"
     }
     signingConfigs {
         if (keystorePath != null) {

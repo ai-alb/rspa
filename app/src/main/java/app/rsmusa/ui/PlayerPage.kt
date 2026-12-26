@@ -143,7 +143,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
                     }
                     Spacer(Modifier.weight(1f))
                 }
-                Titles(song, state.message)
+                Titles(song, state.message, still = sleepOpen)
                 Actions(
                     state,
                     onInfo = { infoFor = song },
@@ -176,7 +176,7 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
 }
 
 @Composable
-private fun Titles(song: Song?, message: String?) {
+private fun Titles(song: Song?, message: String?, still: Boolean) {
     val openTag = LocalOpenTag.current
     val year by produceState("", song?.id, song?.modified) {
         value = ""
@@ -186,10 +186,10 @@ private fun Titles(song: Song?, message: String?) {
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Label(song?.shownTitle ?: "Nothing playing", scrollingLine(), size = 18.sp, bold = true)
+        Label(song?.shownTitle ?: "Nothing playing", scrollingLine(still), size = 18.sp, bold = true)
         @Composable
         fun link(tag: TagLink) =
-            Modifier.clickable { if (song != null) openTag(tag, song) }.then(scrollingLine())
+            Modifier.clickable { if (song != null) openTag(tag, song) }.then(scrollingLine(still))
         Label(song?.artist ?: "", link(TagLink.ARTIST), color = Grey)
         val album = song?.album ?: ""
         val line = if (album.isEmpty() || year.isEmpty()) album else "$album ($year)"
@@ -424,9 +424,10 @@ private fun VolumeCard(modifier: Modifier, onClose: () -> Unit) {
     }
 }
 
-/** A line too long for its place scrolls, and fades out at both edges. */
+/** A line too long for its place scrolls, and fades out at both edges; [still], it is cut short. */
 @Composable
-internal fun scrollingLine(): Modifier {
+internal fun scrollingLine(still: Boolean = false): Modifier {
+    if (still) return Modifier.padding(vertical = 2.dp)
     var room by remember { mutableIntStateOf(0) }
     var text by remember { mutableIntStateOf(0) }
     val edge = shot(25f)
