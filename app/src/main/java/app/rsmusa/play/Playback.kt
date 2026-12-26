@@ -323,6 +323,21 @@ object Playback {
         }
     }
 
+    /**
+     * To the neighbouring song, however far this one has played. False at an end of a queue that
+     * does not go round. Repeating one song restarts it, as the buttons do.
+     */
+    fun step(forward: Boolean): Boolean {
+        when {
+            rules.songEnd == SongEnd.ONE -> player.seekTo(0)
+            forward && (player.hasNextMediaItem() || rules.again) -> next()
+            !forward && player.hasPreviousMediaItem() -> player.seekToPreviousMediaItem()
+            !forward && rules.again -> wrapBack()
+            else -> return false
+        }
+        return true
+    }
+
     private fun wrapBack() {
         val q = queue ?: return
         val last = q.neighbour(-1, true, ::exists)

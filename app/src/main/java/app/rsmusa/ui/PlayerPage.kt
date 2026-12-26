@@ -137,18 +137,20 @@ fun PlayerPage(state: PlayState, onFolder: (String, Long) -> Unit, bar: @Composa
             .drawBehind { drawRect(Color.Black, alpha = black.value) },
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (lyrics) {
-                BackHandler { lyrics = false }
-                LyricsView(song, lyricsStyle, { styleOpen = true }, { lyrics = false }, Modifier.weight(1f).fillMaxWidth())
-            } else {
-                Spacer(Modifier.weight(1f))
-                Cover(cover, missing, state.playing, shownId == song?.id) { lyrics = true }
-                Spacer(Modifier.weight(1f))
+            SongDrag(!lyrics, Modifier.weight(1f).fillMaxWidth()) {
+                if (lyrics) {
+                    BackHandler { lyrics = false }
+                    LyricsView(song, lyricsStyle, { styleOpen = true }, { lyrics = false }, Modifier.weight(1f).fillMaxWidth())
+                } else {
+                    Spacer(Modifier.weight(1f))
+                    Cover(cover, missing, state.playing, shownId == song?.id) { lyrics = true }
+                    Spacer(Modifier.weight(1f))
+                }
+                Titles(song, state.message)
+                Actions(state, onInfo = { infoFor = song }, onMore = { moreOpen = true }) { repeatOpen = true }
+                Seek(song)
+                Transport(state) { volumeOpen = !volumeOpen }
             }
-            Titles(song, state.message)
-            Actions(state, onInfo = { infoFor = song }, onMore = { moreOpen = true }) { repeatOpen = true }
-            Seek(song)
-            Transport(state) { volumeOpen = !volumeOpen }
             bar()
         }
         if (volumeOpen) {
