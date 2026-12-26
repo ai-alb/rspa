@@ -50,8 +50,11 @@ data class Timings(
     val error: String? = null,
 )
 
-/** What a running scan has found so far; [path] is the folder last read, empty before the first. */
-data class ScanProgress(val found: Int = 0, val path: String = "")
+/**
+ * How far a running scan is: [found] of [total] files are done. [path] is the folder last read,
+ * empty before the first.
+ */
+data class ScanProgress(val found: Int = 0, val total: Int = 0, val path: String = "")
 
 @OptIn(ExperimentalCoroutinesApi::class)
 object Library {
@@ -174,7 +177,7 @@ object Library {
         val tagStart = SystemClock.elapsedRealtime()
         // Files that need no reading count as found from the start.
         val known = merged.size - pending.size
-        _scanning.value = ScanProgress(known, listed.lastOrNull()?.path.orEmpty().substringBeforeLast('/'))
+        _scanning.value = ScanProgress(known, merged.size, listed.lastOrNull()?.path.orEmpty().substringBeforeLast('/'))
         var done = 0
         try {
             for (batch in pending.chunked(BATCH)) {
@@ -184,7 +187,7 @@ object Library {
                 db.apply(read, emptyList())
                 for (song in read) merged[song.id] = song
                 done += read.size
-                _scanning.value = ScanProgress(known + done, read.last().path.substringBeforeLast('/'))
+                _scanning.value = ScanProgress(known + done, merged.size, read.last().path.substringBeforeLast('/'))
                 _timings.value = _timings.value.copy(
                     tagged = done,
                     tagMs = SystemClock.elapsedRealtime() - tagStart,

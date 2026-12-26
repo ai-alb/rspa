@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -151,7 +152,10 @@ private fun ScanBox(onSettings: () -> Unit, onClose: () -> Unit) {
 private fun ScanRunning(progress: ScanProgress, onCancel: () -> Unit, onBackground: () -> Unit) {
     val side = Modifier.padding(horizontal = shot(63f))
     Label("Scan", side.padding(top = shot(32f)), size = shotText(52f), bold = true)
-    Box(side.padding(top = shot(45f)).fillMaxWidth().height(shot(10f)).background(ScanBar))
+    val done = if (progress.total == 0) 0f else progress.found.toFloat() / progress.total
+    Box(side.padding(top = shot(45f)).fillMaxWidth().height(shot(10f)).background(ScanBar)) {
+        Box(Modifier.fillMaxWidth(done).fillMaxHeight().background(Green))
+    }
     // Two lines are kept free for a long folder, so that the buttons do not move.
     Column(side.padding(top = shot(18f)).fillMaxWidth().height(shot(140f))) {
         if (progress.path.isEmpty()) {
