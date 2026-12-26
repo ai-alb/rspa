@@ -14,8 +14,8 @@ android {
         applicationId = "app.rsmusa"
         minSdk = 36
         targetSdk = 36
-        versionCode = 246
-        versionName = "2.46"
+        versionCode = 247
+        versionName = "2.47"
         // The phone's processor kind only; the tag library ships four.
         ndk { abiFilters += "arm64-v8a" }
     }

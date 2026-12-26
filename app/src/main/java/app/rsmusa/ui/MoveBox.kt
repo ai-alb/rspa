@@ -45,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rsmusa.data.Library
+import app.rsmusa.data.Mover
 import app.rsmusa.data.Song
 import app.rsmusa.data.nameOrder
 import app.rsmusa.play.Playback
@@ -453,7 +454,7 @@ fun duplicateSong(context: Context, song: Song) {
     val app = context.applicationContext
     Library.duplicate(song) { name ->
         val said = if (name == null) "Not duplicated" else "Duplicated: $name"
-        Toast.makeText(app, said, Toast.LENGTH_LONG).show()
+        Toast.makeText(app, said + wordsNote(), Toast.LENGTH_LONG).show()
     }
 }
 
@@ -461,7 +462,7 @@ private fun copySongs(app: Context, ask: ToMove.Ask, dir: File) {
     Library.copy(ask.songs, dir) { failed ->
         ask.after()
         val said = if (failed == 0) "Done" else "$failed not copied"
-        Toast.makeText(app, said, Toast.LENGTH_SHORT).show()
+        sayDone(app, said)
     }
 }
 
@@ -471,6 +472,18 @@ private fun move(app: Context, ask: ToMove.Ask, dir: File) {
         Playback.forget(result.gone)
         ask.after()
         val said = if (result.failed == 0) "Done" else "${result.failed} not moved"
-        Toast.makeText(app, said, Toast.LENGTH_SHORT).show()
+        sayDone(app, said)
     }
+}
+
+private fun sayDone(app: Context, said: String) {
+    val words = wordsNote()
+    val length = if (words.isEmpty()) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
+    Toast.makeText(app, said + words, length).show()
+}
+
+/** Empty, or a note that some `.lrc` files stayed where they were. */
+private fun wordsNote(): String {
+    val left = Mover.takeWordsLeft()
+    return if (left == 0) "" else ". Lyrics files left behind: $left"
 }

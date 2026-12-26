@@ -3,9 +3,15 @@ package app.rsmusa.data
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Moving, copying and tidying up after a song's file. Reads and writes the disk: not for the main thread. */
 object Mover {
+    /** Words files that did not go along since [takeWordsLeft] was last asked. */
+    private val wordsLeft = AtomicInteger()
+
+    fun takeWordsLeft(): Int = wordsLeft.getAndSet(0)
+
     /**
      * Moves the file of [song] into [dir] and returns its new path, or null if it stayed where it
      * was. Nothing is overwritten. The `.lrc` file of the same name goes along; it is only copied
@@ -82,20 +88,33 @@ object Mover {
         }
     }
 
-    /** The words are worth a line in the log if they stay behind, but the song has moved. */
+    /** The song has moved even if its words stay behind; those are counted. */
     private fun lyrics(from: File, to: File, shared: Boolean) {
+        // By lower case: the phone's storage takes `.lrc` and `.LRC` for one file.
+        val left = HashSet<String>()
         for (end in LYRICS_ENDS) {
             val old = File(from.parentFile, "${from.nameWithoutExtension}.$end")
             val new = File(to.parentFile, "${to.nameWithoutExtension}.$end")
             try {
-                if (!old.isFile || new.exists()) continue
+                if (!old.isFile) continue
+                if (new.exists()) {
+                    // Other words under that name are never written over.
+                    if (!sameBytes(old, new)) left.add(end.lowercase())
+                    continue
+                }
                 // Through a temporary file: a full disk must not leave half the words.
                 if (shared) write(old, new) else transfer(old, new)
             } catch (e: IOException) {
+                left.add(end.lowercase())
             } catch (e: SecurityException) {
+                left.add(end.lowercase())
             }
         }
+        wordsLeft.addAndGet(left.size)
     }
+
+    private fun sameBytes(a: File, b: File): Boolean =
+        a.length() == b.length() && a.readBytes().contentEquals(b.readBytes())
 
     private fun transfer(from: File, to: File) {
         if (from.renameTo(to)) return
