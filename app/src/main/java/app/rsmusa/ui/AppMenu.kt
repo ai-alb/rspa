@@ -35,7 +35,7 @@ import app.rsmusa.play.PlayState
 import app.rsmusa.play.Playback
 import app.rsmusa.play.PlaybackService
 
-private enum class Open { MENU, SCAN, SETTINGS, FOLDERS }
+private enum class Open { MENU, SLEEP, SCAN, SETTINGS, FOLDERS }
 
 /** The bottom bar's menu and the boxes opened from it. [onClose] is called when all are closed. */
 @Composable
@@ -43,7 +43,14 @@ fun AppMenu(state: PlayState, onClose: () -> Unit) {
     val library by Library.songs.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(Open.MENU) }
     when (open) {
-        Open.MENU -> MenuList(state, onScan = { open = Open.SCAN }, onSettings = { open = Open.SETTINGS }, onClose)
+        Open.MENU -> MenuList(
+            state,
+            onSleep = { open = Open.SLEEP },
+            onScan = { open = Open.SCAN },
+            onSettings = { open = Open.SETTINGS },
+            onClose = onClose,
+        )
+        Open.SLEEP -> SleepBox(onClose)
         Open.SCAN -> ScanBox(onSettings = { open = Open.SETTINGS }, onClose)
         Open.SETTINGS -> SettingsDialog(state, library, onPick = { open = Open.FOLDERS }, onClose = onClose)
         Open.FOLDERS -> library?.let { songs -> FolderPicker(songs, onClose) }
@@ -51,7 +58,13 @@ fun AppMenu(state: PlayState, onClose: () -> Unit) {
 }
 
 @Composable
-private fun MenuList(state: PlayState, onScan: () -> Unit, onSettings: () -> Unit, onClose: () -> Unit) {
+private fun MenuList(
+    state: PlayState,
+    onSleep: () -> Unit,
+    onScan: () -> Unit,
+    onSettings: () -> Unit,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val soon = { later(context) }
@@ -69,7 +82,7 @@ private fun MenuList(state: PlayState, onScan: () -> Unit, onSettings: () -> Uni
                     .padding(vertical = shot(20f)),
             ) {
                 val start = 54f
-                MenuItem(Icons.Sleep, "Sleep timer", start, soon)
+                MenuItem(Icons.Sleep, "Sleep timer", start, onSleep)
                 MenuItem(Icons.Scan, "Scan", start, onScan)
                 MenuItem(Icons.Gear, "Settings", start, onSettings)
                 MenuItem(Icons.InfoFull, "Help and info", start, soon)
