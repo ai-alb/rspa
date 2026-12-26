@@ -233,12 +233,12 @@ fun SongRow(
                 NoArt()
             }
             if (selected) {
-                Image(Icons.Check, "Selected", Modifier.align(Alignment.Center).size(shot(96f)))
+                PickedMark(Modifier.fillMaxSize())
             }
         }
         Column(Modifier.weight(1f).padding(start = shot(27f))) {
             val words = tint ?: Color.White
-            Label(song.title, size = shotText(42f), color = words, bold = tint != null, lineHeight = shotText(50f))
+            Label(song.shownTitle, size = shotText(42f), color = words, bold = tint != null, lineHeight = shotText(50f))
             Label(song.artist, size = small, color = words, lineHeight = smallLine)
             Row {
                 Label(song.album, Modifier.weight(1f), size = small, color = words, lineHeight = smallLine)
@@ -341,6 +341,12 @@ private fun SettingsDialog(state: PlayState, library: Songs?, onPick: () -> Unit
                     Library.chooseFolders(true, Library.chosenFolders)
                     onPick()
                 }
+            }
+            Label("Song names", size = 16.sp, bold = true)
+            val context = LocalContext.current
+            Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Choice("Title", !SongNames.files) { SongNames.show(context, false) }
+                Choice("File name", SongNames.files) { SongNames.show(context, true) }
             }
             Label("Audio offload", size = 16.sp, bold = true)
             Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

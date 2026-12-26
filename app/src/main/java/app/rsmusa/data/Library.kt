@@ -2,7 +2,6 @@ package app.rsmusa.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.icu.text.Collator
 import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -162,7 +161,7 @@ object Library {
     }
 
     private fun sorted(songs: Collection<Song>): List<Song> {
-        val collator = Collator.getInstance()
+        val collator = nameOrder()
         val keyed = songs.map { collator.getCollationKey(it.title) to it }
         return keyed.sortedBy { it.first }.map { it.second }
     }

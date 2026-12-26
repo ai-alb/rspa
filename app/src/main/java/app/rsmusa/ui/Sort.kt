@@ -1,7 +1,6 @@
 package app.rsmusa.ui
 
 import android.content.Context
-import android.icu.text.Collator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -10,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import app.rsmusa.data.Song
+import app.rsmusa.data.nameOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -88,6 +88,6 @@ private fun sortSongs(list: List<Song>, choice: Int): List<Song> {
 
 /** Sorted by the words [text] gives, as the phone's language orders them. Equal ones stay in title order. */
 private fun byText(list: List<Song>, text: (Song) -> String): List<Song> {
-    val collator = Collator.getInstance()
+    val collator = nameOrder()
     return list.map { collator.getCollationKey(text(it)) to it }.sortedBy { it.first }.map { it.second }
 }

@@ -1,6 +1,8 @@
 package app.rsmusa.data
 
 import android.content.ContentUris
+import android.icu.text.Collator
+import android.icu.text.RuleBasedCollator
 import android.net.Uri
 import android.provider.MediaStore
 
@@ -20,3 +22,6 @@ data class Song(
     val uri: Uri
         get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
 }
+
+/** The phone language's order for names, with numbers compared by value: "2" before "10". */
+fun nameOrder(): Collator = Collator.getInstance().also { (it as? RuleBasedCollator)?.numericCollation = true }

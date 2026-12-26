@@ -37,6 +37,7 @@ import app.rsmusa.data.Art
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
 import app.rsmusa.data.Songs
+import app.rsmusa.data.nameOrder
 import app.rsmusa.play.PlayState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -78,14 +79,14 @@ private fun musicFolders(songs: Songs): List<MusicFolder> {
         val shown = card + path.removePrefix(root).replace("/", " \u203a ")
         val stamp = own.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified }
         MusicFolder(path, name, shown, own, stamp, own.size, own.sumOf { it.durationMs }, own.maxOf { it.modified })
-    }.sortedWith(compareBy<MusicFolder, String>(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.path })
+    }.sortedWith(compareBy<MusicFolder, Any>(nameOrder()) { it.name }.thenBy { it.path })
 }
 
 /** [list], already in name order, sorted as [choice] says. Equal ones stay in name order. */
 private fun sortFolders(list: List<MusicFolder>, choice: Int): List<MusicFolder> {
     val up = when (FolderSort.entries.getOrElse(choice / 2) { FolderSort.NAME }) {
         FolderSort.NAME -> list
-        FolderSort.PATH -> list.sortedWith(compareBy<MusicFolder, String>(String.CASE_INSENSITIVE_ORDER) { it.path })
+        FolderSort.PATH -> list.sortedWith(compareBy<MusicFolder, Any>(nameOrder()) { it.path })
         FolderSort.COUNT -> list.sortedBy { it.count }
         FolderSort.DURATION -> list.sortedBy { it.durationMs }
         FolderSort.MODIFIED -> list.sortedBy { it.modified }

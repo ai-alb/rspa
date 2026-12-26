@@ -41,7 +41,8 @@ import kotlinx.coroutines.withContext
 fun matches(song: Song, query: String): Boolean =
     song.title.contains(query, ignoreCase = true) ||
         song.album.contains(query, ignoreCase = true) ||
-        song.artist.contains(query, ignoreCase = true)
+        song.artist.contains(query, ignoreCase = true) ||
+        SongNames.files && song.fileName.contains(query, ignoreCase = true)
 
 /** [list] cut down to what [match]es [query], off the main thread. All of it for a blank query. */
 @Composable

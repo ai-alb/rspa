@@ -40,6 +40,7 @@ import app.rsmusa.data.Art
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
 import app.rsmusa.data.Songs
+import app.rsmusa.data.nameOrder
 import app.rsmusa.play.PlayState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -75,7 +76,7 @@ private fun albumsOf(songs: Songs): List<Album> =
         val (id, name) = key
         val stamp = own.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified }
         Album(id, name, own, stamp, own.sumOf { it.durationMs }, own.maxOf { it.modified })
-    }.sortedWith(compareBy<Album, String>(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.id })
+    }.sortedWith(compareBy<Album, Any>(nameOrder()) { it.name }.thenBy { it.id })
 
 /** [list], already in name order, sorted as [choice] says. Equal ones stay in name order. */
 private fun sortAlbums(list: List<Album>, choice: Int): List<Album> {
@@ -85,7 +86,7 @@ private fun sortAlbums(list: List<Album>, choice: Int): List<Album> {
         AlbumSort.DURATION -> list.sortedBy { it.durationMs }
         AlbumSort.MODIFIED -> list.sortedBy { it.modified }
         AlbumSort.ARTIST -> list.sortedWith(
-            compareBy<Album, String>(String.CASE_INSENSITIVE_ORDER) { it.songs.first().artist },
+            compareBy<Album, Any>(nameOrder()) { it.songs.first().artist },
         )
     }
     return if (choice % 2 == 0) up else up.asReversed()

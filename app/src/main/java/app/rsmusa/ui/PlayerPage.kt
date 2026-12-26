@@ -177,7 +177,7 @@ private fun Titles(song: Song?, message: String?) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val scroll = Modifier.padding(vertical = 2.dp).basicMarquee(iterations = Int.MAX_VALUE)
-        Label(song?.title ?: "Nothing playing", scroll, size = 18.sp, bold = true)
+        Label(song?.shownTitle ?: "Nothing playing", scroll, size = 18.sp, bold = true)
         Label(song?.artist ?: "", scroll, color = Grey)
         Label(song?.album ?: "", scroll, color = Grey)
         if (message != null) Label(message, color = Color(0xFFFF8080), lines = 2)
