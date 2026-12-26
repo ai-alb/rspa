@@ -39,7 +39,7 @@ import app.rsmusa.play.PlaybackService
 
 private val ScanBar = Color(0xFF3A5F46)
 
-private enum class Open { MENU, SLEEP, SCAN, SETTINGS, FOLDERS, EXCLUDED }
+private enum class Open { MENU, SLEEP, SCAN, SETTINGS, LIBRARY_SETTINGS, FOLDERS, EXCLUDED }
 
 /** The bottom bar's menu and the boxes opened from it. [onClose] is called when all are closed. */
 @Composable
@@ -55,12 +55,13 @@ fun AppMenu(state: PlayState, onClose: () -> Unit) {
         )
         Open.SLEEP -> SleepBox(onClose)
         Open.SCAN -> ScanBox(
-            onSettings = { open = Open.SETTINGS },
+            onSettings = { open = Open.LIBRARY_SETTINGS },
             onFolders = { open = Open.FOLDERS },
             onExcluded = { open = Open.EXCLUDED },
             onClose = onClose,
         )
-        Open.SETTINGS -> SettingsDialog(state, onPick = { open = Open.FOLDERS }, onClose = onClose)
+        Open.SETTINGS -> MainSettings(state, SettingsAt.TOP, onScan = { open = Open.SCAN }, onClose = onClose)
+        Open.LIBRARY_SETTINGS -> MainSettings(state, SettingsAt.LIBRARY, onScan = { open = Open.SCAN }, onClose = onClose)
         Open.FOLDERS -> FolderPicker(onClose = onClose)
         Open.EXCLUDED -> FolderPicker(excluded = true, onClose = onClose)
     }

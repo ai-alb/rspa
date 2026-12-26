@@ -58,7 +58,7 @@ object Playback : QueueEdits() {
                 .build(),
             true,
         )
-        player.setHandleAudioBecomingNoisy(true)
+        player.setHandleAudioBecomingNoisy(Behaviour.pauseOnDisconnect)
         player.setWakeMode(C.WAKE_MODE_LOCAL)
         applyOffload()
         applyRules()
@@ -381,6 +381,11 @@ object Playback : QueueEdits() {
         prefs.edit().putBoolean("offload", on).apply()
         applyOffload()
         publish()
+    }
+
+    fun setPauseOnDisconnect(on: Boolean) {
+        Behaviour.usePauseOnDisconnect(on)
+        player.setHandleAudioBecomingNoisy(on)
     }
 
     private fun applyOffload() {

@@ -1,0 +1,186 @@
+package app.rsmusa.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import app.rsmusa.play.Behaviour
+import app.rsmusa.play.PlayState
+import app.rsmusa.play.Playback
+
+/** The pages of the settings. */
+enum class SettingsAt(val title: String) {
+    TOP("Settings"),
+    INTERFACE("Interface"),
+    AUDIO("Audio"),
+    LIBRARY("Song library and tags"),
+    HEADSET("Headset, Bluetooth and speakers"),
+    ADVANCED("Advanced"),
+    FOLDERS_TAB("Folders"),
+    ALBUMS_TAB("Albums"),
+    ARTISTS_TAB("Artists"),
+    GENRES_TAB("Genres"),
+    TO_SCAN("Folders to scan"),
+    EXCLUDED("Excluded folders"),
+}
+
+/** Where Back leads from [at], or null out of the settings. */
+private fun above(at: SettingsAt): SettingsAt? = when (at) {
+    SettingsAt.TOP -> null
+    SettingsAt.INTERFACE, SettingsAt.AUDIO, SettingsAt.LIBRARY, SettingsAt.HEADSET, SettingsAt.ADVANCED -> SettingsAt.TOP
+    SettingsAt.FOLDERS_TAB, SettingsAt.ALBUMS_TAB, SettingsAt.ARTISTS_TAB, SettingsAt.GENRES_TAB -> SettingsAt.INTERFACE
+    SettingsAt.TO_SCAN, SettingsAt.EXCLUDED -> SettingsAt.LIBRARY
+}
+
+/** The app's settings, laid out as the reference app's. */
+@Composable
+fun MainSettings(state: PlayState, start: SettingsAt, onScan: () -> Unit, onClose: () -> Unit) {
+    var at by rememberSaveable { mutableStateOf(start) }
+    val back: () -> Unit = {
+        val up = above(at)
+        // Opened on a page further down: Back leaves from there.
+        if (up != null && at != start) {
+            at = up
+        } else {
+            onClose()
+        }
+    }
+    when (at) {
+        SettingsAt.TOP -> SettingsPage(at.title, back) {
+            MenuRow(Icons.Palette, "Interface") { at = SettingsAt.INTERFACE }
+            MenuRow(Icons.VolumeUp, "Audio") { at = SettingsAt.AUDIO }
+            MenuRow(Icons.Genre, "Song library and tags") { at = SettingsAt.LIBRARY }
+            MenuRow(Icons.Headphones, "Headset, Bluetooth and speakers") { at = SettingsAt.HEADSET }
+            MenuRow(Icons.AppSettings, "Advanced") { at = SettingsAt.ADVANCED }
+        }
+        SettingsAt.INTERFACE -> SettingsPage(at.title, back) {
+            Section("Individual tab\u2019s settings")
+            SettingRow("Folders") { at = SettingsAt.FOLDERS_TAB }
+            SettingRow("Albums") { at = SettingsAt.ALBUMS_TAB }
+            SettingRow("Artists") { at = SettingsAt.ARTISTS_TAB }
+            SettingRow("Genres") { at = SettingsAt.GENRES_TAB }
+        }
+        SettingsAt.AUDIO -> SettingsPage(at.title, back) {
+            OptionRow("Audio offload", "Saves battery while the screen is off", state.offload, Playback::setOffload)
+        }
+        SettingsAt.LIBRARY -> SettingsPage(at.title, back) {
+            Section("Song library")
+            SettingRow("Folders to scan") { at = SettingsAt.TO_SCAN }
+            SettingRow("Excluded folders") { at = SettingsAt.EXCLUDED }
+            Divider()
+            Section("Scan")
+            SettingRow("Scan", onClick = onScan)
+        }
+        SettingsAt.HEADSET -> SettingsPage(at.title, back) {
+            Section("Pause when disconnect")
+            OptionRow(
+                "Pause when disconnect",
+                "Pause music when headset, speaker or bluetooth is disconnected",
+                Behaviour.pauseOnDisconnect,
+                Playback::setPauseOnDisconnect,
+            )
+        }
+        SettingsAt.ADVANCED -> SettingsPage(at.title, back) {
+            val context = LocalContext.current
+            CheckRow(
+                "Stop playing music and close the app when the app is swiped and removed from recent apps",
+                Behaviour.stopOnSwipe,
+                Behaviour::useStopOnSwipe,
+            )
+            CheckRow("Instead of showing title of the songs, Show their file-names everywhere", SongNames.files) {
+                SongNames.show(context, it)
+            }
+        }
+        SettingsAt.FOLDERS_TAB -> FolderSettings(back)
+        SettingsAt.ALBUMS_TAB -> AlbumSettings(back)
+        SettingsAt.ARTISTS_TAB -> ArtistSettings(back)
+        SettingsAt.GENRES_TAB -> GenreSettings(back)
+        SettingsAt.TO_SCAN -> FolderPicker(onClose = back)
+        SettingsAt.EXCLUDED -> FolderPicker(excluded = true, onClose = back)
+    }
+}
+
+/** A row of the first page: icon and name. */
+@Composable
+private fun MenuRow(icon: ImageVector, title: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(shot(141f)).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(icon, null, Modifier.padding(start = shot(45f)).size(shot(55f)), colorFilter = ColorFilter.tint(Grey))
+        Label(title, Modifier.padding(start = shot(92f)), size = shotText(42f))
+    }
+}
+
+@Composable
+private fun Section(name: String) {
+    Label(
+        name,
+        Modifier.padding(start = shot(192f), top = shot(40f), bottom = shot(20f)),
+        size = shotText(34f),
+        color = Green,
+        bold = true,
+    )
+}
+
+@Composable
+private fun Divider() {
+    Box(Modifier.fillMaxWidth().padding(top = shot(24f)).height(shot(2f)).background(Color(0xFF2A2A2A)))
+}
+
+/** A setting that is on or off: name, what it does, switch. */
+@Composable
+private fun OptionRow(title: String, about: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .padding(start = shot(192f), end = shot(54f), top = shot(30f), bottom = shot(30f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TitleAndAbout(title, about, Modifier.weight(1f).padding(end = shot(60f)))
+        Switch(on)
+    }
+}
+
+/** A setting that is on or off, with a box to tick. */
+@Composable
+private fun CheckRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = on, role = Role.Checkbox, onValueChange = onChange)
+            .padding(start = shot(192f), end = shot(70f), top = shot(40f), bottom = shot(40f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Label(title, Modifier.weight(1f).padding(end = shot(60f)), size = shotText(37f), color = Grey, lines = 5)
+        CheckMark(on)
+    }
+}
+
+@Composable
+private fun TitleAndAbout(title: String, about: String, modifier: Modifier) {
+    Column(modifier) {
+        Label(title, size = shotText(42f), lines = 2)
+        Label(about, size = shotText(34f), color = Grey, lines = 4)
+    }
+}

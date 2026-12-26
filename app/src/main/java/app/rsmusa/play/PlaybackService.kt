@@ -1,7 +1,10 @@
+@file:androidx.annotation.OptIn(UnstableApi::class)
+
 package app.rsmusa.play
 
 import android.app.PendingIntent
 import android.content.Intent
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.rsmusa.ui.MainActivity
@@ -26,6 +29,11 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Else playing goes on, and a service that is not playing stops.
+        if (Behaviour.stopOnSwipe) pauseAllPlayersAndStopSelf() else super.onTaskRemoved(rootIntent)
+    }
 
     override fun onDestroy() {
         // The player belongs to Playback and lives as long as the process.

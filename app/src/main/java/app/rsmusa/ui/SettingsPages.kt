@@ -195,7 +195,7 @@ fun GenreSettings(onClose: () -> Unit) {
 
 /** A page over the whole tab, bottom bar included. Back closes it. */
 @Composable
-private fun SettingsPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun SettingsPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onClose)
     Column(
         Modifier
@@ -220,7 +220,7 @@ private fun SettingsPage(title: String, onClose: () -> Unit, content: @Composabl
 }
 
 @Composable
-private fun SettingRow(title: String, value: String? = null, enabled: Boolean = true, onClick: () -> Unit) {
+fun SettingRow(title: String, value: String? = null, enabled: Boolean = true, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -246,15 +246,21 @@ private fun SwitchRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Label(title, Modifier.weight(1f).padding(end = shot(60f)), size = shotText(37f), color = Grey, lines = 4)
-        Box(Modifier.width(shot(80f)).height(shot(52f)), contentAlignment = Alignment.CenterStart) {
-            Box(Modifier.fillMaxWidth().height(shot(37f)).background(if (on) TrackOn else TrackOff, CircleShape))
-            Box(
-                Modifier
-                    .offset(x = shot(if (on) 28f else 0f))
-                    .size(shot(52f))
-                    .background(if (on) Green else Grey, CircleShape),
-            )
-        }
+        Switch(on)
+    }
+}
+
+/** The switch of the screenshot. */
+@Composable
+fun Switch(on: Boolean) {
+    Box(Modifier.width(shot(80f)).height(shot(52f)), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().height(shot(37f)).background(if (on) TrackOn else TrackOff, CircleShape))
+        Box(
+            Modifier
+                .offset(x = shot(if (on) 28f else 0f))
+                .size(shot(52f))
+                .background(if (on) Green else Grey, CircleShape),
+        )
     }
 }
 
