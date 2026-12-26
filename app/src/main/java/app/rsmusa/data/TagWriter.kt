@@ -2,11 +2,15 @@ package app.rsmusa.data
 
 import android.content.Context
 import android.os.ParcelFileDescriptor
+import com.kyant.taglib.Picture
 import com.kyant.taglib.PropertyMap
 import com.kyant.taglib.TagLib
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+
+/** A new cover for a file; a null [picture] takes the pictures out. */
+class CoverEdit(val picture: ByteArray?, val mime: String = "")
 
 /**
  * Reads and writes the tags inside a song file, through TagLib. Reads and writes the disk: not for
@@ -28,9 +32,15 @@ object TagWriter {
 
     /**
      * Writes [changes] into the file at [path]; an empty value takes the tag out, other tags stay.
+     * A [cover] takes the place of all pictures in the file.
      * Returns the tags the file then has, or null if it was left as it was. One call at a time.
      */
-    fun save(context: Context, path: String, changes: Map<String, String>): Map<String, String>? {
+    fun save(
+        context: Context,
+        path: String,
+        changes: Map<String, String>,
+        cover: CoverEdit? = null,
+    ): Map<String, String>? {
         recover(context)
         val dir = File(context.filesDir, DIR)
         val backup = File(dir, "backup")
@@ -47,7 +57,7 @@ object TagWriter {
             val named = File(dir, "path.part")
             named.writeText(path)
             if (!named.renameTo(mark)) throw IOException("the copy could not be noted")
-            write(file, changes)
+            write(file, changes, cover)
         } catch (e: IOException) {
             ErrorLog.add("tags not saved: $path", e)
             null
@@ -96,17 +106,14 @@ object TagWriter {
         }
     }
 
-    private fun write(file: File, changes: Map<String, String>): Map<String, String>? {
+    private fun write(file: File, changes: Map<String, String>, cover: CoverEdit?): Map<String, String>? {
         val before = properties(file) ?: return null
         val map = PropertyMap(before)
         for ((name, value) in changes) {
             if (value.isEmpty()) map.remove(name) else map[name] = arrayOf(value)
         }
-        // TagLib closes the descriptor it is given.
-        val done = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE).use {
-            TagLib.savePropertyMap(it.dup().detachFd(), map)
-        }
-        if (!done) return null
+        if (changes.isNotEmpty() && !writing(file) { TagLib.savePropertyMap(it, map) }) return null
+        if (cover != null && !putCover(file, cover)) return null
         val after = properties(file)?.mapValues { joined(it.value) } ?: return null
         val wrong = changes.filter { (name, value) -> !same(name, value, after[name].orEmpty()) }
         if (wrong.isNotEmpty()) {
@@ -114,6 +121,24 @@ object TagWriter {
             return null
         }
         return after
+    }
+
+    /** TagLib closes the descriptor it is given. */
+    private fun writing(file: File, save: (Int) -> Boolean): Boolean =
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE).use { save(it.dup().detachFd()) }
+
+    /** Writes the cover and reads it back. */
+    private fun putCover(file: File, cover: CoverEdit): Boolean {
+        val bytes = cover.picture
+        val pictures: Array<Picture> =
+            if (bytes == null) emptyArray() else arrayOf(Picture(bytes, "", "Front Cover", cover.mime))
+        if (!writing(file) { TagLib.savePictures(it, pictures) }) return false
+        val got = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use {
+            TagLib.getMetadata(it.dup().detachFd(), true)?.pictures
+        } ?: return false
+        val kept = if (bytes == null) got.isEmpty() else got.any { it.data.contentEquals(bytes) }
+        if (!kept) ErrorLog.add("cover not kept by this file: ${file.path}")
+        return kept
     }
 
     private fun properties(file: File): PropertyMap? =

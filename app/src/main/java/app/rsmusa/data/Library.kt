@@ -265,16 +265,16 @@ object Library {
     }
 
     /**
-     * Writes [changes] into the tags of [song] and reads the library afresh. [onDone] runs on the
+     * Writes [changes] into the tags of [song], and its [cover] if one is given, and reads the library afresh. [onDone] runs on the
      * main thread and is told whether the file took them.
      */
-    fun retag(song: Song, changes: Map<String, String>, onDone: (Boolean) -> Unit) {
+    fun retag(song: Song, changes: Map<String, String>, cover: CoverEdit?, onDone: (Boolean) -> Unit) {
         _moving.value = "Saving\u2026"
         scope.launch {
             var done = false
             scanLock.lock()
             try {
-                val tags = TagWriter.save(context, song.path, changes)
+                val tags = TagWriter.save(context, song.path, changes, cover)
                 if (tags != null) {
                     done = true
                     index(listOf(song.path))

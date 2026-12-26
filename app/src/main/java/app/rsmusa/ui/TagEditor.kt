@@ -1,6 +1,7 @@
 package app.rsmusa.ui
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -47,6 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import app.rsmusa.data.Art
+import app.rsmusa.data.CoverEdit
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
 import app.rsmusa.data.TagWriter
@@ -125,6 +127,10 @@ fun TagEditor() {
 private fun Page(context: Context, song: Song, tags: Map<String, String>) {
     val fields = remember { FIELDS.map { TextFieldState(tags[it.first].orEmpty()) } }
     val cover by produceState(Art.cachedFull(song, COVER_PX)) { value = Art.full(context, song, COVER_PX) }
+    // What the check mark is to do with the picture, if anything.
+    var newCover by remember { mutableStateOf<CoverEdit?>(null) }
+    var preview by remember { mutableStateOf<Bitmap?>(null) }
+    var changing by remember { mutableStateOf(false) }
 
     /** Only the fields typed in: the others are left exactly as the file has them. */
     fun changes(): Map<String, String> = buildMap {
@@ -135,16 +141,17 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
     }
 
     fun leave() {
-        if (changes().isEmpty()) ToEdit.done() else ToConfirm.ask("Discard changes?", ToEdit::done)
+        if (changes().isEmpty() && newCover == null) ToEdit.done() else ToConfirm.ask("Discard changes?", ToEdit::done)
     }
 
     fun save() {
         val changed = changes()
+        val picture = newCover
         ToEdit.done()
-        if (changed.isEmpty()) return
+        if (changed.isEmpty() && picture == null) return
         val app = context.applicationContext
         val resume = Playback.hold(song.id)
-        Library.retag(song, changed) { done ->
+        Library.retag(song, changed, picture) { done ->
             Playback.reread(song.id, resume)
             Toast.makeText(app, if (done) "Done" else "Not saved", Toast.LENGTH_SHORT).show()
         }
@@ -177,13 +184,16 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
                     .background(Color(0xFF333333)),
                 contentAlignment = Alignment.Center,
             ) {
-                val art = cover
+                val art = if (newCover == null) cover else preview
                 if (art != null) {
                     Image(art.asImageBitmap(), "Album art", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(shot(46f))) {
-                    CoverButton(Icons.Edit, "Change album art") { later(context) }
-                    CoverButton(Icons.Delete, "Remove album art") { later(context) }
+                    CoverButton(Icons.Edit, "Change album art") { changing = true }
+                    CoverButton(Icons.Delete, "Remove album art") {
+                        preview = null
+                        newCover = CoverEdit(null)
+                    }
                 }
             }
             Box(
@@ -204,6 +214,13 @@ private fun Page(context: Context, song: Song, tags: Map<String, String>) {
             Spacer(Modifier.height(shot(10f)))
             FIELDS.forEachIndexed { i, (_, name) -> TagField(name, fields[i]) }
         }
+    }
+    if (changing) {
+        val take = { picked: PickedCover ->
+            preview = picked.preview
+            newCover = picked.edit
+        }
+        CoverChangeBox(take) { changing = false }
     }
 }
 
