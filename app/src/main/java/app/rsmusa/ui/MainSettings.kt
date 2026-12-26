@@ -44,6 +44,7 @@ enum class SettingsAt(val title: String) {
     LIBRARY("Song library and tags"),
     HEADSET("Headset, Bluetooth and speakers"),
     ADVANCED("Advanced"),
+    QUEUES_TAB("Queues"),
     NOW_PLAYING("Now playing"),
     FOLDERS_TAB("Folders"),
     ALBUMS_TAB("Albums"),
@@ -95,7 +96,7 @@ private const val ALPHANUMERIC_ABOUT =
 private fun above(at: SettingsAt): SettingsAt? = when (at) {
     SettingsAt.TOP -> null
     SettingsAt.INTERFACE, SettingsAt.AUDIO, SettingsAt.LIBRARY, SettingsAt.HEADSET, SettingsAt.ADVANCED -> SettingsAt.TOP
-    SettingsAt.NOW_PLAYING, SettingsAt.FOLDERS_TAB, SettingsAt.ALBUMS_TAB, SettingsAt.ARTISTS_TAB, SettingsAt.GENRES_TAB -> SettingsAt.INTERFACE
+    SettingsAt.QUEUES_TAB, SettingsAt.NOW_PLAYING, SettingsAt.FOLDERS_TAB, SettingsAt.ALBUMS_TAB, SettingsAt.ARTISTS_TAB, SettingsAt.GENRES_TAB -> SettingsAt.INTERFACE
     SettingsAt.TO_SCAN, SettingsAt.EXCLUDED -> SettingsAt.LIBRARY
     SettingsAt.SHUFFLE, SettingsAt.IGNORE_WORDS -> SettingsAt.ADVANCED
 }
@@ -137,6 +138,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 SettingRow("Arrange tabs", "Arrange tabs, or enable/disable them") { arrange = true }
                 Divider()
                 Section("Individual tab\u2019s settings")
+                SettingRow("Queues") { at = SettingsAt.QUEUES_TAB }
                 SettingRow("Now playing") { at = SettingsAt.NOW_PLAYING }
                 SettingRow("Folders") { at = SettingsAt.FOLDERS_TAB }
                 SettingRow("Albums") { at = SettingsAt.ALBUMS_TAB }
@@ -310,6 +312,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
             Section("Show/hide/customize")
             for (option in NowPlayingLook.options) OptionRow(option.title, null, option.on, option::use)
         }
+        SettingsAt.QUEUES_TAB -> QueueTabSettings(back)
         SettingsAt.FOLDERS_TAB -> FolderSettings(back)
         SettingsAt.ALBUMS_TAB -> AlbumSettings(back)
         SettingsAt.ARTISTS_TAB -> ArtistSettings(back)

@@ -9,6 +9,11 @@ import androidx.compose.runtime.setValue
 
 /** What the gear of a tab changes. Saved. */
 object TabSettings {
+    private const val QUEUE_ART = "queue_art"
+    private const val QUEUE_SWIPE = "queue_swipe"
+    private const val QUEUE_SEARCH = "queue_search"
+    private const val QUEUE_CONFIRM = "queue_confirm"
+    private const val QUEUE_OTHERS = "queue_others"
     private const val FOLDER_SEARCH = "folder_search"
     private const val FOLDER_TREE = "folder_tree"
     private const val MAIN_FOLDER = "main_folder"
@@ -81,8 +86,25 @@ object TabSettings {
     var artistKind by mutableIntStateOf(0)
         private set
 
+    /** The Queues page's switches. */
+    var queueArt by mutableStateOf(true)
+        private set
+    var queueSwipe by mutableStateOf(true)
+        private set
+    var queueSearch by mutableStateOf(true)
+        private set
+    var queueConfirm by mutableStateOf(true)
+        private set
+    var queueRemoveOthers by mutableStateOf(true)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
+        queueArt = prefs.getBoolean(QUEUE_ART, true)
+        queueSwipe = prefs.getBoolean(QUEUE_SWIPE, true)
+        queueSearch = prefs.getBoolean(QUEUE_SEARCH, true)
+        queueConfirm = prefs.getBoolean(QUEUE_CONFIRM, true)
+        queueRemoveOthers = prefs.getBoolean(QUEUE_OTHERS, true)
         folderSearch = prefs.getBoolean(FOLDER_SEARCH, true)
         albumSearch = prefs.getBoolean(ALBUM_SEARCH, true)
         folderTree = prefs.getBoolean(FOLDER_TREE, false)
@@ -99,6 +121,31 @@ object TabSettings {
         artistInfo = prefs.getInt(ARTIST_INFO, 0)
         genreInfo = prefs.getInt(GENRE_INFO, 0)
         artistAlbumSort = prefs.getInt(ARTIST_ALBUM_SORT, 0)
+    }
+
+    fun showQueueArt(on: Boolean) {
+        queueArt = on
+        prefs.edit().putBoolean(QUEUE_ART, on).apply()
+    }
+
+    fun useQueueSwipe(on: Boolean) {
+        queueSwipe = on
+        prefs.edit().putBoolean(QUEUE_SWIPE, on).apply()
+    }
+
+    fun showQueueSearch(on: Boolean) {
+        queueSearch = on
+        prefs.edit().putBoolean(QUEUE_SEARCH, on).apply()
+    }
+
+    fun useQueueConfirm(on: Boolean) {
+        queueConfirm = on
+        prefs.edit().putBoolean(QUEUE_CONFIRM, on).apply()
+    }
+
+    fun showQueueRemoveOthers(on: Boolean) {
+        queueRemoveOthers = on
+        prefs.edit().putBoolean(QUEUE_OTHERS, on).apply()
     }
 
     fun showFolderSearch(on: Boolean) {

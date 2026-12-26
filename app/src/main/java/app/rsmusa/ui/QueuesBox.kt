@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -167,8 +168,10 @@ fun QueuesBox(onClose: () -> Unit) {
                 }
             }
         }
-        Row(Modifier.height(shot(150f)), verticalAlignment = Alignment.CenterVertically) {
-            BoxButton("REMOVE ALL OTHER QUEUES", queues.size > 1) { others = true }
+        if (TabSettings.queueRemoveOthers) {
+            Row(Modifier.height(shot(150f)), verticalAlignment = Alignment.CenterVertically) {
+                BoxButton("REMOVE ALL OTHER QUEUES", queues.size > 1) { others = true }
+            }
         }
     }
     queues.firstOrNull { it.id == renaming }?.let { queue ->
@@ -189,7 +192,14 @@ fun QueuesBox(onClose: () -> Unit) {
 
 @Composable
 fun RemoveQueueBox(id: Long, onClose: () -> Unit) {
-    Confirm("Are you sure you want to remove this queue?", onClose) { Playback.removeQueue(id) }
+    if (TabSettings.queueConfirm) {
+        Confirm("Are you sure you want to remove this queue?", onClose) { Playback.removeQueue(id) }
+    } else {
+        LaunchedEffect(id) {
+            onClose()
+            Playback.removeQueue(id)
+        }
+    }
 }
 
 @Composable

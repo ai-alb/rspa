@@ -68,6 +68,22 @@ private val FOLDER_INFO = listOf(
 /** The choices for the rows of artists and genres. */
 private val GROUP_INFO = FOLDER_INFO + "Year"
 
+/** The settings of the Queues page. */
+@Composable
+fun QueueTabSettings(onClose: () -> Unit) {
+    SettingsPage("Queues", onClose) {
+        SwitchRow("Show album arts", TabSettings.queueArt, TabSettings::showQueueArt)
+        SwitchRow("Swipe right to remove", TabSettings.queueSwipe, TabSettings::useQueueSwipe)
+        SwitchRow("Quick search box", TabSettings.queueSearch, TabSettings::showQueueSearch)
+        SwitchRow("Confirm before removing any queue", TabSettings.queueConfirm, TabSettings::useQueueConfirm)
+        SwitchRow(
+            "In queue-select dialog, Show an option to remove all other queues except the currently playing queue",
+            TabSettings.queueRemoveOthers,
+            TabSettings::showQueueRemoveOthers,
+        )
+    }
+}
+
 /** The settings of the Folders tab. */
 @Composable
 fun FolderSettings(onClose: () -> Unit) {

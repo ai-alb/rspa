@@ -213,15 +213,17 @@ fun QueuePage(
                 Label(state.message, Modifier.padding(horizontal = shot(41f)), color = Color(0xFFFF8080), lines = 2)
             }
             Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-            SearchLine(
-                "Search in this queue\u2026",
-                104f,
-                list,
-                { entry, words -> matches(entry.song, words) },
-                { FoundSong(it.song) },
-                { pointer.point(it.place) },
-                Modifier.fillMaxWidth(),
-            )
+            if (TabSettings.queueSearch) {
+                SearchLine(
+                    "Search in this queue\u2026",
+                    104f,
+                    list,
+                    { entry, words -> matches(entry.song, words) },
+                    { FoundSong(it.song) },
+                    { pointer.point(it.place) },
+                    Modifier.fillMaxWidth(),
+                )
+            }
             bar()
         }
         SelectionLayer(selection, list.map { it.song }.distinctBy { it.id }, onPlayer, Playback::removeAll)
@@ -407,7 +409,10 @@ private fun QueueList(
                         QueueRow(
                             entry.song,
                             current = entry.place == current,
-                            modifier = fade(entry),
+                            modifier = swipeRemove(TabSettings.queueSwipe && !selection.active) {
+                                Playback.remove(entry.place, entry.song.id)
+                            }.then(fade(entry)),
+                            art = TabSettings.queueArt,
                             selected = entry.song.id in selection.ids,
                             picking = selection.active,
                             onMenu = { onMenu(entry) },
@@ -426,6 +431,7 @@ private fun QueueList(
                 onMenu = {},
                 onLongClick = {},
                 onClick = {},
+                art = TabSettings.queueArt,
             )
         }
     }

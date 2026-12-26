@@ -230,6 +230,8 @@ fun SongRow(
     gap: Float = 44f,
     /** A number shown over the duration: how often the song was played. */
     badge: Int? = null,
+    /** False leaves the cover out and moves the words left. */
+    art: Boolean = true,
     onMenu: () -> Unit,
     onLongClick: () -> Unit,
     onClick: () -> Unit,
@@ -237,11 +239,13 @@ fun SongRow(
     val context = LocalContext.current
     val coverSize = shot(131f)
     val px = with(LocalDensity.current) { coverSize.roundToPx() }
-    val art by produceState(Art.cached(song) to Art.missing(song), song.id, song.modified) {
-        val found = Art.thumbnail(context, song, px)
-        value = found to (found == null)
+    val loaded by produceState(Art.cached(song) to Art.missing(song), song.id, song.modified, art) {
+        if (art) {
+            val found = Art.thumbnail(context, song, px)
+            value = found to (found == null)
+        }
     }
-    val (cover, missing) = art
+    val (cover, missing) = loaded
     val small = shotText(33f)
     val smallLine = shotText(42f)
     val press = remember { MutableInteractionSource() }
@@ -266,20 +270,22 @@ fun SongRow(
             .padding(start = shot(start), end = shot(end)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(coverSize).background(Panel)) {
-            if (cover != null) {
-                Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            } else if (missing) {
-                NoArt()
-            }
-            if (picking) {
-                PickBox(Modifier.fillMaxSize())
-            }
-            if (selected) {
-                PickedMark(Modifier.fillMaxSize())
+        if (art) {
+            Box(Modifier.size(coverSize).background(Panel)) {
+                if (cover != null) {
+                    Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                } else if (missing) {
+                    NoArt()
+                }
+                if (picking) {
+                    PickBox(Modifier.fillMaxSize())
+                }
+                if (selected) {
+                    PickedMark(Modifier.fillMaxSize())
+                }
             }
         }
-        Box(Modifier.weight(1f).padding(start = shot(27f))) {
+        Box(Modifier.weight(1f).padding(start = if (art) shot(27f) else 0.dp)) {
             Column {
                 val words = tint ?: Color.White
                 Label(
