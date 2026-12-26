@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import app.rsmusa.data.listedAlbumArtist
 import app.rsmusa.data.Library
 import app.rsmusa.data.Song
 import app.rsmusa.data.SortTag
@@ -39,7 +40,7 @@ private const val RANDOM = -1
 enum class ShuffleBy(val label: String, val inside: String, private val start: SongSort?, val key: (Song) -> Any) {
     ALBUMS("Shuffle albums", "album", SongSort.TRACK, { albumKey(it) }),
     ARTISTS("Shuffle artists", "artist", SongSort.ALBUM, { it.artist }),
-    ALBUM_ARTISTS("Shuffle album-artists", "album-artist", SongSort.ALBUM, { it.albumArtist }),
+    ALBUM_ARTISTS("Shuffle album-artists", "album-artist", SongSort.ALBUM, { it.listedAlbumArtist }),
     COMPOSERS("Shuffle composers", "composer", SongSort.ALBUM, { it.composer }),
     GENRES("Shuffle genres", "genre", null, { it.genre }),
     FOLDERS("Shuffle folders", "folder", SongSort.TITLE, { it.path.substringBeforeLast('/') }),

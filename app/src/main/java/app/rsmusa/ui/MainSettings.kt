@@ -46,6 +46,7 @@ enum class SettingsAt(val title: String) {
     HEADSET("Headset, Bluetooth and speakers"),
     ADVANCED("Advanced"),
     HIDE_EXTRA("Hide extra things from tags"),
+    LIBRARY_MORE("Advanced"),
     QUEUES_TAB("Queues"),
     NOW_PLAYING("Now playing"),
     FOLDERS_TAB("Folders"),
@@ -120,7 +121,7 @@ private fun above(at: SettingsAt): SettingsAt? = when (at) {
     SettingsAt.QUEUES_TAB, SettingsAt.NOW_PLAYING, SettingsAt.FOLDERS_TAB, SettingsAt.ALBUMS_TAB, SettingsAt.ARTISTS_TAB, SettingsAt.GENRES_TAB,
     SettingsAt.PLAYLISTS_TAB,
     -> SettingsAt.INTERFACE
-    SettingsAt.TO_SCAN, SettingsAt.EXCLUDED, SettingsAt.HIDE_EXTRA -> SettingsAt.LIBRARY
+    SettingsAt.TO_SCAN, SettingsAt.EXCLUDED, SettingsAt.HIDE_EXTRA, SettingsAt.LIBRARY_MORE -> SettingsAt.LIBRARY
     SettingsAt.SHUFFLE, SettingsAt.IGNORE_WORDS -> SettingsAt.ADVANCED
 }
 
@@ -214,6 +215,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 SettingRow("Folders to scan") { at = SettingsAt.TO_SCAN }
                 SettingRow("Excluded folders") { at = SettingsAt.EXCLUDED }
                 SettingRow("Exclude small duration files") { short = true }
+                SettingRow(SettingsAt.LIBRARY_MORE.title) { at = SettingsAt.LIBRARY_MORE }
                 Divider()
                 Section("Scan")
                 SettingRow("Scan") { scan = true }
@@ -424,6 +426,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
         SettingsAt.EXCLUDED -> FolderPicker(excluded = true, onClose = back)
         SettingsAt.SHUFFLE -> ShuffleSettings(back)
         SettingsAt.HIDE_EXTRA -> HideExtraSettings(at.title, back)
+        SettingsAt.LIBRARY_MORE -> LibraryMoreSettings(at.title, back)
         SettingsAt.IGNORE_WORDS -> IgnoreWordsSettings(at.title, back)
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.listedAlbumArtist
 import app.rsmusa.data.NameOrder
 import app.rsmusa.data.Song
 import app.rsmusa.data.SortTag
@@ -150,7 +151,7 @@ fun sortSongs(list: List<Song>, choice: Int, stats: Map<String, Stat> = Stats.al
         SongSort.ARTIST -> byText(list, SortTag.ARTIST) { it.artist }
         SongSort.DURATION -> list.sortedBy { it.durationMs }
         SongSort.MODIFIED -> list.sortedBy { it.modified }
-        SongSort.ALBUM_ARTIST -> byText(list, SortTag.ALBUM_ARTIST) { it.albumArtist }
+        SongSort.ALBUM_ARTIST -> byText(list, SortTag.ALBUM_ARTIST) { it.listedAlbumArtist }
         SongSort.COMPOSER -> byText(list, SortTag.COMPOSER) { it.composer }
         SongSort.GENRE -> byText(list, null) { it.genre }
         SongSort.TRACK -> list.sortedBy { it.track }

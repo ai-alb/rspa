@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.listedAlbumArtist
 import app.rsmusa.data.Playlists
 import app.rsmusa.data.Song
 import app.rsmusa.data.albumKey
@@ -156,7 +157,7 @@ fun Pages() {
                 go(ARTISTS)
             }
             TagLink.ALBUM_ARTIST -> {
-                artist = key(song.albumArtist)
+                artist = key(song.listedAlbumArtist)
                 artistJump++
                 go(ARTISTS)
             }

@@ -16,6 +16,7 @@ object TagRules {
     private const val ALBUM_MERGE = "album_merge"
     private const val HIDE_NOW = "hide_extra_now"
     private const val HIDE_ALL = "hide_extra_all"
+    private const val ARTIST_FILLS = "artist_as_album_artist"
 
     /** When a picture file in the folder stands in for a missing cover: the place of the choice in its box. */
     const val NEVER = 0
@@ -50,6 +51,10 @@ object TagRules {
     var hideAll by mutableStateOf(false)
         private set
 
+    /** A song with no album-artist tag counts under its artist. */
+    var artistFills by mutableStateOf(false)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
         autoScan = prefs.getBoolean(AUTO_SCAN, true)
@@ -58,6 +63,14 @@ object TagRules {
         albumMerge = prefs.getInt(ALBUM_MERGE, 0)
         hideNow = prefs.getBoolean(HIDE_NOW, false)
         hideAll = prefs.getBoolean(HIDE_ALL, false)
+        artistFills = prefs.getBoolean(ARTIST_FILLS, false)
+    }
+
+    fun useArtistFills(on: Boolean) {
+        artistFills = on
+        prefs.edit().putBoolean(ARTIST_FILLS, on).apply()
+        // A new library object, so that lists made from the old one are made again.
+        Library.resort()
     }
 
     fun useHideNow(on: Boolean) {

@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.listedAlbumArtist
 import app.rsmusa.data.Library
 import app.rsmusa.data.NameOrder
 import app.rsmusa.data.Song
@@ -51,7 +52,7 @@ private enum class GroupField(
     val of: (Song) -> String,
 ) {
     ARTIST("Search an artist\u2026", "No artists found", "sort_artists", "Sort artists by\u2026", { it.artist }),
-    ALBUM_ARTIST("Search an album-artist\u2026", "No album-artists found", "sort_album_artists", "Sort album-artists by\u2026", { it.albumArtist }),
+    ALBUM_ARTIST("Search an album-artist\u2026", "No album-artists found", "sort_album_artists", "Sort album-artists by\u2026", { it.listedAlbumArtist }),
     COMPOSER("Search a composer\u2026", "No composers found", "sort_composers", "Sort composers by\u2026", { it.composer }),
     GENRE("Search a genre\u2026", "No genres found", "sort_genres", "Sort genres by\u2026", { it.genre }),
 }

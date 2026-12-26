@@ -37,6 +37,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import app.rsmusa.data.listedAlbumArtist
 import app.rsmusa.data.Art
 import app.rsmusa.data.NameOrder
 import app.rsmusa.data.Song
@@ -58,7 +59,7 @@ enum class CardKind(val label: String, val noun: String) {
     fun keyOf(song: Song): String = when (this) {
         ALBUMS -> albumKey(song)
         ARTISTS -> song.artist.ifEmpty { "<unknown>" }
-        ALBUM_ARTISTS -> song.albumArtist.ifEmpty { "<unknown>" }
+        ALBUM_ARTISTS -> song.listedAlbumArtist.ifEmpty { "<unknown>" }
         COMPOSERS -> song.composer.ifEmpty { "<unknown>" }
     }
 }

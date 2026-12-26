@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.listedAlbumArtist
 import app.rsmusa.data.Art
 import app.rsmusa.data.Library
 import app.rsmusa.data.NameOrder
@@ -113,7 +114,7 @@ private fun sortAlbums(list: List<Album>, choice: Int): List<Album> {
         // An album's year is that of its newest song.
         AlbumSort.YEAR -> list.sortedBy { album -> album.songs.maxOf { it.year } }
         AlbumSort.ALBUM_ARTIST -> list.sortedWith(
-            compareBy<Album, String>(NameOrder(SortTag.ALBUM_ARTIST)) { it.songs.first().albumArtist },
+            compareBy<Album, String>(NameOrder(SortTag.ALBUM_ARTIST)) { it.songs.first().listedAlbumArtist },
         )
         AlbumSort.COMPOSER -> list.sortedWith(
             compareBy<Album, String>(NameOrder(SortTag.COMPOSER)) { it.songs.first().composer },
@@ -145,7 +146,7 @@ private fun albumExtra(album: Album, info: Int, sort: Int): String? {
         AlbumSort.MODIFIED -> SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(album.modified * 1000))
         AlbumSort.YEAR -> album.songs.maxOf { it.year }.takeIf { it > 0 }?.toString().orEmpty()
         AlbumSort.ARTIST -> album.songs.first().artist
-        AlbumSort.ALBUM_ARTIST -> album.songs.first().albumArtist
+        AlbumSort.ALBUM_ARTIST -> album.songs.first().listedAlbumArtist
         AlbumSort.COMPOSER -> album.songs.first().composer
         // By name there is nothing to add.
         AlbumSort.NAME, null -> null
