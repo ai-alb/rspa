@@ -328,7 +328,12 @@ fun FolderPage(
     if (sorting) SongSortBox(choice, setChoice) { sorting = false }
     }
     if (settings) {
-        SettingsDialog(state, onPick = { picking = true }) { settings = false }
+        // The user's own playlists have the Playlists settings, as in the reference app.
+        if (own != null) {
+            PlaylistSettings { settings = false }
+        } else {
+            SettingsDialog(state, onPick = { picking = true }) { settings = false }
+        }
     }
     if (picking) FolderPicker { picking = false }
 }
