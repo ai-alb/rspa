@@ -160,7 +160,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
             SettingsPage(at.title, back) {
                 SettingRow("Tab-bar position", if (TabBarSettings.top) "Top" else "Bottom") { position = true }
                 SettingRow("Arrange tabs", "Arrange tabs, or enable/disable them") { arrange = true }
-                Divider()
+                SettingsLine()
                 Section("Individual tab\u2019s settings")
                 SettingRow("Queues") { at = SettingsAt.QUEUES_TAB }
                 SettingRow("Now playing") { at = SettingsAt.NOW_PLAYING }
@@ -185,7 +185,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                     focus = true
                 }
                 OptionRow("Audio offload", "Saves battery while the screen is off", state.offload, Playback::setOffload)
-                Divider()
+                SettingsLine()
                 Section("Volume")
                 OptionRow(
                     "Do not allow playback if audio volume is 0",
@@ -216,17 +216,17 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 SettingRow("Excluded folders") { at = SettingsAt.EXCLUDED }
                 SettingRow("Exclude small duration files") { short = true }
                 SettingRow(SettingsAt.LIBRARY_MORE.title) { at = SettingsAt.LIBRARY_MORE }
-                Divider()
+                SettingsLine()
                 Section("Scan")
                 SettingRow("Scan") { scan = true }
                 CheckRow("Scan automatically when app starts", TagRules.autoScan, TagRules::useAutoScan)
-                Divider()
+                SettingsLine()
                 Section("Tags, AlbumArt, Lyrics")
                 SettingRow(MERGE_TITLE, mergeValue()) { merge = true }
                 SettingRow(PICTURES_TITLE, PICTURES_CHOICES[TagRules.folderPictures]) { pictures = true }
                 SettingRow("Preferred source of lyrics", LYRICS_CHOICES[lyricsChosen]) { lyrics = true }
                 SettingRow(SettingsAt.HIDE_EXTRA.title) { at = SettingsAt.HIDE_EXTRA }
-                Divider()
+                SettingsLine()
                 Section("Information")
                 SettingRow("Supported file types") { types = true }
                 SettingRow("Storage Devices") { devices = true }
@@ -257,24 +257,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 )
             }
         }
-        SettingsAt.HEADSET -> SettingsPage(at.title, back) {
-            Section("Pause when disconnect")
-            OptionRow(
-                "Pause when disconnect",
-                "Pause music when headset, speaker or bluetooth is disconnected",
-                Behaviour.pauseOnDisconnect,
-                Playback::setPauseOnDisconnect,
-            )
-            Divider()
-            Section("Resume when connect")
-            CheckRow(
-                "Resume only if paused by disconnection before",
-                Behaviour.resumeAfterDisconnectOnly,
-                Behaviour::useResumeAfterDisconnectOnly,
-            )
-            OptionRow("Resume on bluetooth connect", null, Behaviour.resumeOnBluetooth, Behaviour::useResumeOnBluetooth)
-            OptionRow("Resume on wired headset/speaker connect", null, Behaviour.resumeOnWired, Behaviour::useResumeOnWired)
-        }
+        SettingsAt.HEADSET -> HeadsetSettings(at.title, back)
         SettingsAt.ADVANCED -> {
             var box by remember { mutableStateOf<AdvancedBox?>(null) }
             val previousChosen = if (Behaviour.previousAlways) 0 else 1
@@ -326,12 +309,12 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
                 )
                 SettingRow(FORWARD_TITLE, "${Behaviour.forwardSeconds} seconds") { box = AdvancedBox.FORWARD }
                 SettingRow(REWIND_TITLE, "${Behaviour.rewindSeconds} seconds") { box = AdvancedBox.REWIND }
-                Divider()
+                SettingsLine()
                 Section("Search using other apps")
                 SettingRow(ENGINE_TITLE, "For searching album arts and lyrics") { box = AdvancedBox.ENGINE }
                 SettingRow(ART_QUERY_TITLE, SearchElsewhere.artQuery) { box = AdvancedBox.ART_QUERY }
                 SettingRow(LYRICS_QUERY_TITLE, SearchElsewhere.lyricsQuery) { box = AdvancedBox.LYRICS_QUERY }
-                Divider()
+                SettingsLine()
                 Section("Sort")
                 SettingRow("Advanced shuffle") { at = SettingsAt.SHUFFLE }
                 SettingRow(
@@ -412,7 +395,7 @@ fun MainSettings(state: PlayState, start: SettingsAt, onClose: () -> Unit) {
         }
         SettingsAt.NOW_PLAYING -> SettingsPage(at.title, back) {
             for (option in NowPlayingLook.behaviour) OptionRow(option.title, null, option.on, option::use)
-            Divider()
+            SettingsLine()
             Section("Show/hide/customize")
             for (option in NowPlayingLook.options) OptionRow(option.title, null, option.on, option::use)
         }
@@ -444,7 +427,7 @@ private fun MenuRow(icon: ImageVector, title: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Section(name: String) {
+internal fun Section(name: String) {
     Label(
         name,
         Modifier.padding(start = shot(192f), top = shot(40f), bottom = shot(20f)),
@@ -455,13 +438,13 @@ private fun Section(name: String) {
 }
 
 @Composable
-private fun Divider() {
+internal fun SettingsLine() {
     Box(Modifier.fillMaxWidth().padding(top = shot(24f)).height(shot(2f)).background(Color(0xFF2A2A2A)))
 }
 
 /** A setting that is on or off: name, what it does, switch. */
 @Composable
-private fun OptionRow(title: String, about: String?, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun OptionRow(title: String, about: String?, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -476,7 +459,7 @@ private fun OptionRow(title: String, about: String?, on: Boolean, onChange: (Boo
 
 /** A setting that is on or off, with a box to tick. */
 @Composable
-private fun CheckRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun CheckRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

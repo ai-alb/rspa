@@ -3,6 +3,7 @@ package app.rsmusa.play
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -116,6 +117,12 @@ object Behaviour {
     var externalControl by mutableStateOf(true)
         private set
 
+    /** What two and three presses of an earphone's button do: see [PRESS_NEXT] and its like. */
+    var doublePress by mutableIntStateOf(PRESS_NEXT)
+        private set
+    var triplePress by mutableIntStateOf(PRESS_PREVIOUS)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("behaviour", Context.MODE_PRIVATE)
         pauseOnDisconnect = prefs.getBoolean(PAUSE_ON_DISCONNECT, true)
@@ -126,6 +133,8 @@ object Behaviour {
         resumeAfterDisconnectOnly = prefs.getBoolean(RESUME_AFTER_DISCONNECT_ONLY, false)
         resumeOnBluetooth = prefs.getBoolean(RESUME_ON_BLUETOOTH, false)
         resumeOnWired = prefs.getBoolean(RESUME_ON_WIRED, false)
+        doublePress = prefs.getInt("double_press", PRESS_NEXT)
+        triplePress = prefs.getInt("triple_press", PRESS_PREVIOUS)
         noPlayAtZero = prefs.getBoolean(NO_PLAY_AT_ZERO, true)
         pauseOnMute = prefs.getBoolean(PAUSE_ON_MUTE, true)
         resumeOnUnmute = prefs.getBoolean(RESUME_ON_UNMUTE, true)
@@ -271,6 +280,16 @@ object Behaviour {
     fun useResumeOnBluetooth(on: Boolean) {
         resumeOnBluetooth = on
         prefs.edit().putBoolean(RESUME_ON_BLUETOOTH, on).apply()
+    }
+
+    fun useDoublePress(choice: Int) {
+        doublePress = choice
+        prefs.edit().putInt("double_press", choice).apply()
+    }
+
+    fun useTriplePress(choice: Int) {
+        triplePress = choice
+        prefs.edit().putInt("triple_press", choice).apply()
     }
 
     fun useResumeOnWired(on: Boolean) {

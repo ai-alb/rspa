@@ -2,6 +2,7 @@
 
 package app.rsmusa.play
 
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.ForwardingPlayer
@@ -127,6 +128,12 @@ internal fun watchHeart(player: ExoPlayer) {
 
 /** A heart set from outside the app. */
 internal object OutsideHeart : MediaSession.Callback {
+    override fun onMediaButtonEvent(
+        session: MediaSession,
+        controllerInfo: MediaSession.ControllerInfo,
+        intent: Intent,
+    ): Boolean = MicButton.handle(session, controllerInfo, intent)
+
     override fun onSetRating(
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
