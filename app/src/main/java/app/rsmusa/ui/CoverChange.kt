@@ -66,6 +66,7 @@ fun CoverChangeBox(song: Song, onPicked: (PickedCover) -> Unit, onClose: () -> U
     val app = context.applicationContext
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
+    var finding by remember { mutableStateOf(false) }
     val recent by produceState(emptyList<RecentPhoto>()) {
         value = withContext(Dispatchers.IO) { recentPhotos(app) }
     }
@@ -115,6 +116,14 @@ fun CoverChangeBox(song: Song, onPicked: (PickedCover) -> Unit, onClose: () -> U
         return
     }
 
+    if (finding) {
+        ArtOnline(song, onClose = { finding = false }) {
+            onPicked(it)
+            onClose()
+        }
+        return
+    }
+
     Popup(onClose) {
         Label(
             "Change album art",
@@ -133,6 +142,9 @@ fun CoverChangeBox(song: Song, onPicked: (PickedCover) -> Unit, onClose: () -> U
         )
         // Held: the list of engines again, also after a choice was remembered.
         ArtCard(Icons.Globe, "Otherwise Download it first.", "Search Album Art", ::search) { asking = true }
+        Spacer(Modifier.height(shot(30f)))
+        // Ours, not in the reference app: covers listed here, no browser needed.
+        ArtCard(Icons.Search, "Or look right here.", "Find Album Art", { finding = true })
         Spacer(Modifier.height(shot(76f)))
     }
 }
@@ -243,7 +255,7 @@ private fun read(context: Context, uri: Uri): PickedCover? = try {
     null
 }
 
-private fun picked(bytes: ByteArray): PickedCover? {
+internal fun picked(bytes: ByteArray): PickedCover? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     val kind = bounds.outMimeType ?: return null
