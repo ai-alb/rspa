@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -89,6 +92,7 @@ fun SelectionLayer(
     if (!selection.active) return
     var advanced by remember { mutableStateOf(false) }
     var options by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
     // In list order; songs that have left the list are not counted.
     val picked = remember(list, selection.ids) { list.filter { it.id in selection.ids } }
     // The card sits this far above the lower edge: the bottom bar and a gap.
@@ -98,6 +102,7 @@ fun SelectionLayer(
         when {
             options -> options = false
             advanced -> advanced = false
+            expanded -> expanded = false
             else -> selection.clear()
         }
     }
@@ -113,7 +118,6 @@ fun SelectionLayer(
                 // Taps on the card do not reach the list under it.
                 .pointerInput(Unit) { detectTapGestures {} },
         ) {
-            val context = LocalContext.current
             Box(Modifier.fillMaxWidth().height(shot(75f))) {
                 Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
                     val songs = if (picked.size == 1) "song" else "songs"
@@ -123,16 +127,28 @@ fun SelectionLayer(
                     Spacer(Modifier.width(shot(9f)))
                     Label(time(picked.sumOf { it.durationMs }), size = shotText(39f))
                 }
+                val expand = if (expanded) "Collapse" else "Expand"
                 TipBox(
-                    "Expand",
-                    { later(context) },
+                    expand,
+                    {
+                        advanced = false
+                        expanded = !expanded
+                    },
                     Modifier
                         .align(Alignment.CenterEnd)
                         .width(shot(80f))
                         .height(shot(75f)),
                 ) {
-                    Image(Icons.ExpandLess, "Expand", Modifier.size(shot(48f)))
+                    Image(
+                        Icons.ExpandLess,
+                        expand,
+                        Modifier.size(shot(48f)).graphicsLayer { rotationZ = if (expanded) 180f else 0f },
+                    )
                 }
+            }
+            if (expanded) {
+                Box(Modifier.fillMaxWidth().height(shot(2f)).background(Edge))
+                PickedList(picked, selection)
             }
             Box(Modifier.fillMaxWidth().height(shot(2f)).background(Edge))
             Row(Modifier.fillMaxWidth().height(shot(137f))) {
@@ -140,7 +156,10 @@ fun SelectionLayer(
                     advanced = false
                     if (picked.isNotEmpty()) options = true
                 }
-                CardButton(Icons.SelectAll, "advanced select", Modifier.weight(1f)) { advanced = !advanced }
+                CardButton(Icons.SelectAll, "advanced select", Modifier.weight(1f)) {
+                    expanded = false
+                    advanced = !advanced
+                }
                 CardButton(Icons.Cancel, "Cancel", Modifier.weight(1f)) { selection.clear() }
             }
         }
@@ -158,7 +177,7 @@ fun SelectionLayer(
                     selection.ids = change()
                     advanced = false
                 }
-                val all = { list.mapTo(HashSet()) { it.id } }
+                val all = { list.mapTo(LinkedHashSet()) { it.id } }
                 MenuItem(Icons.SelectAll, "select all from this list") { pick { selection.ids + all() } }
                 MenuItem(Icons.Deselect, "deselect all from this list") { pick { selection.ids - all() } }
                 MenuItem(Icons.SelectBetween, "select songs in-between first and last selected songs") {
@@ -183,6 +202,30 @@ fun SelectionLayer(
     }
     if (options && picked.isNotEmpty()) {
         Options(picked, selection, onPlayer, onRemove) { options = false }
+    }
+}
+
+/** The picked songs by name, in the order picked; a press on one takes it out. */
+@Composable
+private fun PickedList(picked: List<Song>, selection: Selection) {
+    val shown = remember(picked) {
+        val byId = picked.associateBy { it.id }
+        selection.ids.mapNotNull { byId[it] }
+    }
+    LazyColumn(Modifier.fillMaxWidth().height(shot(528f))) {
+        items(shown, key = { it.id }) { song ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(shot(105f))
+                    .clickable { selection.toggle(song.id) }
+                    .padding(horizontal = shot(43f)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(Icons.Remove, "Remove", Modifier.size(shot(44f)))
+                Label(song.shownTitle, Modifier.padding(start = shot(23f)), color = Grey, size = shotText(46f))
+            }
+        }
     }
 }
 
