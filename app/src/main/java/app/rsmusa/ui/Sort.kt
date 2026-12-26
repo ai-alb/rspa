@@ -37,7 +37,7 @@ fun directions(title: String) = listOf("$title - ascending", "$title - descendin
 fun rememberSortChoice(key: String): Pair<Int, (Int) -> Unit> {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
-    var choice by remember { mutableIntStateOf(prefs.getInt(key, 0)) }
+    var choice by remember(key) { mutableIntStateOf(prefs.getInt(key, 0)) }
     return choice to { new: Int ->
         choice = new
         prefs.edit().putInt(key, new).apply()

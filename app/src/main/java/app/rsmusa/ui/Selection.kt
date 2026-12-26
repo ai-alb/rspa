@@ -112,13 +112,13 @@ fun SelectionLayer(selection: Selection, list: List<Song>, onPlayer: () -> Unit)
                     Spacer(Modifier.width(shot(9f)))
                     Label(time(picked.sumOf { it.durationMs }), size = shotText(39f))
                 }
-                Box(
+                TipBox(
+                    "Expand",
+                    { later(context) },
                     Modifier
                         .align(Alignment.CenterEnd)
                         .width(shot(80f))
-                        .height(shot(75f))
-                        .clickable { later(context) },
-                    contentAlignment = Alignment.Center,
+                        .height(shot(75f)),
                 ) {
                     Image(Icons.ExpandLess, "Expand", Modifier.size(shot(48f)))
                 }

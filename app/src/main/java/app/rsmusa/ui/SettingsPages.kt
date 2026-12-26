@@ -136,10 +136,7 @@ private fun SettingsPage(title: String, onClose: () -> Unit, content: @Composabl
     ) {
         Box(Modifier.fillMaxWidth().background(HeaderFill).statusBarsPadding()) {
             Row(Modifier.height(shot(160f)), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.padding(start = shot(7f)).size(shot(131f)).clickable(onClick = onClose),
-                    contentAlignment = Alignment.Center,
-                ) {
+                TipBox("Back", onClose, Modifier.padding(start = shot(7f)).size(shot(131f))) {
                     Image(Icons.Back, "Back", Modifier.size(shot(70f)))
                 }
                 Label(title, Modifier.padding(start = shot(52f)), size = shotText(52f), bold = true)

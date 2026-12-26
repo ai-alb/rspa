@@ -4,10 +4,8 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -103,10 +100,7 @@ fun IconButton(
     tint: Color = Grey,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier.size(maxOf(size + 16.dp, 44.dp)).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
+    TipBox(name, onClick, modifier.size(maxOf(size + 16.dp, 44.dp))) {
         Image(icon, name, Modifier.size(size), colorFilter = ColorFilter.tint(tint))
     }
 }

@@ -40,11 +40,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** A tag that songs are listed by. */
-private enum class GroupField(val hint: String, val none: String, val of: (Song) -> String) {
-    ARTIST("Search an artist\u2026", "No artists found", { it.artist }),
-    ALBUM_ARTIST("Search an album-artist\u2026", "No album-artists found", { it.albumArtist }),
-    COMPOSER("Search a composer\u2026", "No composers found", { it.composer }),
-    GENRE("Search a genre\u2026", "No genres found", { it.genre }),
+private enum class GroupField(
+    val hint: String,
+    val none: String,
+    val sortKey: String,
+    val sortHeading: String,
+    val of: (Song) -> String,
+) {
+    ARTIST("Search an artist\u2026", "No artists found", "sort_artists", "Sort artists by\u2026", { it.artist }),
+    ALBUM_ARTIST("Search an album-artist\u2026", "No album-artists found", "sort_album_artists", "Sort album-artists by\u2026", { it.albumArtist }),
+    COMPOSER("Search a composer\u2026", "No composers found", "sort_composers", "Sort composers by\u2026", { it.composer }),
+    GENRE("Search a genre\u2026", "No genres found", "sort_genres", "Sort genres by\u2026", { it.genre }),
 }
 
 /** The buttons of the Artists tab, with their widths in the screenshot. */
@@ -128,7 +134,7 @@ private fun GroupsPage(state: PlayState, field: GroupField, bar: @Composable () 
     var sorting by remember { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     val searching = if (genres) TabSettings.genreSearch else TabSettings.artistSearch
-    val (choice, setChoice) = rememberSortChoice(if (genres) "sort_genres" else "sort_artists")
+    val (choice, setChoice) = rememberSortChoice(field.sortKey)
     val sorted = remember(groups, choice) { groups?.let { sortGroups(it, choice) } }
     val found = rememberFound(sorted, if (searching) query else "") { group, words ->
         group.name.contains(words, ignoreCase = true)
@@ -201,8 +207,7 @@ private fun GroupsPage(state: PlayState, field: GroupField, bar: @Composable () 
             bar()
         }
         if (sorting) {
-            val heading = if (genres) "Sort genres by\u2026" else "Sort artists by\u2026"
-            SortBox(heading, GROUP_SORTS, choice, {
+            SortBox(field.sortHeading, GROUP_SORTS, choice, {
                 setChoice(it)
                 listState.requestScrollToItem(0)
             }) { sorting = false }

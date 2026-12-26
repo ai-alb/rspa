@@ -235,12 +235,12 @@ private fun Choice(text: String, on: Boolean, width: androidx.compose.ui.unit.Dp
 @Composable
 private fun Done(onClick: () -> Unit) {
     val shape = RoundedCornerShape(shot(14f))
-    Box(
+    TipBox(
+        "Done",
+        onClick,
         Modifier
             .size(shot(156f), shot(96f))
-            .border(shot(3f), Line, shape)
-            .clickable(onClickLabel = "Done", onClick = onClick),
-        contentAlignment = Alignment.Center,
+            .border(shot(3f), Line, shape),
     ) {
         Canvas(Modifier.size(shot(52f))) {
             drawPath(tick(size.width), Green, style = Stroke(size.width * 0.13f, cap = StrokeCap.Square))

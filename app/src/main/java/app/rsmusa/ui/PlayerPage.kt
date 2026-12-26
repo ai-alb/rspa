@@ -216,18 +216,17 @@ private fun Actions(state: PlayState, onInfo: () -> Unit, onMore: () -> Unit, on
             IconButton(icon, "Repeat", right, shot(60f), Grey, onRepeat)
         } else {
             // Song rule | queue rule, as one button.
-            Row(
-                Modifier.size(shot(156f), shot(126f)).clickable(onClick = onRepeat),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val small = Modifier.size(shot(60f))
-                val tint = ColorFilter.tint(Grey)
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Image(songIcon(rules.songEnd), "Repeat", small, colorFilter = tint)
-                }
-                Box(Modifier.size(shot(3f), shot(52f)).background(Color(0x66FFFFFF)))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Image(queueIcon(rules.queueEnd), null, small, colorFilter = tint)
+            TipBox("Repeat", onRepeat, Modifier.size(shot(156f), shot(126f))) {
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    val small = Modifier.size(shot(60f))
+                    val tint = ColorFilter.tint(Grey)
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Image(songIcon(rules.songEnd), "Repeat", small, colorFilter = tint)
+                    }
+                    Box(Modifier.size(shot(3f), shot(52f)).background(Color(0x66FFFFFF)))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Image(queueIcon(rules.queueEnd), null, small, colorFilter = tint)
+                    }
                 }
             }
             Spacer(Modifier.width(shot(11f)))

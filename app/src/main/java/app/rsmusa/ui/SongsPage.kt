@@ -172,10 +172,7 @@ fun idsOf(list: List<Song>?): LongArray = LongArray(list?.size ?: 0) { list?.get
 /** A tappable icon in a cell as wide as the screenshot's icon spacing. */
 @Composable
 fun ShotButton(icon: ImageVector, name: String, size: Float, onClick: () -> Unit) {
-    Box(
-        Modifier.width(shot(131f)).height(shot(131f)).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
+    TipBox(name, onClick, Modifier.width(shot(131f)).height(shot(131f))) {
         Image(icon, name, Modifier.size(shot(size)))
     }
 }
@@ -252,10 +249,7 @@ fun SongRow(
             }
         }
         // The cell is wider than its place, so that the icon centre sits where the screenshot has it.
-        Box(
-            Modifier.width(shot(131f)).height(shot(131f)).clickable(onClick = onMenu),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
+        TipBox("Song menu", onMenu, Modifier.width(shot(131f)).height(shot(131f)), Alignment.CenterEnd) {
             Image(
                 Icons.MoreBox,
                 "Song menu",
