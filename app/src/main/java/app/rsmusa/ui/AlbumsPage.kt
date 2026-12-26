@@ -1,0 +1,214 @@
+package app.rsmusa.ui
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rsmusa.data.Art
+import app.rsmusa.data.Library
+import app.rsmusa.data.Song
+import app.rsmusa.data.Songs
+import app.rsmusa.play.PlayState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** The songs of one album. [stamp] changes when one of [songs] does. */
+private class Album(
+    val id: Long,
+    val name: String,
+    val songs: List<Song>,
+    val stamp: Long,
+    val durationMs: Long,
+    /** The date of its newest song. */
+    val modified: Long,
+)
+
+private enum class AlbumSort(val title: String) {
+    NAME("Name"),
+    COUNT("Number of songs"),
+    DURATION("Duration"),
+    MODIFIED("Date updated"),
+    ARTIST("Artist"),
+}
+
+private val ALBUM_SORTS: List<String> = AlbumSort.entries.flatMap { directions(it.title) }
+
+private const val COLUMNS = 3
+
+/** The last list made, so that coming back to the tab does not start from an empty page. */
+private var made: Pair<Songs, List<Album>>? = null
+
+private fun albumsOf(songs: Songs): List<Album> =
+    songs.list.groupBy { it.albumId to it.album }.map { (key, own) ->
+        val (id, name) = key
+        val stamp = own.fold(0L) { sum, song -> (sum * 31 + song.id) * 31 + song.modified }
+        Album(id, name, own, stamp, own.sumOf { it.durationMs }, own.maxOf { it.modified })
+    }.sortedWith(compareBy<Album, String>(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.id })
+
+/** [list], already in name order, sorted as [choice] says. Equal ones stay in name order. */
+private fun sortAlbums(list: List<Album>, choice: Int): List<Album> {
+    val up = when (AlbumSort.entries.getOrElse(choice / 2) { AlbumSort.NAME }) {
+        AlbumSort.NAME -> list
+        AlbumSort.COUNT -> list.sortedBy { it.songs.size }
+        AlbumSort.DURATION -> list.sortedBy { it.durationMs }
+        AlbumSort.MODIFIED -> list.sortedBy { it.modified }
+        AlbumSort.ARTIST -> list.sortedWith(
+            compareBy<Album, String>(String.CASE_INSENSITIVE_ORDER) { it.songs.first().artist },
+        )
+    }
+    return if (choice % 2 == 0) up else up.asReversed()
+}
+
+/** Every album, as a grid of covers. */
+@Composable
+fun AlbumsPage(state: PlayState, bar: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val songs by Library.songs.collectAsStateWithLifecycle()
+    val albums by produceState(made?.second, songs) {
+        val library = songs ?: return@produceState
+        val last = made
+        val list = if (last != null && last.first === library) {
+            last.second
+        } else {
+            withContext(Dispatchers.Default) { albumsOf(library) }
+        }
+        made = library to list
+        value = list
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    var sorting by remember { mutableStateOf(false) }
+    val (choice, setChoice) = rememberSortChoice("sort_albums")
+    // Only when the list or the choice changes.
+    val sorted = remember(albums, choice) { albums?.let { sortAlbums(it, choice) } }
+    val found = rememberFound(sorted, query) { album, words -> album.name.contains(words, ignoreCase = true) }
+    // A list of rows, so that the scroll handle of the other lists serves here too.
+    val rows = remember(found) { found?.chunked(COLUMNS) }
+    val listState = rememberLazyListState()
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+            Row(
+                Modifier.fillMaxWidth().height(shot(119f)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SearchLine(
+                    query,
+                    {
+                        query = it
+                        if (it.isNotEmpty()) listState.requestScrollToItem(0)
+                    },
+                    "Search an album\u2026",
+                    119f,
+                    Modifier.weight(1f),
+                )
+                ShotButton(Icons.Sort, "Sort", 52f) { sorting = true }
+                ShotButton(Icons.Gear, "Settings", 54f) { later(context) }
+            }
+            Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                val list = rows
+                if (list == null || list.isEmpty()) {
+                    Label(
+                        if (list == null) "Loading\u2026" else "No albums found",
+                        Modifier.align(Alignment.Center),
+                        color = Grey,
+                    )
+                } else {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        state = listState,
+                        contentPadding = PaddingValues(top = shot(24f)),
+                    ) {
+                        items(list.size, key = { list[it].first().let { album -> "${album.id}/${album.name}" } }) { index ->
+                            AlbumRow(list[index]) { later(context) }
+                        }
+                    }
+                    Scrollbar(listState, list.size, Modifier.align(Alignment.CenterEnd))
+                }
+            }
+            if (state.message != null) {
+                Label(state.message, Modifier.padding(horizontal = shot(41f)), color = Color(0xFFFF8080), lines = 2)
+            }
+            bar()
+        }
+        if (sorting) {
+            SortBox("Sort albums by\u2026", ALBUM_SORTS, choice, {
+                setChoice(it)
+                listState.requestScrollToItem(0)
+            }) { sorting = false }
+        }
+    }
+}
+
+@Composable
+private fun AlbumRow(albums: List<Album>, onClick: (Album) -> Unit) {
+    // The wider gap at the right is room for the scroll handle.
+    Row(
+        Modifier.fillMaxWidth().padding(start = shot(17f), end = shot(56f), bottom = shot(34f)),
+        horizontalArrangement = Arrangement.spacedBy(shot(30f)),
+    ) {
+        for (album in albums) {
+            AlbumCard(album, Modifier.weight(1f)) { onClick(album) }
+        }
+        repeat(COLUMNS - albums.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun AlbumCard(album: Album, modifier: Modifier, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val px = with(LocalDensity.current) { shot(316f).roundToPx() }
+    // The second value says that the search is over, so the note does not flash before a cover.
+    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, album.id, album.stamp) {
+        value = Art.albumCover(context, album.songs, album.stamp, px) to true
+    }
+    val (cover, looked) = art
+    val shape = RoundedCornerShape(shot(30f))
+    Column(modifier.clip(shape).border(shot(3f), RowLine, shape).clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).background(Panel)) {
+            if (cover != null) {
+                Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else if (looked) {
+                NoArt()
+            }
+        }
+        Box(
+            Modifier.fillMaxWidth().height(shot(75f)).padding(horizontal = shot(17f)),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Label(album.name, size = shotText(38f))
+        }
+    }
+}

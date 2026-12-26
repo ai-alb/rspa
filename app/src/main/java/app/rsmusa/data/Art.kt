@@ -91,6 +91,33 @@ object Art {
         return null
     }
 
+    /**
+     * An album's card cover: that of the first of [songs] that has one. Kept apart from the row
+     * covers, which are smaller. [stamp] changes when a song of the album does.
+     */
+    suspend fun albumCover(context: Context, songs: List<Song>, stamp: Long, px: Int): Bitmap? {
+        val key = "album_${stamp}_$px"
+        thumbs.get(key)?.let { return it }
+        if (synchronized(none) { key in none }) return null
+        val file = File(context.cacheDir, "thumbs/$key.jpg")
+        withContext(Dispatchers.IO) { saved(file) }?.let {
+            thumbs.put(key, it)
+            return it
+        }
+        for (song in songs) {
+            val bitmap = withContext(Dispatchers.IO) {
+                gate.withPermit {
+                    (load(context, song, px) ?: embedded(song.path, px) ?: folder(song.path, px))
+                        ?.also { save(it, file) }
+                }
+            } ?: continue
+            thumbs.put(key, bitmap)
+            return bitmap
+        }
+        synchronized(none) { none.add(key) }
+        return null
+    }
+
     /** The large player cover: the embedded picture if there is one. */
     suspend fun full(context: Context, song: Song, px: Int): Bitmap? =
         cachedFull(song, px) ?: withContext(Dispatchers.IO) {

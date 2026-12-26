@@ -35,11 +35,12 @@ import kotlinx.coroutines.launch
 private const val QUEUE = 0
 private const val PLAYER = 1
 private const val FOLDERS = 2
+private const val ALBUMS = 3
 private const val ALL_SONGS = 6
 private const val SEARCH = 7
 
 /** The pages built so far, side by side in bar order. */
-private val BUILT = intArrayOf(QUEUE, PLAYER, FOLDERS, ALL_SONGS, SEARCH)
+private val BUILT = intArrayOf(QUEUE, PLAYER, FOLDERS, ALBUMS, ALL_SONGS, SEARCH)
 
 @Composable
 fun Pages() {
@@ -84,6 +85,7 @@ fun Pages() {
         Box(Modifier.fillMaxSize()) {
             when (BUILT[index]) {
                 QUEUE -> QueuePage(state, shown, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
+                ALBUMS -> AlbumsPage(state, bar)
                 PLAYER -> PlayerPage(state, onFolder = openFolder, bar = bar)
                 ALL_SONGS -> SongsPage(state, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
                 SEARCH -> SearchPage(state, shown, onBack = toPlayer, onPlayer = toPlayer, onFolder = openFolder, bar = bar)
