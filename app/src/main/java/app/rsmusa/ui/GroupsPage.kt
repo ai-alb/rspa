@@ -144,16 +144,13 @@ private fun GroupsPage(
     }
     // Right after a button is pressed the list of the other field is still held.
     val groups = made?.takeIf { it.field == field }?.list ?: madeGroups[field]?.list
-    var query by rememberSaveable { mutableStateOf("") }
     var sorting by remember { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     val searching = if (genres) TabSettings.genreSearch else TabSettings.artistSearch
     val (choice, setChoice) = rememberSortChoice(field.sortKey)
     val sorted = remember(groups, choice) { groups?.let { sortGroups(it, choice) } }
-    val found = rememberFound(sorted, if (searching) query else "") { group, words ->
-        group.name.contains(words, ignoreCase = true)
-    }
     val listState = rememberLazyListState()
+    val pointer = rememberPointer(listState) { name -> sorted?.indexOfFirst { it.name == name } ?: -1 }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
@@ -169,13 +166,12 @@ private fun GroupsPage(
             ) {
                 if (searching) {
                     SearchLine(
-                        query,
-                        {
-                            query = it
-                            if (it.isNotEmpty()) listState.requestScrollToItem(0)
-                        },
                         field.hint,
                         119f,
+                        sorted,
+                        { group, words -> group.name.contains(words, ignoreCase = true) },
+                        { FoundRow(it.name, "${it.count} songs") },
+                        { pointer.point(it.name) },
                         Modifier.weight(1f),
                     )
                 } else {
@@ -187,7 +183,7 @@ private fun GroupsPage(
             Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
             val reveal = rememberReveal()
             Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal)) {
-                val list = found
+                val list = sorted
                 if (list == null || list.isEmpty()) {
                     Label(
                         if (list == null) "Loading\u2026" else field.none,
@@ -202,7 +198,7 @@ private fun GroupsPage(
                     ) {
                         items(list.size, key = { list[it].name }) { index ->
                             Box(
-                                Modifier
+                                pointer.fade(list[index].name)
                                     .fillMaxWidth()
                                     .height(shot(121f))
                                     .clickable { onOpen("${field.name}\n${list[index].name}") }

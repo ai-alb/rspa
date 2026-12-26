@@ -70,7 +70,6 @@ fun Pages() {
     var from by rememberSaveable { mutableStateOf(-1) }
     // Kept here, so that the folder list is where it was on coming back.
     val folderList = rememberLazyListState()
-    var folderQuery by rememberSaveable { mutableStateOf("") }
     var folderSettings by rememberSaveable { mutableStateOf(false) }
     // The structure as it was when the settings were opened.
     var treeBefore by rememberSaveable { mutableStateOf(false) }
@@ -301,8 +300,6 @@ fun Pages() {
                             FoldersPage(
                                 state,
                                 folderList,
-                                folderQuery,
-                                onQuery = { folderQuery = it },
                                 onOpen = { path ->
                                     folder = path
                                     target = 0L

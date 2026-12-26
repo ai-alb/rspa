@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -162,14 +161,13 @@ fun FolderTreePage(
 ) {
     // The folder whose menu is open.
     var held by remember { mutableStateOf<TreeFolder?>(null) }
-    var query by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     val dirs = remember(folder, tree) { folder?.dirs?.mapNotNull { tree?.folder(it) } }
-    val found = rememberFound(dirs, query) { dir, words -> dir.name.contains(words, ignoreCase = true) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
             val head = remember { HeadScroll() }
             head.keep = with(LocalDensity.current) { shot(138f).roundToPx() }
+            val pointer = rememberPointer(listState, { head.fold() }) { path -> dirs?.indexOfFirst { it.path == path } ?: -1 }
             Box {
                 Column(Modifier.scrollsAway(head)) {
                     Row(
@@ -237,20 +235,20 @@ fun FolderTreePage(
             }
             val reveal = rememberReveal()
             Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal).nestedScroll(head)) {
-                val list = found
+                val list = dirs
                 if (list == null) {
                     Label("Loading\u2026", Modifier.align(Alignment.Center), color = Grey)
                 } else {
                     val songs = folder?.own?.size ?: 0
-                    val ownRow = songs > 0 && query.isBlank()
+                    val ownRow = songs > 0
                     LazyColumn(Modifier.fillMaxSize(), state = listState) {
                         items(list, key = { it.path }) { dir ->
-                            TreeLine(dir.name, dir, onLongClick = { held = dir }) { onOpen(dir.path) }
+                            TreeLine(dir.name, dir, pointer.fade(dir.path), onLongClick = { held = dir }) { onOpen(dir.path) }
                         }
                         if (ownRow) {
                             item(key = "") {
                                 val words = if (songs == 1) "1 song in this folder" else "$songs songs in this folder"
-                                TreeLine(words, null, onLongClick = null, onClick = onOwnSongs)
+                                TreeLine(words, null, Modifier, onLongClick = null, onClick = onOwnSongs)
                             }
                         }
                     }
@@ -259,7 +257,20 @@ fun FolderTreePage(
             }
             if (onBack != null) {
                 Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-                SearchLine(query, { query = it }, "Search in this list\u2026", 104f, Modifier.fillMaxWidth())
+                SearchLine(
+                    "Search in this list\u2026",
+                    104f,
+                    dirs,
+                    { dir, words -> dir.name.contains(words, ignoreCase = true) },
+                    { dir ->
+                        val songs = remember(dir) { dir.coverSongs() }
+                        FoundRow(dir.name, "${dir.all.size} songs") {
+                            FolderThumb(dir.path, songs, dir.stamp, tree = true)
+                        }
+                    },
+                    { pointer.point(it.path) },
+                    Modifier.fillMaxWidth(),
+                )
             }
             bar()
         }
@@ -281,9 +292,9 @@ fun FolderTreePage(
 }
 
 @Composable
-private fun TreeLine(name: String, folder: TreeFolder?, onLongClick: (() -> Unit)?, onClick: () -> Unit) {
+private fun TreeLine(name: String, folder: TreeFolder?, fade: Modifier, onLongClick: (() -> Unit)?, onClick: () -> Unit) {
     Row(
-        Modifier
+        fade
             .fillMaxWidth()
             .height(shot(152f))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)

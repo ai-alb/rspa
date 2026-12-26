@@ -136,7 +136,6 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
         made = library to list
         value = list
     }
-    var query by rememberSaveable { mutableStateOf("") }
     var sorting by remember { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     val searching = TabSettings.albumSearch
@@ -144,10 +143,14 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
     val (choice, setChoice) = rememberSortChoice("sort_albums")
     // Only when the list or the choice changes.
     val sorted = remember(albums, choice) { albums?.let { sortAlbums(it, choice) } }
-    val found = rememberFound(sorted, if (searching) query else "") { album, words -> album.name.contains(words, ignoreCase = true) }
     // A list of rows, so that the scroll handle of the other lists serves here too.
-    val rows = remember(found, columns) { found?.chunked(columns) }
+    val rows = remember(sorted, columns) { sorted?.chunked(columns) }
     val listState = rememberLazyListState()
+    val pointer = rememberPointer(listState) { key ->
+        // Cards lie several to a row.
+        val at = sorted?.indexOfFirst { "${it.id}/${it.name}" == key } ?: -1
+        if (at < 0) -1 else at / columns
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
@@ -157,13 +160,12 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
             ) {
                 if (searching) {
                     SearchLine(
-                        query,
-                        {
-                            query = it
-                            if (it.isNotEmpty()) listState.requestScrollToItem(0)
-                        },
                         "Search an album\u2026",
                         119f,
+                        sorted,
+                        { album, words -> album.name.contains(words, ignoreCase = true) },
+                        { FoundAlbum(it) },
+                        { pointer.point("${it.id}/${it.name}") },
                         Modifier.weight(1f),
                     )
                 } else {
@@ -189,7 +191,7 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
                         contentPadding = PaddingValues(top = shot(24f)),
                     ) {
                         items(list.size, key = { list[it].first().let { album -> "${album.id}/${album.name}" } }) { index ->
-                            AlbumRow(list[index], columns) { onOpen("${it.id}\n${it.name}") }
+                            AlbumRow(list[index], columns, pointer) { onOpen("${it.id}\n${it.name}") }
                         }
                     }
                     Scrollbar(listState, list.size, reveal, Modifier.align(Alignment.CenterEnd))
@@ -211,14 +213,33 @@ fun AlbumsPage(state: PlayState, onOpen: (String) -> Unit, bar: @Composable () -
 }
 
 @Composable
-private fun AlbumRow(albums: List<Album>, columns: Int, onClick: (Album) -> Unit) {
+private fun FoundAlbum(album: Album) {
+    val context = LocalContext.current
+    val px = with(LocalDensity.current) { shot(127f).roundToPx() }
+    val art by produceState<Pair<Bitmap?, Boolean>>(null to false, album.id, album.stamp, px) {
+        value = Art.albumCover(context, album.songs, album.stamp, px) to true
+    }
+    val (cover, looked) = art
+    FoundRow(album.name, "${album.songs.size} songs") {
+        Box(Modifier.fillMaxSize().background(Panel)) {
+            if (cover != null) {
+                Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else if (looked) {
+                NoArt()
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumRow(albums: List<Album>, columns: Int, pointer: Pointer, onClick: (Album) -> Unit) {
     // The wider gap at the right is room for the scroll handle.
     Row(
         Modifier.fillMaxWidth().padding(start = shot(17f), end = shot(56f), bottom = shot(34f)),
         horizontalArrangement = Arrangement.spacedBy(shot(30f)),
     ) {
         for (album in albums) {
-            AlbumCard(album, columns, Modifier.weight(1f)) { onClick(album) }
+            AlbumCard(album, columns, Modifier.weight(1f).then(pointer.fade("${album.id}/${album.name}"))) { onClick(album) }
         }
         repeat(columns - albums.size) { Spacer(Modifier.weight(1f)) }
     }

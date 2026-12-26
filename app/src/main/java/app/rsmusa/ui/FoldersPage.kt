@@ -132,8 +132,6 @@ private fun sortFolders(list: List<MusicFolder>, choice: Int): List<MusicFolder>
 fun FoldersPage(
     state: PlayState,
     listState: LazyListState,
-    query: String,
-    onQuery: (String) -> Unit,
     onOpen: (String) -> Unit,
     onPlayer: () -> Unit,
     onSettings: () -> Unit,
@@ -159,7 +157,7 @@ fun FoldersPage(
     val (choice, setChoice) = rememberSortChoice("sort_folders")
     // A few thousand folders at most, and only when the list or the choice changes.
     val sorted = remember(folders, choice) { folders?.let { sortFolders(it, choice) } }
-    val found = rememberFound(sorted, if (searching) query else "") { folder, words -> folder.name.contains(words, ignoreCase = true) }
+    val pointer = rememberPointer(listState) { path -> sorted?.indexOfFirst { it.path == path } ?: -1 }
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
@@ -169,13 +167,14 @@ fun FoldersPage(
         ) {
             if (searching) {
                 SearchLine(
-                    query,
-                    {
-                        onQuery(it)
-                        if (it.isNotEmpty()) listState.requestScrollToItem(0)
-                    },
                     "Search a folder\u2026",
                     119f,
+                    sorted,
+                    { folder, words -> folder.name.contains(words, ignoreCase = true) },
+                    { folder ->
+                        FoundRow(folder.name, folder.shown) { FolderThumb(folder.path, folder.songs, folder.stamp) }
+                    },
+                    { pointer.point(it.path) },
                     Modifier.weight(1f),
                 )
             } else {
@@ -187,7 +186,7 @@ fun FoldersPage(
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
         val reveal = rememberReveal()
         Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal)) {
-            val list = found
+            val list = sorted
             if (list == null || list.isEmpty()) {
                 Label(
                     if (list == null) "Loading\u2026" else "No folders found",
@@ -203,6 +202,7 @@ fun FoldersPage(
                         val folder = list[index]
                         FolderLine(
                             folder,
+                            pointer.fade(folder.path),
                             extraInfo(folder, TabSettings.folderInfo, choice),
                             // The strip is at the edge and the handle moves over it.
                             if (strip) STRIP_PIXELS - 44f else 0f,
@@ -241,9 +241,9 @@ fun FoldersPage(
 }
 
 @Composable
-private fun FolderLine(folder: MusicFolder, extra: String?, room: Float, onLongClick: () -> Unit, onClick: () -> Unit) {
+private fun FolderLine(folder: MusicFolder, fade: Modifier, extra: String?, room: Float, onLongClick: () -> Unit, onClick: () -> Unit) {
     Row(
-        Modifier
+        fade
             .fillMaxWidth()
             .height(shot(157f))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)

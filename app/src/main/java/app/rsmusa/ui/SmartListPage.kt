@@ -95,14 +95,13 @@ fun SmartListPage(
     val own = picked?.songs
     // The other lists have an order of their own.
     val sortable = kind == SmartList.FAVORITES || kind == SmartList.NEVER
-    var query by rememberSaveable { mutableStateOf("") }
     var sorting by remember { mutableStateOf(false) }
     val (choice, setChoice) = rememberSortChoice("sort_" + kind.name)
     val sorted = rememberSorted(kind.name, own, if (sortable) choice else 0)
-    val list = rememberFound(sorted.list, query, ::matches)
+    val list = sorted.list
     val ids = remember(list) { idsOf(list) }
     val listState = rememberSaveable(sorted.choice, range, saver = LazyListState.Saver) { LazyListState() }
-    LaunchedEffect(query) { if (query.isNotBlank()) listState.scrollToItem(0) }
+    val pointer = rememberPointer(listState) { id -> list?.indexOfFirst { it.id == id } ?: -1 }
     val selection = selectionOf("smart:$kind")
     val menus = remember { Menus() }
     menus.queueName = kind.title
@@ -161,6 +160,7 @@ fun SmartListPage(
                             val song = shown[index]
                             SongRow(
                                 song,
+                                pointer.fade(song.id),
                                 badge = if (kind == SmartList.MOST) picked?.plays?.get(song.path) else null,
                                 selected = song.id in selection.ids,
                                 picking = selection.active,
@@ -196,7 +196,7 @@ fun SmartListPage(
                 Label(state.message, Modifier.padding(horizontal = shot(41f)), color = Color(0xFFFF8080), lines = 2)
             }
             Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-            SearchLine(query, { query = it }, "Search in this list\u2026", 104f, Modifier.fillMaxWidth())
+            SearchLine("Search in this list\u2026", 104f, list, ::matches, { FoundSong(it) }, { pointer.point(it.id) }, Modifier.fillMaxWidth())
             bar()
         }
         SelectionLayer(selection, list.orEmpty(), onPlayer)

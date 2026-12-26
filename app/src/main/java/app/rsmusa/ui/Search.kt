@@ -1,14 +1,17 @@
 package app.rsmusa.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -124,90 +127,136 @@ fun SearchField(
 }
 
 /**
- * The search line of a list. A tap on it opens a floating box to type in; the line then shows the
- * words. Back empties it before anything else happens.
+ * The search line of a list. A tap on it opens a floating box; what is typed there is looked for
+ * in [items] and the matches show in the box, each drawn by [row]. A tap on one closes the box and
+ * hands it to [onPick]. The list behind stays as it is.
  */
 @Composable
-fun SearchLine(query: String, onQuery: (String) -> Unit, hint: String, height: Float, modifier: Modifier = Modifier) {
-    val focus = LocalFocusManager.current
+fun <T : Any> SearchLine(
+    hint: String,
+    height: Float,
+    items: List<T>?,
+    match: (T, String) -> Boolean,
+    row: @Composable (T) -> Unit,
+    onPick: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var typing by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = query.isNotEmpty()) {
-        focus.clearFocus()
-        onQuery("")
-    }
     Row(
-        modifier.height(shot(height)),
+        modifier
+            .height(shot(height))
+            .clickable(onClickLabel = "Search") { typing = true }
+            .padding(start = shot(41f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clickable(onClickLabel = "Search") { typing = true }
-                .padding(start = shot(41f)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(Icons.Search, null, Modifier.size(shot(53f)), alpha = 0.7f)
-            Spacer(Modifier.width(shot(33f)))
-            Label(query.ifEmpty { hint }, color = if (query.isEmpty()) Grey else Color.White, size = shotText(38f))
-        }
-        if (query.isNotEmpty()) {
-            ShotButton(Icons.Cancel, "Clear search", 48f) { onQuery("") }
-        }
+        Image(Icons.Search, null, Modifier.size(shot(53f)), alpha = 0.7f)
+        Spacer(Modifier.width(shot(33f)))
+        Label(hint, color = Grey, size = shotText(38f))
     }
-    if (typing) SearchBox(query, onQuery, hint) { typing = false }
+    if (typing) {
+        SearchBox(hint, items, match, row, onPick = {
+            typing = false
+            onPick(it)
+        }) { typing = false }
+    }
 }
 
 /**
- * The box to type in, over the dimmed list, in the middle of what the keyboard leaves free. The
- * list behind follows each letter. The keyboard's search key, Back or a tap outside closes it.
+ * The box to type in, over the dimmed list, in the middle of what the keyboard leaves free; it
+ * grows with the matches. Back or a tap outside closes it.
  */
 @Composable
-private fun SearchBox(query: String, onQuery: (String) -> Unit, hint: String, onClose: () -> Unit) {
+private fun <T : Any> SearchBox(
+    hint: String,
+    items: List<T>?,
+    match: (T, String) -> Boolean,
+    row: @Composable (T) -> Unit,
+    onPick: (T) -> Unit,
+    onClose: () -> Unit,
+) {
     // Measured here: inside the dialog the window is the dialog's own.
-    val width = shot(936f)
+    val width = shot(938f)
     val height = shot(117f)
     val corner = shot(20f)
-    val side = shot(45f)
-    val icon = shot(48f)
-    val gap = shot(36f)
+    val side = shot(51f)
+    val left = shot(56f)
+    val icon = shot(39f)
+    val gap = shot(51f)
     val line = shot(4f)
-    val lift = shot(8f)
-    val size = shotText(42f)
+    val lift = shot(6f)
+    val size = shotText(46f)
+    val around = shot(44f)
+    val bar = shot(10f)
+    val barEnd = shot(41f)
+    var query by rememberSaveable { mutableStateOf("") }
+    val found by produceState(emptyList<T>(), items, query) {
+        val words = query.trim()
+        value = if (words.isEmpty() || items == null) {
+            emptyList()
+        } else {
+            withContext(Dispatchers.Default) { items.filter { match(it, words) } }
+        }
+    }
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val cursor = remember { FocusRequester() }
+        val list = rememberLazyListState()
         LaunchedEffect(Unit) { cursor.requestFocus() }
+        LaunchedEffect(found) { list.scrollToItem(0) }
         Box(
             Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) { detectTapGestures { onClose() } }
-                .safeDrawingPadding(),
+                .safeDrawingPadding()
+                .padding(vertical = around),
             contentAlignment = Alignment.Center,
         ) {
-            Row(
+            Column(
                 Modifier
-                    .size(width, height)
+                    .width(width)
                     .clip(RoundedCornerShape(corner))
                     .background(Panel)
                     // A tap on the box itself must not close it.
-                    .pointerInput(Unit) { detectTapGestures { } }
-                    .padding(horizontal = side),
-                verticalAlignment = Alignment.CenterVertically,
+                    .pointerInput(Unit) { detectTapGestures { } },
             ) {
-                Image(Icons.Search, null, Modifier.size(icon), alpha = 0.7f)
-                Spacer(Modifier.width(gap))
-                val underline = Modifier.drawBehind {
-                    val y = this.size.height + lift.toPx()
-                    drawLine(Green, Offset(0f, y), Offset(this.size.width, y), line.toPx())
+                Row(
+                    Modifier.fillMaxWidth().height(height).padding(start = left, end = side),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(Icons.Search, null, Modifier.size(icon), alpha = 0.7f)
+                    Spacer(Modifier.width(gap))
+                    // The line runs under the icon too.
+                    val back = left + icon + gap - side
+                    val underline = Modifier.drawBehind {
+                        val y = this.size.height + lift.toPx()
+                        drawLine(Green, Offset(-back.toPx(), y), Offset(this.size.width, y), line.toPx())
+                    }
+                    SearchField(query, { query = it }, hint, size, Modifier.weight(1f).then(underline).focusRequester(cursor))
                 }
-                SearchField(
-                    query,
-                    onQuery,
-                    hint,
-                    size,
-                    Modifier.weight(1f).then(underline).focusRequester(cursor),
-                    onSearch = onClose,
-                )
+                if (query.isNotBlank() && found.isNotEmpty()) {
+                    LazyColumn(
+                        Modifier.weight(1f, fill = false).fillMaxWidth().drawWithContent {
+                            drawContent()
+                            val all = list.layoutInfo.totalItemsCount
+                            val seen = list.layoutInfo.visibleItemsInfo.size
+                            if (seen in 1 until all) {
+                                drawRect(
+                                    Grey.copy(alpha = 0.6f),
+                                    topLeft = Offset(
+                                        this.size.width - barEnd.toPx(),
+                                        this.size.height * list.firstVisibleItemIndex / all,
+                                    ),
+                                    size = Size(bar.toPx(), this.size.height * seen / all),
+                                )
+                            }
+                        },
+                        state = list,
+                    ) {
+                        items(found.size) { index ->
+                            val item = found[index]
+                            Box(Modifier.clickable { onPick(item) }) { row(item) }
+                        }
+                    }
+                }
             }
         }
     }

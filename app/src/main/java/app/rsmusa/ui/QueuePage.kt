@@ -86,9 +86,9 @@ fun QueuePage(
         ids.indices.mapNotNull { place -> byId[ids[place]]?.let { Queued(place, it) } }
     }
     val total = remember(all) { all.sumOf { it.song.durationMs } }
-    var query by rememberSaveable { mutableStateOf("") }
-    val list = rememberFound(all, query) { entry, words -> matches(entry.song, words) }.orEmpty()
+    val list = all
     val listState = rememberLazyListState()
+    val pointer = rememberPointer(listState) { place -> list.indexOfFirst { it.place == place } }
     val menus = remember { Menus() }
     var more by remember { mutableStateOf(false) }
     var tip by remember { mutableStateOf(false) }
@@ -102,9 +102,8 @@ fun QueuePage(
     // Opens at the current song.
     LaunchedEffect(shown, all.isEmpty()) {
         val current = list.indexOfFirst { it.place == state.place }
-        if (query.isBlank() && current >= 0) listState.scrollToItem((current - 4).coerceAtLeast(0))
+        if (current >= 0) listState.scrollToItem((current - 4).coerceAtLeast(0))
     }
-    LaunchedEffect(query) { if (query.isNotBlank()) listState.scrollToItem(0) }
 
     // Held here, not in the More menu: the menu is gone while the save box is open.
     val export = rememberM3uExport(remember(all) { all.map { it.song } })
@@ -162,8 +161,6 @@ fun QueuePage(
                     Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = "Show current song") {
                         val playing = all.indexOfFirst { it.place == state.place }
                         if (playing >= 0) {
-                            // The whole queue: a search could be hiding the song.
-                            query = ""
                             scope.launch { listState.scrollToItem(playing) }
                             Toast.makeText(context, SCROLLED, Toast.LENGTH_SHORT).show()
                         }
@@ -189,7 +186,7 @@ fun QueuePage(
             Box(Modifier.weight(1f).fillMaxWidth().revealAtEdge(reveal)) {
                 if (list.isEmpty()) {
                     Label(
-                        if (all.isEmpty()) "Queue is empty" else "No songs found",
+                        "Queue is empty",
                         Modifier.align(Alignment.Center),
                         color = Grey,
                     )
@@ -199,7 +196,8 @@ fun QueuePage(
                         listState,
                         state.place,
                         selection,
-                        canDrag = query.isBlank() && !selection.active,
+                        canDrag = !selection.active,
+                        fade = { pointer.fade(it.place) },
                         onCurrentPlace = { draggedPlace = it },
                         onMenu = {
                             menuPlace = it.place
@@ -221,7 +219,15 @@ fun QueuePage(
                 Label(state.message, Modifier.padding(horizontal = shot(41f)), color = Color(0xFFFF8080), lines = 2)
             }
             Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-            SearchLine(query, { query = it }, "Search in this queue\u2026", 104f, Modifier.fillMaxWidth())
+            SearchLine(
+                "Search in this queue\u2026",
+                104f,
+                list,
+                { entry, words -> matches(entry.song, words) },
+                { FoundSong(it.song) },
+                { pointer.point(it.place) },
+                Modifier.fillMaxWidth(),
+            )
             bar()
         }
         SelectionLayer(selection, list.map { it.song }.distinctBy { it.id }, onPlayer, Playback::removeAll)
@@ -271,6 +277,7 @@ private fun QueueList(
     current: Int,
     selection: Selection,
     canDrag: Boolean,
+    fade: (Queued) -> Modifier,
     onCurrentPlace: (Int?) -> Unit,
     onMenu: (Queued) -> Unit,
     onPlay: (Queued) -> Unit,
@@ -394,6 +401,7 @@ private fun QueueList(
                         QueueRow(
                             entry.song,
                             current = entry.place == current,
+                            modifier = fade(entry),
                             selected = entry.song.id in selection.ids,
                             picking = selection.active,
                             onMenu = { onMenu(entry) },

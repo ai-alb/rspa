@@ -90,15 +90,14 @@ fun SongsPage(
     val songs by Library.songs.collectAsStateWithLifecycle()
     var settings by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
     var sorting by remember { mutableStateOf(false) }
     val (choice, setChoice) = rememberSortChoice("sort_all")
     val sorted = rememberSorted("all", songs?.list, choice)
-    val list = rememberFound(sorted.list, query, ::matches)
+    val list = sorted.list
     val ids = remember(list) { idsOf(list) }
     // A new order starts at its top.
     val listState = rememberSaveable(sorted.choice, saver = LazyListState.Saver) { LazyListState() }
-    LaunchedEffect(list) { if (query.isNotBlank()) listState.scrollToItem(0) }
+    val pointer = rememberPointer(listState) { id -> list?.indexOfFirst { it.id == id } ?: -1 }
     val selection = selectionOf("songs")
     val menus = remember { Menus() }
     menus.queueName = "All songs"
@@ -130,7 +129,7 @@ fun SongsPage(
                 Label(
                     when {
                         list == null -> "Loading\u2026"
-                        query.isBlank() && songs?.folders != null && songs?.list?.isEmpty() == true -> "No songs in the chosen folders."
+                        songs?.folders != null && songs?.list?.isEmpty() == true -> "No songs in the chosen folders."
                         else -> "No songs found"
                     },
                     Modifier.align(Alignment.Center),
@@ -146,6 +145,7 @@ fun SongsPage(
                         val song = list[index]
                         SongRow(
                             song,
+                            pointer.fade(song.id),
                             selected = song.id in selection.ids,
                             picking = selection.active,
                             onMenu = { menus.row = song },
@@ -169,7 +169,7 @@ fun SongsPage(
             Label(state.message, Modifier.padding(horizontal = 16.dp), color = Color(0xFFFF8080), lines = 2)
         }
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-        SearchLine(query, { query = it }, "Search in this list\u2026", 104f, Modifier.fillMaxWidth())
+        SearchLine("Search in this list\u2026", 104f, list, ::matches, { FoundSong(it) }, { pointer.point(it.id) }, Modifier.fillMaxWidth())
         bar()
     }
     SelectionLayer(selection, list.orEmpty(), onPlayer)

@@ -106,22 +106,21 @@ fun FolderPage(
     val inCards = remember(all, shownKind, picked) {
         if (shownKind == null || picked == null) all else all?.filter { shownKind.keyOf(it) == picked }
     }
-    var query by rememberSaveable(folder) { mutableStateOf("") }
     var sorting by remember { mutableStateOf(false) }
     val (choice, setChoice) = rememberSortChoice(
         if (paths != null) "sort_playlist" else if (member == null) "sort_folder" else "sort_group",
     )
     val sorted = rememberSorted(if (paths != null) "playlist" else if (member == null) "folder" else "group", inCards, choice)
-    val list = rememberFound(sorted.list, query, ::matches)
+    val list = sorted.list
     val ids = remember(list) { idsOf(list) }
     // A new order starts at its top.
     val listState = rememberSaveable(sorted.choice, saver = LazyListState.Saver) { LazyListState() }
-    LaunchedEffect(list) { if (query.isNotBlank()) listState.scrollToItem(0) }
     val menus = remember(folder) { Menus() }
     menus.queueName = heading ?: title(folder)
     val found = ids.indexOf(target)
     var pointed by rememberSaveable(folder, target) { mutableStateOf(false) }
     val head = remember(folder) { HeadScroll() }
+    val pointer = rememberPointer(listState, { head.fold() }) { id -> list?.indexOfFirst { it.id == id } ?: -1 }
     val blink = remember(folder, target) { Animatable(1f) }
     LaunchedEffect(folder, target, found >= 0) {
         if (pointed || found < 0) return@LaunchedEffect
@@ -244,10 +243,11 @@ fun FolderPage(
                     items(list.size, key = { list[it].id }) { index ->
                         val song = list[index]
                         // The whole row fades; read in the layer block, so no recomposition per frame.
-                        val fade = if (song.id == target) {
+                        // A search pick takes the row over from the jump that opened the page.
+                        val fade = if (song.id == target && pointer.key != song.id) {
                             Modifier.graphicsLayer { alpha = blink.value }
                         } else {
-                            Modifier
+                            pointer.fade(song.id)
                         }
                         SongRow(
                             song,
@@ -288,7 +288,7 @@ fun FolderPage(
             Label(state.message, Modifier.padding(start = shot(41f), end = shot(41f)), color = Color(0xFFFF8080), lines = 2)
         }
         Box(Modifier.fillMaxWidth().height(shot(2f)).background(RowLine))
-        SearchLine(query, { query = it }, "Search in this list\u2026", 104f, Modifier.fillMaxWidth())
+        SearchLine("Search in this list\u2026", 104f, list, ::matches, { FoundSong(it) }, { pointer.point(it.id) }, Modifier.fillMaxWidth())
         bar()
     }
     if (choosing) {
